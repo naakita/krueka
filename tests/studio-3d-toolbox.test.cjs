@@ -47,7 +47,7 @@ assert.ok(access.includes("'club-studio-academy.js','club-studio-3d-toolbox.js'"
 assert.match(studio,/club-studio-access\.js\?v=\d{8}[a-z0-9]*\"/i);
 const simple=K.read(tool.initialWorld()),cards=tool.library();
 assert.ok(cards.length>=28,'Se conserva la biblioteca y se agregan personajes de bloques');
-assert.equal(new Set(cards.map(p=>p.category)).size,7);
+assert.equal(new Set(cards.map(p=>p.category)).size,8);
 for(const p of cards){
  const clean=tool.parsePiece(JSON.stringify(p));
  const built=tool.mergePiece(simple,clean);

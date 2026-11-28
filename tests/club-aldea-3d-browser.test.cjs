@@ -1,0 +1,45 @@
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),vm=require('node:vm');
+const {chromium}=require(process.env.STUDIO_USE_PLAYWRIGHT==='1'?'playwright':'playwright-core');
+const root=path.resolve(__dirname,'..'),fixture=fs.readFileSync(path.join(__dirname,'studio-classroom-browser.test.cjs'),'utf8');
+const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]);
+(async()=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'kr-aldea-')),entry=path.join(temp,'club.html');
+ fs.writeFileSync(entry,fs.readFileSync(path.join(root,'club-krueka.html'),'utf8').replace('<head>','<head><base href="file://'+root+'/">'+setup));
+ const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--no-zygote','--enable-unsafe-swiftshader']});
+ try{
+  const page=await browser.newPage({viewport:{width:1260,height:900}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));await page.route(/^https?:/,r=>r.abort());
+  await page.goto('file://'+entry);await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#kc-new-world').click();
+  await page.locator('#k3d-starters').click();await page.locator('[data-k3d-starter=riverside]').click();
+  const world=page.frameLocator('#ks-frame'),assertTitle=()=>world.locator('h1').getByText('Aldea del Molino',{exact:true}).waitFor();
+  await assertTitle();await world.locator('#hud').getByText(/0 \/ 3/).waitFor();
+  if(process.env.ALDEA_SCREENSHOT)await world.locator('#arena').screenshot({path:process.env.ALDEA_SCREENSHOT});
+  const {id,count}=await page.evaluate(()=>({id:StudioIA.projectId,count:StudioKits.read(StudioIA.files).objects.length}));
+  await page.locator('#k3d-category').selectOption('aldea');
+  await page.locator('#k3d-piece').selectOption({label:'Casa de entramado'});
+  await page.locator('#k3d-apply-part').click();
+  const model=page.frameLocator('#k3d-piece-model');
+  await model.locator('body[data-piece=village-timber]').waitFor();
+  await page.locator('#k3d-piece-name').fill('Casa del puerto');
+  await page.locator('#k3d-piece-color').fill('#94abb2');
+  await page.locator('#k3d-piece-size').fill('3.1');
+  await page.locator('#k3d-place-step').click();
+  await page.locator('#k3d-place-x').fill('7.5');await page.locator('#k3d-place-z').fill('1.7');
+  await page.locator('#k3d-place-commit').click();
+  await page.locator('#k3d-piece-editor').waitFor({state:'detached'});
+  const placed=()=>StudioKits.read(StudioIA.files).objects.find(o=>o.label==='Casa del puerto');
+  assert.deepEqual(await page.evaluate(placed),{id:'objeto-1',type:'village-timber',label:'Casa del puerto',x:7.5,z:1.7,size:3.1,height:4.2,color:'#94abb2'});
+  assert.equal(await page.evaluate(()=>StudioKits.read(StudioIA.files).objects.length),count+1);
+  await page.locator('#k3d-save').click();await page.getByText(/Proyecto y piezas guardados/).waitFor();
+  await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST02');});await page.locator('#ks-projects').click();
+  assert.equal(await page.locator('[data-project="'+id+'"]').count(),0);
+  await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});await page.locator('#ks-projects').click();await page.locator('[data-project="'+id+'"]').click();
+  await assertTitle();
+  assert.equal((await page.evaluate(placed)).color,'#94abb2');
+  await page.locator('#k3d-play').click();
+  await world.getByRole('button',{name:/Editar escena/}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('PASS: reto, vista 3D, personalización, ubicación, guardado privado, reapertura y juego.');
+ }finally{await browser.close();fs.rmSync(temp,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1});

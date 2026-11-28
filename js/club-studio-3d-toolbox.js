@@ -3,13 +3,31 @@
 (function(){
 'use strict';
 if(window.Krueka3DToolbox)return;
-const MAX=48,LEGACY_ENGINE_SHA=new Set(['8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350']);
+const MAX=48,LEGACY_ENGINE_SHA=new Set(['8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350','7a6d04848eb16dbeeaaf4805786c3b80725e54d48acce66eb861e439dfe1003a']);
 const SCENE_EXPORT_BYTES=480000;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 // Blocks and courses built entirely from the existing, lightweight scene objects.
 const terrainPiece=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,color});
 const terrainCrystal=(label,x,z,color)=>terrainPiece('crystal',label,x,z,.9,1.2,color);
+const villageParts=[
+ ['village-cottage','Casa de cal y tejas',-5,4,3.3,3.2,'#f0d8a5'],
+ ['village-timber','Casa de entramado',5,4,3.3,4.2,'#e4ad79'],
+ ['village-market','Mercado con toldo',-5,-2,3.8,2.9,'#d69369'],
+ ['village-mill','Molino de viento',5,-5,3.5,4.7,'#d6ba8b']
+];
 const presets={
+ riverside:{name:'Aldea del Molino',theme:'forest',lighting:'daylight',
+  starter:{description:'Personalizá casas, mercado y molino. Reuní tres provisiones sin cortar el camino de la aldea.',guide:'Guía del molino',style:'aldeana',x:-2.5,z:8.5,hint:'Seguí el camino central. Una provisión está junto al mercado, otra frente al molino y otra cerca del portal.',untimed:true},
+  generate(){
+   const o=villageParts.map(p=>terrainPiece(...p));
+   o.push(terrainPiece('village-cottage','Casa del huerto',-6.4,-7.8,3,2.85,'#b9c9a1'),terrainPiece('village-timber','Casa de la plaza',6.4,8.8,3,3.6,'#c9b0a5'));
+   for(const z of [8,3,-2,-7])o.push(terrainPiece('road','Camino de la plaza',0,z,2.8,.5,'#a38b69'));
+   for(const [x,z] of [[-8.8,7.1],[-8.7,-4.5],[8.5,-8.7],[9,1.4]])o.push(terrainPiece('tree','Árbol de la aldea',x,z,1.35,2.65,'#66965f'));
+   for(const [x,z] of [[-2.4,6],[2.4,1],[-2.4,-5.2]])o.push(terrainPiece('lamp','Farol de la plaza',x,z,.59,1.85,'#eac477'));
+   o.push(terrainCrystal('Provisión del mercado',-2.6,-1.8,'#edb271'),terrainCrystal('Provisión del molino',2.7,-4.5,'#d6e59b'),terrainCrystal('Provisión del portal',0,-9.7,'#96dcd1'));
+   return o;
+  }},
+
  city:{name:'Ciudad low-poly',theme:'station',lighting:'sunset',generate(){
   const out=[];
   for(const x of [-8.5,8.5])for(const z of [-8,-3,3,8])out.push({type:'house',label:'Casa',x,z,size:2.4,height:3,color:x<0?'#b78d7a':'#759ac1'});
@@ -231,7 +249,7 @@ function appendZone(raw,id,source=0,direction){
 function validate(raw){
  const cfg=Studio3D.normalise(raw),map=Studio3D.layout(cfg),objs=cfg.objects;
  const positions=new Map(objs.map(o=>[o.id,map.point(o)]));
- const obstacles=objs.filter(o=>['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type))
+ const obstacles=objs.filter(o=>['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type)||o.type.startsWith('village-'))
   .map(o=>({...positions.get(o.id),radius:(o.type==='tree'?o.size*.25:o.size*.5)+.3}));
  const blocks=(x,z)=>obstacles.some(o=>Math.abs(x-o.x)<o.radius&&Math.abs(z-o.z)<o.radius);
  if(map.zones.length>16){
@@ -300,6 +318,22 @@ function exportObj(raw){
   const n=o.id,{x,z}=layout.point(o),s=o.size,h=o.height;
   if(o.type==='crystal'){box(n+'_base',x,0,z,s,.15,s);pyramid(n+'_gema',x,.4,z,s*.35,s*.95);}
   else if(o.type==='tree'){box(n+'_tronco',x,0,z,s*.24,h*.45,s*.24);pyramid(n+'_copa',x,h*.2,z,s*.65,h*.9);}
+  else if(o.type.startsWith('village-')){
+   let part=0;
+   const writeMesh=(vertices,faces)=>{
+    out.push('o '+n+'_pieza_'+(++part));
+    for(const p of vertices)out.push('v '+p.map(a=>Number(a.toFixed(4))).join(' '));
+    for(const face of faces)out.push('f '+face.map(i=>i+index).join(' '));
+    index+=vertices.length;
+   };
+   // As with other OBJ pieces, export geometry only, not materials.
+   Studio3D.villageMesh(o,{x,z},(a,b,c,w,j,d,_color,rotation=0)=>{
+    const co=Math.cos(rotation),si=Math.sin(rotation);
+    const verts=[[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]]
+     .map(([u,v,t])=>[a+(u*w*co+t*d*si)/2,b+v*j,c+(-u*w*si+t*d*co)/2]);
+    writeMesh(verts,[[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]);
+   },writeMesh);
+  }
   else if(o.type==='house'){box(n+'_pared',x,0,z,s,h*.75,s);pyramid(n+'_techo',x,h*.75,z,s*.72,h*.32);}
   else if(o.type==='car'){box(n+'_chasis',x,.2,z,s*.95,h*.3,s*1.6);box(n+'_cabina',x,h*.3+.18,z,s*.7,h*.35,s*.85);}
   else if(o.type==='mountain'){pyramid(n,x,0,z,s*.73,h);}
@@ -327,7 +361,7 @@ async function characterEngine(studio){
 }
 async function commitScene(studio,next,selectedId,upgrade=false){
  const previous=studio.files,code=previous['game.js'],level=previous['game-config.js'],project=studio.projectId,owner=studio.sid?.();
- const game=upgrade||next.zones?.length||next.objects.some(o=>o.type==='character')?await characterEngine(studio):null;
+ const game=upgrade||next.zones?.length||next.objects.some(o=>o.type==='character'||o.type.startsWith('village-'))?await characterEngine(studio):null;
  if(studio.files!==previous||studio.files['game.js']!==code||studio.files['game-config.js']!==level||studio.projectId!==project||studio.sid?.()!==owner)throw Error('Cambió el proyecto. Repetí la acción en el mundo que estás editando.');
  return set(studio,next,selectedId,game);
 }
@@ -350,14 +384,15 @@ async function importScene(studio,file){
 }
 const MINE='mis-plantillas-3d.json';
 const categories=[
- ['ambiente','Ambientes'],['personaje','Personajes'],['movimiento','Movimientos'],['material','Materiales'],
+ ['ambiente','Ambientes'],['personaje','Personajes'],['movimiento','Movimientos'],['material','Materiales'],['aldea','Construcción de aldeas'],
  ['vehiculo','Vehículos'],['prop','Accesorios de fantasía'],['reto','Retos']
 ];
-const newTypes=['mountain','airplane','shield','staff'];
+const villageTypes=villageParts.map(p=>p[0]);
+const newTypes=['mountain','airplane','shield','staff',...villageTypes];
 const types=['crystal','tree','house','car','road','wall','rock','lamp','arch','crate','pillar','beacon',...newTypes];
 const avatars=Studio3D.avatarProfiles();
-const enumOptions={theme:['station','forest','island'],lighting:['cryo','alert','sunset'],avatarStyle:Object.keys(avatars),camera:['follow','orbit']};
-const optionsByGroup={ambiente:['theme','lighting'],personaje:['avatarColor','avatarStyle'],movimiento:['speed','jumpEnabled','camera'],material:[],vehiculo:[],prop:[],reto:['seconds']};
+const enumOptions={theme:['station','forest','island'],lighting:['cryo','alert','sunset','daylight'],avatarStyle:Object.keys(avatars),camera:['follow','orbit']};
+const optionsByGroup={ambiente:['theme','lighting'],personaje:['avatarColor','avatarStyle'],movimiento:['speed','jumpEnabled','camera'],material:[],aldea:[],vehiculo:[],prop:[],reto:['seconds']};
 const labels={theme:'Ambiente del suelo',lighting:'Iluminación',avatarStyle:'Modelo del personaje',avatarColor:'Color del personaje',camera:'Cámara',speed:'Velocidad',jumpEnabled:'Puede saltar',seconds:'Tiempo en segundos'};
 const item=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,color});
 const starterCatalog=Object.freeze(Object.entries(presets).filter(([,p])=>p.starter).map(([id,p])=>Object.freeze({id,title:p.name,description:p.starter.description})));
@@ -383,6 +418,7 @@ function library(){
   return piece('ambiente',aliases[id]||preset.name,{theme,lighting},objects.filter(o=>!['crystal','drone'].includes(o.type)).map(({id,...o})=>o));
  });
  return [...components,
+  ...villageParts.map(p=>piece('aldea',p[1],{},[item(...p)])),
   piece('ambiente','Montañas nevadas',{theme:'island',lighting:'cryo'},[item('mountain','Pico norte',-8,-8,3.5,5,'#717d9e'),item('mountain','Pico este',8,-8,3.4,4.5,'#8896b5'),item('rock','Roca del sendero',-5,-2,1.1,1.1,'#9aa3ad')]),
   piece('ambiente','Orilla al atardecer',{theme:'island',lighting:'sunset'},[item('road','Pasarela',0,-2,3,.5,'#b98d64'),item('tree','Árbol de la orilla',-6,-4,1.5,3,'#39796a'),item('lamp','Luz del muelle',6,-4,.7,2.6,'#ffda77')]),
   ...Object.entries(avatars).map(([avatarStyle,p])=>piece('personaje',p.name,{avatarStyle,avatarColor:p.color})),
@@ -438,7 +474,7 @@ function parsePiece(raw){
  if(!p.settings||typeof p.settings!=='object'||Array.isArray(p.settings)||!Array.isArray(p.objects)||p.objects.length>30)bad('Revisá los ajustes y la lista de objetos (máximo 30).');
  const allowed=optionsByGroup[p.category];
  for(const [k,v] of Object.entries(p.settings))if(!allowed.includes(k)||!pickSetting(k,v))bad('En ajustes, «'+(labels[k]||k)+'» no admite ese valor o no corresponde a la categoría.');
- const validTypes={ambiente:types,personaje:[],movimiento:[],material:['crate','wall','pillar','road','rock'],vehiculo:['car','airplane'],prop:['shield','staff','beacon'],reto:['crystal']};
+ const validTypes={ambiente:types,personaje:[],movimiento:[],material:['crate','wall','pillar','road','rock'],aldea:villageTypes,vehiculo:['car','airplane'],prop:['shield','staff','beacon'],reto:['crystal']};
  const objects=p.objects.map((o,i)=>{
   const where='Objeto '+(i+1)+': ';
   if(!o||typeof o!=='object'||Object.keys(o).some(k=>!['type','label','x','z','size','height','color'].includes(k))||!validTypes[p.category].includes(o.type))bad(where+'el molde no existe en esta categoría.');
@@ -494,6 +530,7 @@ const sceneTypes={
  character:['Personaje','●','cast'],drone:['Dron','▲','cast'],
  crystal:['Cristal','◆','mission'],beacon:['Baliza','✦','mission'],
  tree:['Árbol','▲','terrain'],house:['Casa','⌂','terrain'],road:['Camino','═','terrain'],wall:['Muro','▬','terrain'],rock:['Roca','◆','terrain'],lamp:['Farola','✦','terrain'],mountain:['Montaña','▲','terrain'],arch:['Arco','∩','terrain'],
+ ...Object.fromEntries(villageParts.map(([key,label])=>[key,[label,'⌂','terrain']])),
  crate:['Bloque','■','props'],pillar:['Columna','▏','props'],car:['Auto','▰','props'],airplane:['Avión','✈','props'],shield:['Escudo','◇','props'],staff:['Vara de luz','✦','props']
 };
 const groupNames={cast:'Personajes',terrain:'Escenario',props:'Piezas y vehículos',mission:'Retos y cristales'};
