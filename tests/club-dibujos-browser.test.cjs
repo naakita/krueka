@@ -17,6 +17,20 @@ async function until(fn){const deadline=Date.now()+30000;while(!fn()){if(Date.no
  const get=()=>JSON.parse(StudioIA.files['obra.json']).tools;
  const clickTab=id=>box.querySelector('[data-tab="'+id+'"]').click();
  const point=(type,x,y)=>{const r=canvas.getBoundingClientRect();canvas.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:1,clientX:r.left+x*r.width/600,clientY:r.top+y*r.height/320}));};
+ const openTemplates=box.querySelector('[data-drawing-templates-open]');check(!!openTemplates,'acceso directo a Plantillas');
+ openTemplates.click();
+ const templates=box.querySelector('[data-draw-panel="plantillas"]');
+ check(!templates.hidden&&templates.querySelectorAll('img[src^="data:image/svg+xml"]').length===6,'seis miniaturas de escenas reales');
+ const choosePreset=id=>templates.querySelector('[data-drawing-template="'+id+'"]').click();
+ choosePreset('carrera');
+ check(document.activeElement===canvas,'la plantilla deja el foco en el lienzo para usar el teclado');
+ const starter=get();
+ check(starter.stamps.length===5&&starter.stamps.filter(o=>o.kind==='text').length===2&&starter.backgroundGradient==='atardecer','plantilla real abre con fondo y objetos separados');
+ box.querySelector('[data-undo-art]').click();
+ check(get().stamps.length===0&&get().backgroundGradient==='none','deshacer plantilla completa en un paso');
+ box.querySelector('[data-redo-art]').click();
+ check(get().stamps.length===5&&get().backgroundGradient==='atardecer','rehacer plantilla completa');
+ box.querySelector('[data-undo-art]').click();
  clickTab('colorear');
  check(box.querySelectorAll('[data-template]').length>=9,'láminas para colorear');
  box.querySelector('[data-template="casa"]').click();
@@ -127,6 +141,21 @@ async function until(fn){const deadline=Date.now()+30000;while(!fn()){if(Date.no
  check(get().layerLocked.details===true&&get().strokes.length===strokesBeforeLock,'capa bloqueada impide pintar accidentalmente');
  clickTab('capas');box.querySelector('[data-lock-layer="details"]').click();
  check(get().layerLocked.details===false,'capa desbloqueada sin pérdida de trazos');
+ const beforeTemplate=get();
+ openTemplates.click();choosePreset('carrera');
+ const afterTemplate=get(),added=afterTemplate.stamps.slice(beforeTemplate.stamps.length);
+ check(added.length===5&&afterTemplate.backgroundGradient===beforeTemplate.backgroundGradient&&afterTemplate.coloringPage===beforeTemplate.coloringPage&&JSON.stringify(afterTemplate.strokes)===JSON.stringify(beforeTemplate.strokes),'agregar plantilla no altera los trazos, colores de lámina o fondo existentes');
+ check(JSON.stringify(afterTemplate.stamps.slice(0,beforeTemplate.stamps.length))===JSON.stringify(beforeTemplate.stamps),'agregar plantilla conserva objetos previos');
+ const presetLabel=added.find(o=>o.text==='¡Gran carrera!'),presetCar=added.find(o=>o.template==='auto'&&o.kind==='vector');
+ picker.value=presetLabel.id;picker.dispatchEvent(new Event('change',{bubbles:true}));
+ titleField.value='Carrera del Club';titleField.dispatchEvent(new Event('change',{bubbles:true}));
+ const xInput=box.querySelector('[data-object-x]');xInput.value='345';xInput.dispatchEvent(new Event('change',{bubbles:true}));
+ picker.value=presetCar.id;picker.dispatchEvent(new Event('change',{bubbles:true}));
+ partPicker.value='carroceria';partPicker.dispatchEvent(new Event('change',{bubbles:true}));
+ partColor.value='#76bd7b';partColor.dispatchEvent(new Event('change',{bubbles:true}));
+ check(get().stamps.find(o=>o.id===presetLabel.id).x===345&&get().stamps.find(o=>o.id===presetLabel.id).text==='Carrera del Club','texto de plantilla editable y movible');
+ check(StudioIA.files['index.html'].includes('Carrera del Club')&&StudioIA.files['index.html'].includes('fill="#76bd7b"'),'edición de plantilla aparece en la obra');
+ clickTab('objetos');
  const photoCanvas=document.createElement('canvas');photoCanvas.width=64;photoCanvas.height=64;photoCanvas.getContext('2d').fillRect(0,0,64,64);
  const photoBlob=await new Promise(ok=>photoCanvas.toBlob(ok,'image/png'));
  const imageInput=box.querySelector('.ct-lab-text input[type="file"]'),transfer=new DataTransfer();
@@ -143,6 +172,7 @@ async function until(fn){const deadline=Date.now()+30000;while(!fn()){if(Date.no
  check(restored.layerVisibility.details&&restored.activeLayer==='details'&&restored.opacity===.6&&restored.guide==='grid','nuevas herramientas recuperadas al ingresar');
  check(restored.backgroundGradient==='oceano'&&restored.radialSymmetry===4&&!restored.layerLocked.details&&restored.strokes.at(-1)?.radialSymmetry===4,'degradado, mandala y capas recuperados de la nube');
  check(restored.stamps.find(o=>o.id===robotId)?.partStyles.cabeza.color==='#ffcc11'&&restored.stamps.find(o=>o.id===robotId)?.flipX,'figuras por partes recuperadas sin aplanar');
+ check(restored.stamps.find(o=>o.id===presetLabel.id)?.text==='Carrera del Club'&&restored.stamps.find(o=>o.id===presetCar.id)?.partStyles.carroceria.color==='#76bd7b','plantilla guardada y recuperada como objetos editables');
  await StudioIA.close();
  document.body.dataset.dibujosSmoke=problems.length?'FAIL '+problems.join(' | '):'PASS';
 })().catch(e=>{document.body.dataset.dibujosSmoke='FAIL '+e.stack});
@@ -154,9 +184,9 @@ const html=fs.readFileSync(path.join(root,'club-krueka.html'),'utf8').replace('<
   fs.writeFileSync(file,html);
   let binary=process.env.STUDIO_CHROMIUM;
   if(process.env.STUDIO_USE_PLAYWRIGHT==='1'){
-   const browser=await require('playwright').chromium.launch({headless:true,executablePath:binary,args:['--no-sandbox','--no-zygote','--disable-dev-shm-usage']});
+   const browser=await require('playwright-core').chromium.launch({headless:true,executablePath:binary||'/usr/bin/google-chrome',args:['--no-sandbox','--no-zygote','--disable-dev-shm-usage']});
    try{
-    const page=await browser.newPage({viewport:{width:1280,height:900}});await page.goto('file://'+file);
+    const page=await browser.newPage({viewport:{width:1280,height:900}});await page.route(/^https?:/,route=>route.abort());await page.goto('file://'+file,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>document.body.dataset.dibujosSmoke,null,{timeout:70000});
     assert.equal(await page.evaluate(()=>document.body.dataset.dibujosSmoke),'PASS');
     if(process.env.STUDIO_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.STUDIO_SCREENSHOT_DIR,'club-dibujos.png')});
@@ -168,5 +198,5 @@ const html=fs.readFileSync(path.join(root,'club-krueka.html'),'utf8').replace('<
    assert.equal(run.status,0,(run.stderr||'').slice(-1200));assert.match(run.stdout,/data-dibujos-smoke="PASS"/,run.stdout.slice(-6000));
   }
  }finally{fs.rmSync(directory,{recursive:true,force:true});}
- console.log('PASS navegador: láminas, coloreado, pinceles, figuras, objetos móviles, 3D, deshacer y nube.');
+ console.log('PASS navegador: plantillas editables, láminas, coloreado, pinceles, figuras, objetos móviles, 3D, deshacer y nube.');
 })().catch(e=>{console.error(e);process.exitCode=1});

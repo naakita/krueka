@@ -52,24 +52,81 @@ StudioKits.create=function(id){
  if(id==='arcade-web')return {...sample};
  return Object.hasOwn(templates,id)?webTemplate(id):originalCreate(id);
 };
+// Widgets handle local form actions by click or Enter; the preview does not grant allow-forms.
+const textField=(label,value,max=80)=>({label,value,max});
+const areaField=(label,value)=>({...textField(label,value,320),area:true});
+const selectField=(label,value,options)=>({label,value,options});
+const hostText=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lines=v=>hostText(v).replace(/\n/g,'<br>');
 const blocks={
- encabezado:['Encabezado','<h2>Nuevo encabezado</h2>'],
- menu:['Menú','<nav aria-label="Menú"><a href="#seccion">Ir a la sección</a></nav><section id="seccion"><h2>Sección</h2></section>'],
- submenu:['Submenú','<details><summary>Más opciones</summary><a href="#seccion">Ver sección</a></details>'],
- texto:['Texto','<p>Escribí tu texto aquí.</p>'],
- imagen:['Imagen','<img alt="Describí la imagen" width="240" height="120" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27240%27 height=%27120%27%3E%3Crect width=%27240%27 height=%27120%27 fill=%27%23cee5f5%27/%3E%3C/svg%3E">'],
- boton:['Botón','<button type="button">Mi botón</button>'],
- formulario:['Formulario','<form><label>Respuesta <input name="respuesta"></label><button type="button">Listo</button></form>'],
- tarjeta:['Tarjeta','<article><h2>Título de la tarjeta</h2><p>Agregá una idea, una imagen o un enlace.</p></article>'],
- lista:['Lista','<ul><li>Primera idea</li><li>Segunda idea</li></ul>'],
- contador:['Contador','<section><h2>Contador</h2><p>Toques: <output>0</output></p><button type="button" onclick="const total=this.parentElement.querySelector(&quot;output&quot;);total.value=Number(total.value)+1">Sumar</button></section>'],
- pregunta:['Pregunta','<details><summary>¿Cuál es tu pregunta?</summary><p>Escribí acá la respuesta que se revela.</p></details>']
+ encabezado:{label:'Encabezado',fields:{label:textField('Título','Nuevo encabezado')},paint:(d)=>'<h2>'+hostText(d.label)+'</h2>'},
+ menu:{label:'Menú',fields:{label:textField('Texto del enlace','Ir a la sección'),title:textField('Nombre de la sección','Sección')},paint:(d,id)=>'<nav aria-label="Menú"><a href="#'+id+'-section">'+hostText(d.label)+'</a></nav><section id="'+id+'-section"><h2>'+hostText(d.title)+'</h2></section>'},
+ submenu:{label:'Submenú',fields:{label:textField('Título','Más opciones'),content:areaField('Contenido al abrir','Escribí tus opciones acá.')},paint:(d)=>'<details><summary>'+hostText(d.label)+'</summary><p>'+lines(d.content)+'</p></details>'},
+ texto:{label:'Texto',fields:{content:areaField('Párrafo','Escribí tu texto aquí.')},paint:(d)=>'<p>'+lines(d.content)+'</p>'},
+ imagen:{label:'Imagen',fields:{label:textField('Descripción de la imagen','Paisaje de ejemplo'),content:textField('Pie de imagen','Mi ilustración')},paint:(d)=>'<figure><img alt="'+hostText(d.label)+'" width="240" height="120" src="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%27240%27 height=%27120%27%3E%3Crect width=%27240%27 height=%27120%27 fill=%27%23cee5f5%27/%3E%3C/svg%3E"><figcaption>'+hostText(d.content)+'</figcaption></figure>'},
+ boton:{label:'Botón',fields:{label:textField('Texto del botón','Mi botón'),content:areaField('Texto de la acción','¡Hiciste clic!'),action:selectField('Acción','show',{show:'Mostrar mensaje',toggle:'Mostrar u ocultar mensaje'})},paint:(d,id)=>'<section><button type="button" aria-controls="'+id+'-output" aria-expanded="false" onclick="const m=this.nextElementSibling;m.hidden='+(d.action==='toggle'?'!m.hidden':'false')+';this.setAttribute(&quot;aria-expanded&quot;,String(!m.hidden));">'+hostText(d.label)+'</button><p id="'+id+'-output" role="status" hidden>'+lines(d.content)+'</p></section>'},
+ formulario:{label:'Formulario',fields:{label:textField('Etiqueta','Respuesta'),button:textField('Texto del botón','Listo'),content:textField('Mensaje de confirmación','Tu respuesta:')},paint:(d)=>'<form onsubmit="event.preventDefault()"><label>'+hostText(d.label)+' <input name="respuesta" required maxlength="160" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();this.form.querySelector(&quot;button&quot;).click()}"></label><button type="button" onclick="const f=this.form,v=f.elements.respuesta.value.trim();if(!v)return;const s=f.querySelector(&quot;output&quot;);s.hidden=false;s.textContent=s.dataset.prefix+&quot; &quot;+v;f.reset()">'+hostText(d.button)+'</button><output data-prefix="'+hostText(d.content)+'" aria-live="polite" hidden></output></form>'},
+ tarjeta:{label:'Tarjeta',fields:{label:textField('Título','Título de la tarjeta'),content:areaField('Contenido','Agregá una idea, una imagen o un enlace.')},paint:(d)=>'<article><h2>'+hostText(d.label)+'</h2><p>'+lines(d.content)+'</p></article>'},
+ lista:{label:'Lista',fields:{content:areaField('Una idea por línea','Primera idea\nSegunda idea')},paint:(d)=>'<ul>'+d.content.split('\n').filter(Boolean).map(s=>'<li>'+hostText(s)+'</li>').join('')+'</ul>'},
+ contador:{label:'Contador',fields:{label:textField('Título','Contador'),button:textField('Texto del botón','Sumar'),action:selectField('Paso','1',{'1':'Sumar 1','2':'Sumar 2','5':'Sumar 5','-1':'Restar 1'})},paint:(d)=>'<section><h2>'+hostText(d.label)+'</h2><p>Toques: <output>0</output></p><button type="button" onclick="const total=this.parentElement.querySelector(&quot;output&quot;);total.value=Number(total.value)+('+d.action+');">'+hostText(d.button)+'</button> <button type="button" onclick="this.parentElement.querySelector(&quot;output&quot;).value=0">Reiniciar</button></section>'},
+ pregunta:{label:'Pregunta',fields:{label:textField('Pregunta','¿Cuál es tu pregunta?'),content:areaField('Respuesta','Escribí acá la respuesta que se revela.')},paint:(d)=>'<details><summary>'+hostText(d.label)+'</summary><p>'+lines(d.content)+'</p></details>'},
+ ventana:{label:'Ventana',fields:{label:textField('Texto del botón','Abrir ventana'),title:textField('Título de la ventana','Mi ventana'),content:areaField('Contenido','Mostrá acá una ayuda o un aviso.')},paint:(d,id)=>'<section><button type="button" aria-haspopup="dialog" onclick="this.nextElementSibling.showModal()">'+hostText(d.label)+'</button><dialog aria-labelledby="'+id+'-title"><h2 id="'+id+'-title">'+hostText(d.title)+'</h2><p>'+lines(d.content)+'</p><button type="button" onclick="this.closest(&quot;dialog&quot;).close()" autofocus>Cerrar</button></dialog></section>'},
+ eleccion:{label:'Selector con respuesta',fields:{label:textField('Pregunta','Elegí una opción'),first:textField('Opción 1','Opción A'),second:textField('Opción 2','Opción B')},paint:(d)=>'<section><label>'+hostText(d.label)+' <select onchange="const out=this.parentElement.nextElementSibling;out.hidden=!this.value;out.textContent=this.value?&quot;Elegiste: &quot;+this.selectedOptions[0].textContent:&quot;&quot;"><option value="">Seleccioná...</option><option value="1">'+hostText(d.first)+'</option><option value="2">'+hostText(d.second)+'</option></select></label><output aria-live="polite" hidden></output></section>'},
+ tareas:{label:'Lista con acciones',fields:{label:textField('Título','Actividades'),content:textField('Texto del campo','Nueva actividad'),button:textField('Texto del botón','Agregar')},paint:(d)=>'<section><h2>'+hostText(d.label)+'</h2><form onsubmit="event.preventDefault()"><label>'+hostText(d.content)+' <input name="tarea" required maxlength="140" onkeydown="if(event.key===&quot;Enter&quot;){event.preventDefault();this.form.querySelector(&quot;button&quot;).click()}"></label><button type="button" onclick="const f=this.form,v=f.elements.tarea.value.trim();if(!v)return;const li=document.createElement(&quot;li&quot;),b=document.createElement(&quot;button&quot;);b.type=&quot;button&quot;;b.textContent=&quot;Quitar&quot;;b.onclick=()=>li.remove();li.append(v+&quot; &quot;,b);f.nextElementSibling.append(li);f.reset();">'+hostText(d.button)+'</button></form><ul aria-live="polite"></ul></section>'}
 };
+function cleanBlock(key,raw){
+ if(!Object.hasOwn(blocks,key))return null;
+ return Object.fromEntries(Object.entries(blocks[key].fields).map(([name,field])=>{
+  const value=typeof raw?.[name]==='string'?raw[name]:field.value;
+  return [name,field.options?(Object.hasOwn(field.options,value)?value:field.value):value.replace(/\r\n?/g,'\n').slice(0,field.max).replace(/[\uD800-\uDFFF]/gu,'�')];
+ }));
+}
+function blockMarkup(key,id,raw){
+ const data=cleanBlock(key,raw);if(!data)return '';
+ const meta=encodeURIComponent(JSON.stringify(data)).replace(/-/g,'%2D');
+ return '<!-- KRUEKA_BLOQUE '+id+' '+key+' '+meta+' -->\n'+blocks[key].paint(data,id)+'\n<!-- KRUEKA_FIN '+id+' -->';
+}
+function blockRecords(html){
+ const records=[];
+ const pattern=/<!-- KRUEKA_BLOQUE (krb-\d{1,5}) ([a-z]+) ([^\s]{1,10000}) -->\n[\s\S]*?\n<!-- KRUEKA_FIN \1 -->/g;
+ // Only complete chunks with valid metadata are managed. Any custom markup is retained intact.
+ for(const match of html.matchAll(pattern)){
+  const [source,id,key,encoded]=match;
+  if(!Object.hasOwn(blocks,key))continue;
+  try{
+   const data=cleanBlock(key,JSON.parse(decodeURIComponent(encoded)));
+   records.push({id,key,data,source,start:match.index,end:match.index+source.length,editable:source===blockMarkup(key,id,data)});
+  }catch(_e){/* malformed comment: leave source untouched */}
+ }
+ const counts=new Map();
+ for(const row of records)counts.set(row.id,(counts.get(row.id)||0)+1);
+ return records.map(row=>({...row,editable:row.editable&&counts.get(row.id)===1}));
+}
 function insertBlock(html,key){
  if(!Object.hasOwn(blocks,key))return html;
- const code='\n'+blocks[key][1]+'\n';
- const closing=/<\/main\s*>/i.test(html)?/<\/main\s*>/i:/<\/body\s*>/i;
- return closing.test(html)?html.replace(closing,match=>code+match):html+code;
+ const existing=blockRecords(html);
+ if(existing.length>=24)return html;
+ let next=1;while(html.includes('krb-'+next)&&next<100000)next++;
+ if(next>=100000)return html;
+ const code='\n'+blockMarkup(key,'krb-'+next,{})+'\n';
+ // Mask raw-text elements and comments so a tag casually written in JS doesn't move the insert point.
+ const markup=html.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,m=>' '.repeat(m.length));
+ const main=[...markup.matchAll(/<\/main\s*>/gi)].at(-1),body=[...markup.matchAll(/<\/body\s*>/gi)].at(-1);
+ const i=main&&(!body||main.index<body.index)?main.index:body?.index??html.length;
+ return html.slice(0,i)+code+html.slice(i);
+}
+function transformBlock(html,id,operation,data){
+ const all=blockRecords(html),index=all.findIndex(row=>row.id===id),row=all[index];
+ if(!row?.editable)return html;
+ if(operation==='edit'||operation==='remove'){
+  const next=operation==='remove'?'':blockMarkup(row.key,row.id,data);
+  return html.slice(0,row.start)+next+html.slice(row.end);
+ }
+ if(operation!=='up'&&operation!=='down')return html;
+ const adjacent=all[index+(operation==='up'?-1:1)];
+ if(!adjacent?.editable)return html;
+ const [a,b]=operation==='up'?[adjacent,row]:[row,adjacent];
+ return html.slice(0,a.start)+b.source+html.slice(a.end,b.start)+a.source+html.slice(b.end);
 }
 function starterFor(s){
  return {paginas:'pagina-web',aplicaciones:'aplicacion-web'}[s.files?.['tipo-club.txt']]||'arcade-web';
@@ -98,6 +155,89 @@ function tabPath(s,name){
  return map[name]|| (typeof s.files[name]==='string'?name:null);
 }
 function state(text){const el=shell?.querySelector('#kp-program-state');if(el)el.textContent=text;}
+function setupBlocks(s){
+ const tray=shell.querySelector('#kp-block-list'),drop=shell.querySelector('#kp-block-drop'),chooser=shell.querySelector('#kp-block-choice');
+ const form=shell.querySelector('#kp-block-fields'),apply=shell.querySelector('#kp-block-apply'),up=shell.querySelector('#kp-block-up'),down=shell.querySelector('#kp-block-down'),remove=shell.querySelector('#kp-block-remove'),note=shell.querySelector('#kp-block-note');
+ let selected='',project='',cached=null,cachedLock=null,ownerShell=shell;
+ const message=text=>{note.textContent=text;};
+ const available=()=>s.cloudReady&&!s.busy&&starterFor(s)!=='arcade-web'&&typeof s.files['index.html']==='string';
+ function draw(force=false){
+  if(!ownerShell.isConnected||starterFor(s)==='arcade-web')return;
+  if(project!==s.projectId){project=s.projectId;selected='';cached=null;note.textContent='';}
+  const html=s.files['index.html']||'',locked=!available();
+  if(!force&&cached===html&&cachedLock===locked)return;
+  const redraw=force||cached!==html;
+  cached=html;cachedLock=locked;
+  const rows=blockRecords(html),isFull=rows.length>=24;
+  for(const button of tray.querySelectorAll('button')){button.disabled=locked||isFull;button.draggable=!button.disabled;}
+  if(!rows.some(r=>r.id===selected))selected=rows[0]?.id||'';
+  const row=rows.find(r=>r.id===selected),i=rows.indexOf(row);
+  chooser.disabled=!rows.length||locked;
+  const editable=!!row?.editable&&!locked;
+  apply.disabled=remove.disabled=!editable;up.disabled=!editable||!rows[i-1]?.editable;down.disabled=!editable||!rows[i+1]?.editable;
+  if(!redraw){for(const input of form.querySelectorAll('[data-block-field]'))input.disabled=locked;return;}
+  chooser.replaceChildren(...(rows.length?rows.map((r,i)=>new Option((i+1)+'. '+blocks[r.key].label+(r.editable?'':' · Código personalizado'),r.id)):[new Option('Todavía no agregaste bloques','')]));
+  chooser.value=selected;form.replaceChildren();
+  if(!row)return;
+  if(!row.editable){
+   const warning=document.createElement('small');
+   warning.textContent='Este bloque tiene cambios en el código. Se conserva intacto; editálo desde HTML.';
+   form.append(warning);return;
+  }
+  for(const [key,def] of Object.entries(blocks[row.key].fields)){
+   const label=document.createElement('label');label.textContent=def.label;
+   const field=document.createElement(def.options?'select':def.area?'textarea':'input');field.setAttribute('aria-label',def.label);
+   if(def.options)for(const [value,name] of Object.entries(def.options))field.add(new Option(name,value));
+   else{field.maxLength=def.max;if(def.area)field.rows=2;}
+   field.value=row.data[key];field.dataset.blockField=key;field.disabled=locked;
+   label.append(field);form.append(label);
+  }
+ }
+ function commit(html,after,text){
+  if(!available())return;
+  const before=s.files['index.html'];
+  if(before===html){message('No se aplicó ningún cambio. Revisá el bloque o el límite de 24.');return;}
+  try{s.validFiles({...s.files,'index.html':html});}
+  catch(err){message('No se guardó el cambio: '+err.message);return;}
+  s.checkpoint();
+  s.files={...s.files,'index.html':html};
+  s.changed();selected=after;
+  choose(s,'index.html',false);
+  clearTimeout(timer);s.preview='index.html';s.renderPreviewOptions();s.renderPreview();
+  draw(true);ownerShell.querySelector('#kp-block-undo').disabled=!s.undo?.length;message(text);
+  state('Cambios pendientes de guardar…');
+ }
+ function add(key){
+  if(!available()||!Object.hasOwn(blocks,key))return;
+  const before=s.files['index.html'],after=insertBlock(before,key);
+  const previousIds=new Set(blockRecords(before).map(r=>r.id));
+  commit(after,blockRecords(after).find(r=>!previousIds.has(r.id))?.id||selected,'Bloque agregado. Podés editarlo o deshacer el cambio.');
+ }
+ chooser.onchange=()=>{selected=chooser.value;draw(true);};
+ apply.onclick=()=>{
+  const data=Object.fromEntries([...form.querySelectorAll('[data-block-field]')].map(input=>[input.dataset.blockField,input.value]));
+  commit(transformBlock(s.files['index.html'],selected,'edit',data),selected,'Bloque actualizado en la vista previa.');
+ };
+ up.onclick=()=>commit(transformBlock(s.files['index.html'],selected,'up'),selected,'Bloque movido hacia arriba.');
+ down.onclick=()=>commit(transformBlock(s.files['index.html'],selected,'down'),selected,'Bloque movido hacia abajo.');
+ remove.onclick=()=>commit(transformBlock(s.files['index.html'],selected,'remove'),selected,'Bloque quitado. Podés recuperarlo con Deshacer.');
+ for(const [key,{label}] of Object.entries(blocks)){
+  const button=document.createElement('button');
+  button.type='button';button.draggable=true;button.dataset.kpBlock=key;button.textContent=label;
+  button.onclick=()=>add(key);
+  button.ondragstart=event=>{event.dataTransfer.setData('application/x-krueka-block',key);event.dataTransfer.effectAllowed='copy';};
+  tray.append(button);
+ }
+ for(const target of [drop,editor]){
+  target.addEventListener('dragover',event=>{if(event.dataTransfer.types.includes('application/x-krueka-block'))event.preventDefault();});
+  target.addEventListener('drop',event=>{
+   const key=event.dataTransfer.getData('application/x-krueka-block');
+   if(key){event.preventDefault();add(key);}
+  });
+ }
+ ownerShell.kruekaSyncBlocks=draw;
+ ownerShell.querySelector('#kp-block-undo').onclick=()=>{if(!s.cloudReady||s.busy)return;s.restore();draw(true);message('Se recuperó el código anterior.');};
+}
 function mount(s){
  const p=document.getElementById('krueka-studio');if(!p)return;
  if(panel===p&&shell?.isConnected)return;
@@ -131,7 +271,12 @@ function mount(s){
   '<section class="kp-program-code" aria-label="Editor de código">'+
    '<div class="kp-program-pane-head"><strong id="kp-program-filename">index.html</strong><span>Escribí tu código</span></div>'+
    '<div id="kp-program-create" class="kp-program-create" hidden><h2>Elegí un proyecto web</h2><p>Este proyecto utiliza otro tipo de editor. No vamos a modificarlo.</p><button type="button" id="kp-program-start">Crear con HTML, CSS y JavaScript</button></div>'+
-   '<details class="kp-blocks" id="kp-blocks"><summary>Bloques HTML</summary><div id="kp-block-list"></div><p id="kp-block-drop">Arrastrá un bloque aquí o pulsá su nombre.</p></details>'+
+   '<details class="kp-blocks" id="kp-blocks"><summary>Plantillas y bloques HTML</summary><div id="kp-block-list"></div>'+
+    '<p id="kp-block-drop">Arrastrá una plantilla al cuadro o pulsala para agregarla a tu HTML.</p>'+
+    '<section class="kp-block-editor" aria-label="Editar un bloque agregado">'+
+     '<label>Bloques agregados <select id="kp-block-choice" aria-label="Bloques agregados"></select></label><div id="kp-block-fields"></div>'+
+     '<div class="kp-block-tools"><button type="button" id="kp-block-apply">Aplicar cambios</button><button type="button" id="kp-block-up" aria-label="Subir bloque">↑</button><button type="button" id="kp-block-down" aria-label="Bajar bloque">↓</button><button type="button" id="kp-block-remove">Quitar bloque</button><button type="button" id="kp-block-undo">Deshacer</button></div>'+
+     '<small id="kp-block-note" role="status"></small></section></details>'+
    '<textarea id="kp-program-editor" spellcheck="false" aria-label="Editor de código del archivo elegido"></textarea>'+
   '</section>'+
   '<section class="kp-program-preview" aria-label="Vista previa del proyecto">'+
@@ -142,28 +287,7 @@ function mount(s){
  '<footer class="kp-program-footer"><span id="kp-program-state" role="status">Tu código se guarda en Krueka.</span><span>HTML: estructura · CSS: diseño · JavaScript: comportamiento</span></footer>';
  p.appendChild(shell);
  editor=shell.querySelector('#kp-program-editor');
- const addBlock=key=>{
-  if(s.busy||!s.cloudReady||starterFor(s)==='arcade-web'||!Object.hasOwn(blocks,key))return;
-  const before=s.files['index.html'],after=insertBlock(before,key);
-  choose(s,'index.html');
-  editor.value=after;editor.dispatchEvent(new Event('input',{bubbles:true}));
-  editor.focus();
- };
- const tray=shell.querySelector('#kp-block-list'),drop=shell.querySelector('#kp-block-drop');
- for(const [key,[label]] of Object.entries(blocks)){
-  const button=document.createElement('button');
-  button.type='button';button.draggable=true;button.textContent=label;
-  button.onclick=()=>addBlock(key);
-  button.ondragstart=event=>{event.dataTransfer.setData('application/x-krueka-block',key);event.dataTransfer.effectAllowed='copy';};
-  tray.append(button);
- }
- for(const target of [drop,editor]){
-  target.addEventListener('dragover',event=>{if(event.dataTransfer.types.includes('application/x-krueka-block'))event.preventDefault();});
-  target.addEventListener('drop',event=>{
-   const key=event.dataTransfer.getData('application/x-krueka-block');
-   if(key){event.preventDefault();addBlock(key);}
-  });
- }
+ setupBlocks(s);
  shell.querySelectorAll('[data-kp-file]').forEach(b=>b.onclick=()=>choose(s,b.dataset.kpFile));
  editor.addEventListener('focus',()=>{if(s.cloudReady&&!s.busy)s.checkpoint();});
  editor.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();editor.setRangeText('  ',editor.selectionStart,editor.selectionEnd,'end');editor.dispatchEvent(new Event('input',{bubbles:true}));}});
@@ -172,7 +296,7 @@ function mount(s){
    try{s.validFiles({...s.files,[activeFile]:editor.value});}
    catch(err){editor.value=s.files[activeFile]||'';state('Límite del proyecto: '+err.message);return;}
    s.files[activeFile]=editor.value;s.changed();state('Cambios pendientes de guardar…');
-   clearTimeout(timer);timer=setTimeout(()=>{if(active&&isWeb(s)){s.preview='index.html';s.renderPreviewOptions();s.renderPreview();state('✓ Vista previa actualizada con los cambios de código.');}},700);
+   clearTimeout(timer);timer=setTimeout(()=>{if(active&&isWeb(s)){s.preview='index.html';s.renderPreviewOptions();s.renderPreview();shell.kruekaSyncBlocks?.();state('✓ Vista previa actualizada con los cambios de código.');}},700);
  });
  shell.querySelector('#kp-program-save').onclick=async()=>{if(s.busy||!s.cloudReady)return;state('Guardando…');const ok=await s.save();state(ok?'✓ Proyecto guardado en Krueka':'No se pudo guardar. Revisá la conexión e intentá de nuevo.');};
  shell.querySelector('#kp-program-submit').onclick=async()=>{if(s.busy||!s.cloudReady)return;state('Enviando a revisión…');await s.submit();};
@@ -190,7 +314,7 @@ function mount(s){
    s.title=title;const input=p.querySelector('#ks-title');if(input)input.value=title;s.changed();sync(s);state('Nombre cambiado. Guardá tu proyecto.');
  };
 }
-function choose(s,name){
+function choose(s,name,focus=true){
  if(!shell)return;
  const onlyPreview=name==='preview',real=tabPath(s,name);
  if(!onlyPreview&&!real){state('Ese tipo de archivo no existe en este proyecto.');return;}
@@ -198,7 +322,7 @@ function choose(s,name){
  shell.classList.toggle('kp-preview-only',onlyPreview);
  shell.querySelectorAll('[data-kp-file]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kpFile===name)));
  const filename=shell.querySelector('#kp-program-filename');if(filename)filename.textContent=onlyPreview?'':real;
- if(!onlyPreview){editor.value=s.files[real]||'';editor.focus();}
+ if(!onlyPreview){editor.value=s.files[real]||'';if(focus)editor.focus();}
  if(onlyPreview&&active)s.renderPreview();
 }
 function sync(s){
@@ -223,6 +347,8 @@ function sync(s){
  shell.querySelector('#kp-program-run').disabled=!ok;
  shell.querySelector('#kp-program-save').disabled=s.busy||!s.cloudReady;
  shell.querySelector('#kp-program-submit').disabled=s.busy||!s.cloudReady;
+ shell.kruekaSyncBlocks?.();
+ shell.querySelector('#kp-block-undo').disabled=s.busy||!s.cloudReady||!s.undo?.length;
 }
 function show(s){
  mount(s);
@@ -230,7 +356,8 @@ function show(s){
  if(panel.querySelector('#ks-code')?.classList.contains('on'))s.toggleCode();
  if(panel.classList.contains('ks-play-only'))panel.classList.remove('ks-play-only');
  if(panel.classList.contains('ks-chat-focus')&&window.StudioFocusChat)StudioFocusChat.exit(s);
- shell.querySelector('#kp-program-preview-slot').appendChild(preview);
+ const slot=shell.querySelector('#kp-program-preview-slot');
+ if(preview.parentNode!==slot)slot.appendChild(preview);
  shell.hidden=false;active=true;
  panel.classList.add('kp-program-mode');
  sync(s);
@@ -335,5 +462,5 @@ if(!studio.__programacionInstalled){
  };
  studio.__programacionInstalled=true;
 }
-window.StudioProgramacion={kit,isWeb,mount,sync,choose,insertBlock,starterFor};
+window.StudioProgramacion={kit,isWeb,mount,sync,choose,insertBlock,blockRecords,transformBlock,starterFor};
 })();

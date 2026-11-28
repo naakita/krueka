@@ -133,3 +133,25 @@
  #krueka-studio .ct-art-lab.ct-canvas-expanded{inset:0;padding:9px}
  #krueka-studio .ct-art-lab.ct-canvas-expanded .ct-canvas{width:100%;max-height:none;min-height:0}
 }
+
+.ct-blog-blocks{display:grid;gap:.65rem;border-top:1px solid #bdcad7;margin-top:1rem;padding-top:1rem;color:inherit}
+.ct-blog-blocks h3,.ct-blog-blocks p{margin:0}
+.ct-blog-palette{display:flex;flex-wrap:wrap;gap:.45rem}
+.ct-blog-palette button{white-space:normal;min-height:44px}
+.ct-blog-drop{border:2px dashed #5d8293;padding:.6rem;border-radius:8px;text-align:center;font-weight:700}
+.ct-blog-drop.is-over{border-style:solid;background:#e3f6f2;color:#183d38}
+.ct-blog-list{display:grid;gap:.7rem}
+.ct-blog-list fieldset{display:grid;gap:.5rem;min-inline-size:0;margin:0;padding:.6rem;border:1px solid #758898;border-radius:8px}
+.ct-blog-list label{display:grid;gap:.25rem}
+.ct-blog-list input:not([type=color]),.ct-blog-list textarea{width:100%;min-width:0}
+/* Plantillas editables: las miniaturas son vistas de la misma escena vectorial. */
+#krueka-studio .ct-art-lab .ct-lab-head-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px}
+#krueka-studio .ct-art-lab [data-drawing-templates-open]{background:#e0f0ff;color:#183b55;border-color:#9ebdce;font-weight:850}
+#krueka-studio .ct-art-lab .ct-scene-library{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:10px;margin:9px 0}
+#krueka-studio .ct-art-lab .ct-scene-library button{display:flex;flex-direction:column;align-items:start;gap:5px;min-width:0;white-space:normal;text-align:left;padding:7px;color:#eaf6ff;background:#1a354e;border:1px solid #6688a6}
+#krueka-studio .ct-art-lab .ct-scene-library button:hover{border-color:#b6dbef;background:#284b65}
+#krueka-studio .ct-art-lab .ct-scene-library button:focus-visible{outline:3px solid #ffe69a;outline-offset:2px}
+#krueka-studio .ct-art-lab .ct-scene-library img{display:block;width:100%;height:auto;aspect-ratio:15/8;background:#e5edf2;border-radius:4px}
+#krueka-studio .ct-art-lab .ct-scene-library strong{line-height:1.18;font-size:13px}
+#krueka-studio .ct-art-lab .ct-scene-library small{color:#cfdfed;font-size:11px;line-height:1.28}
+#krueka-studio .ct-art-lab .ct-scene-use{padding-top:3px;margin-top:auto;font-size:11px;font-weight:850;color:#caf5ff}
