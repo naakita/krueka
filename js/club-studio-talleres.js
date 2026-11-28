@@ -18,6 +18,27 @@ const defaultBackdrops=['#ecf3fe','#f0e8ff','#fff1d6','#e7fff4','#191d37'];
 function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function hex(s,fallback='#237fc3'){return /^#[0-9a-f]{6}$/i.test(s||'')?s:fallback;}
 function clip(v,n){return String(v??'').slice(0,n);}
+const blogTemplates=[
+  {kind:'mensaje',name:'Botón con mensaje',title:'Leer un dato extra',text:'Agregá aquí el dato que aparece al abrir el botón.',color:'#14584c'},
+  {kind:'portada',name:'Botón a la portada',title:'Volver a la portada',text:'',color:'#274773'},
+  {kind:'cita',name:'Cita o idea destacada',title:'Una idea importante',text:'Escribí aquí la idea que querés destacar.',color:'#804023'},
+  {kind:'aviso',name:'Aviso',title:'No te olvides',text:'Agregá aquí tu recordatorio.',color:'#653572'}
+];
+const blogTemplate=kind=>blogTemplates.find(t=>t.kind===kind);
+function blogBlocks(value){
+ return (Array.isArray(value)?value:[]).slice(0,6).filter(block=>blogTemplate(block?.kind)).map(block=>({
+  kind:block.kind,title:clip(block.title,55),text:block.kind==='portada'?'':clip(block.text,320),color:hex(block.color,blogTemplate(block.kind).color)
+ }));
+}
+function blogMarkup(blocks){
+ return blocks.map(b=>{
+  const title=safe(b.title.trim()||blogTemplate(b.kind).title),body=textHtml(b.text);
+  if(b.kind==='mensaje')return '<details class="ck-blog-piece" style="--piece:'+b.color+'"><summary>'+title+'</summary><div>'+body+'</div></details>';
+  if(b.kind==='portada')return '<div class="ck-blog-piece" style="--piece:'+b.color+'"><button type="button" data-ck-blog-home>'+title+'</button></div>';
+  if(b.kind==='cita')return '<blockquote class="ck-blog-piece" style="--piece:'+b.color+'"><strong>'+title+'</strong>'+body+'</blockquote>';
+  return '<aside class="ck-blog-piece" style="--piece:'+b.color+'"><strong>'+title+'</strong>'+body+'</aside>';
+ }).join('');
+}
 const drawBrushes=['pen','marker','watercolor','neon','dotted','chalk','airbrush','pixel'];
 const paintLayers=['base','details'];
 const radialOptions=[1,2,4,6,8];
@@ -75,6 +96,54 @@ const vectorPalettes={
  oceano:{pez:'#ffc779',cola:'#ef9270',aleta:'#ef9270',ojo:'#253348',burbuja1:'#d2f1f4',burbuja2:'#d2f1f4',burbuja3:'#d2f1f4',coral1:'#ea9eb2',coral2:'#c59cda'},
  dinosaurio:{cuerpo:'#8bcd93',cuello:'#8bcd93',cabeza:'#a7dfa4',cola:'#7bbd87',pata1:'#6eae7a',pata2:'#6eae7a',lomo:'#f0c776',ojo:'#253348'}
 };
+// Cada base es una composición de objetos de ArteLab, no una imagen de fondo.
+const sceneVector=(template,x,y,scale,more={})=>({kind:'vector',template,text:coloringPages[template].label,x,y,scale,border:3,palette:true,...more});
+const sceneText=(text,x,y,color,scale=1)=>({kind:'text',text,x,y,color,scale});
+const sceneSphere=(x,y,color,scale)=>({kind:'sphere',x,y,color,scale,border:0});
+const sceneStar=(x,y,color,scale,angle=0)=>({kind:'polygon',x,y,color,scale,angle,border:0,
+ vertices:Array.from({length:10},(_,i)=>{const a=i*Math.PI/5-Math.PI/2,r=i%2?17:39;return [Math.round(Math.cos(a)*r),Math.round(Math.sin(a)*r)];})});
+const drawingTemplates={
+ barrio:{name:'Mi barrio',hint:'Una casa, un jardín y un auto para mover y recolorear.',background:'cielo',objects:[
+  sceneVector('casa',242,148,2.38),
+  sceneVector('flor',465,205,.79),
+  sceneVector('auto',420,255,1.21),
+  sceneText('Mi barrio',309,36,'#173955',1.35)]},
+ jardin:{name:'Jardín de colores',hint:'Distintas flores y una mariposa para pintar por partes.',background:'bosque',objects:[
+  sceneVector('flor',133,188,1.27,{partStyles:{centro:{color:'#e7776b'},petalo1:{color:'#eab0ce'},petalo3:{color:'#eab0ce'},petalo5:{color:'#eab0ce'},petalo7:{color:'#eab0ce'}}}),
+  sceneVector('flor',422,218,1.36),
+  sceneVector('mariposa',317,117,1.02,{angle:-22}),
+  sceneText('Jardín de colores',300,48,'#225044',1.12)]},
+ espacio:{name:'Misión espacial',hint:'Mové el cohete, retocá los planetas y escribí tu misión.',background:'noche',objects:[
+  sceneStar(104,118,'#fff1a2',.5),
+  sceneSphere(478,145,'#edaf9b',1.49),
+  sceneStar(487,242,'#fff1a2',.48,25),
+  sceneVector('cohete',293,177,1.77,{angle:12}),
+  sceneText('Misión espacial',300,51,'#fff8da',1.20)]},
+ submarino:{name:'Aventura submarina',hint:'Peces de colores y burbujas con piezas independientes.',background:'oceano',objects:[
+  sceneVector('oceano',210,172,2.13,{partStyles:{pez:{color:'#f0bc73'}}}),
+  sceneVector('oceano',405,205,1.43,{flipX:true,partStyles:{pez:{color:'#e997a7'},cola:{color:'#dd7193'}}}),
+  sceneSphere(482,116,'#def5f9',.35),
+  sceneText('Aventura submarina',300,37,'#163b51',1.13)]},
+ dinos:{name:'Expedición de dinosaurios',hint:'Cambiá de lugar los dinosaurios y personalizá sus colores.',background:'atardecer',objects:[
+  sceneSphere(456,96,'#f8d478',1.18),
+  sceneVector('dinosaurio',202,168,1.86,{partStyles:{lomo:{color:'#eea56a'}}}),
+  sceneVector('dinosaurio',445,217,1.39,{flipX:true,partStyles:{cuerpo:{color:'#92aecb'},cuello:{color:'#92aecb'},cabeza:{color:'#b3d2e6'}}}),
+  sceneText('Expedición de dinosaurios',297,43,'#482942',1.00)]},
+ carrera:{name:'Afiche de carreras',hint:'Editá el título, la fecha y el auto como objetos separados.',background:'atardecer',objects:[
+  sceneStar(102,98,'#fff4a6',.68,12),
+  sceneStar(489,105,'#fff4a6',.68,-12),
+  sceneVector('auto',300,169,2.13,{border:4,partStyles:{carroceria:{color:'#d75361'}}}),
+  sceneText('¡Gran carrera!',300,51,'#3f2438',1.72),
+  sceneText('Sábado · 16:00',300,259,'#42213b',1.08)]}
+};
+function drawingTemplatePatch(id,tools,makeId){
+ if(!Object.prototype.hasOwnProperty.call(drawingTemplates,id))return null;
+ const existing=tools.stamps||[],preset=drawingTemplates[id];
+ const stamps=preset.objects.map(o=>({...o,id:makeId()}));
+ const blank=!existing.length&&!tools.strokes?.length&&!Object.keys(tools.drawingImages||{}).length
+  &&(!tools.coloringPage||tools.coloringPage==='blanco')&&(!tools.backgroundGradient||tools.backgroundGradient==='none')&&(!tools.backdrop||tools.backdrop==='#fffdf7');
+ return {stamps:[...existing,...stamps],...(blank?{backgroundGradient:preset.background}:{})};
+}
 function vectorPage(stamp){return coloringPages[Object.prototype.hasOwnProperty.call(vectorPalettes,stamp?.template)?stamp.template:'robot'];}
 function unionBounds(bounds){
  const x=Math.min(...bounds.map(b=>b.x)),y=Math.min(...bounds.map(b=>b.y));
@@ -227,6 +296,7 @@ function normalize(raw){
   bubble:['Redondo','Rectangular','Narración'].includes(t.bubble)?t.bubble:'Redondo',
   perScene:Array.from({length:Math.max(3,d.panels?.length||0)},(_,i)=>t.perScene?.[i]).map((p,i)=>({
     ...p,
+    ...(kind==='blogs'&&Array.isArray(p?.blogBlocks)?{blogBlocks:blogBlocks(p.blogBlocks)}:{}),
     character:clip(p?.character|| (i%2?'🐱':'🦊'),8),
     speaker:clip(p?.speaker|| (i%2?'Amigo':'Protagonista'),36),
     stage:clip(p?.stage||'En un lugar especial',105),
@@ -540,6 +610,11 @@ function readWork(){
   queue();
  }
 
+ document.querySelectorAll('[data-ck-blog-home]').forEach(button=>button.addEventListener('click',()=>{
+  page=0;showPage();
+  const cover=pages[0];cover?.focus({preventScroll:true});
+  document.querySelector('main')?.scrollIntoView({block:'start'});
+ }));
  prev.onclick=()=>{turn(-1);queue()};
  next.onclick=()=>{turn(1);queue()};
  document.addEventListener('keydown',event=>{
@@ -611,11 +686,12 @@ function enhance(data, files){
   if(kind==='dibujos')return '<article class="ck-panel"><h2>'+caption+'</h2>'+txt+'</article>';
   const label={dramas:'ACTO',blogs:'ARTÍCULO',cuentos:'CAPÍTULO'}[kind];
   const type={dramas:'ck-stage',blogs:'ck-article',cuentos:'ck-book'}[kind];
-  return paperPages(p.text).map((part,leaf)=>{
+  return paperPages(p.text).map((part,leaf,all)=>{
    const details=kind==='dramas'?' · '+safe(scene.stage):'';
    const cast=kind==='dramas'?'<div class="ck-stage-top"><span>'+safe(scene.character)+'</span><strong>'+safe(scene.speaker)+'</strong></div>':'';
    const content=kind==='dramas'?'<div class="ck-dialogue">'+textHtml(part)+'</div>':textHtml(part);
-   return '<article class="ck-panel '+type+'"'+(leaf?' data-continuacion':'')+'><small>'+label+' '+(i+1)+details+(leaf?' · CONTINÚA':'')+'</small>'+cast+'<h2>'+caption+'</h2>'+content+'</article>';
+   const blocks=kind==='blogs'&&leaf===all.length-1?blogMarkup(scene.blogBlocks||[]):'';
+   return '<article class="ck-panel '+type+'"'+(leaf?' data-continuacion':'')+'><small>'+label+' '+(i+1)+details+(leaf?' · CONTINÚA':'')+'</small>'+cast+'<h2>'+caption+'</h2>'+content+blocks+'</article>';
   }).join('');
  }).join('');
  const layoutClass='ck-layout-'+Math.max(0,modes[kind].layouts.indexOf(t.layout));
@@ -639,7 +715,7 @@ function enhance(data, files){
  const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safe(d.title)+'</title><link rel="stylesheet" href="style.css"></head><body class="ck-public ck-'+kind+(book?' ck-reader':'')+' '+layoutClass+' '+bubbleClass+' '+effectClass+'"><main>'+header+reader+cta+'<footer>Una creación original del Club Krueka</footer></main><script src="script.js"></script></body></html>';
  const css=':root{--accent:'+accent+';--back:'+t.backdrop+'}*{box-sizing:border-box}body{margin:0;color:#152c49;background:var(--back);font:16px/1.5 '+font+'}main{max-width:1080px;margin:auto;padding:22px}header{text-align:center;padding:25px 10px}header small{color:var(--accent);font:800 12px system-ui;letter-spacing:2px}h1{font-size:clamp(28px,4vw,48px);line-height:1.15;margin:10px 0 7px}header p{color:#4a6177;margin:0}.ck-cover{padding:24px;background:linear-gradient(125deg,var(--accent),#192648);border-radius:24px;display:flex;align-items:center;justify-content:center;gap:24px;color:white}.ck-cover-symbol{font-size:70px}.ck-cover strong{font-size:clamp(16px,3vw,27px);max-width:460px}.ck-pages{margin:23px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}.ck-panel{padding:22px;background:white;border:1px solid #c9d9eb;border-radius:16px;overflow-wrap:anywhere;min-height:190px}.ck-panel small{font:800 11px system-ui;color:var(--accent);letter-spacing:1px}.ck-panel h2{font-size:21px;margin:10px 0}.ck-panel p{margin:7px 0;color:#304c69}.ck-art{width:100%;height:auto;max-height:450px;display:block;border-radius:13px;border:1px solid #aebdd0}.ck-drawing{margin:23px auto;max-width:840px}.ck-drawing figcaption{text-align:center;font-size:12px;color:#687f99}.ck-partner{display:block;font-size:24px;margin-top:10px}.ck-cta{margin:22px auto;padding:20px;background:var(--accent);border-radius:13px;text-align:center;color:white;font-size:25px;font-weight:900}.ck-public footer{text-align:center;font:12px system-ui;color:#6e839a;padding:25px 0}.ck-grid-comic{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.ck-comic{border:3px solid #162b46;border-radius:5px;padding:9px}.ck-panel-art{height:185px;display:flex;align-items:center;justify-content:space-around;gap:10px;padding:12px}.ck-face{font-size:60px}.ck-speech{display:block;max-width:68%;background:#fff;border:2px solid #142942;border-radius:25px;padding:11px;font-size:14px}.ck-speech p{margin:0}.ck-comic h2{font-size:18px}.ck-stage{background:#1a2944;color:#fff;text-align:center}.ck-stage small{color:#aadeff}.ck-stage-top{display:flex;justify-content:center;align-items:center;gap:15px;border-bottom:3px solid var(--accent);padding:15px 0}.ck-stage-top span{font-size:48px}.ck-stage h2,.ck-stage .ck-dialogue p{color:#fff}.ck-dialogue{font-style:italic}.ck-anime{background:#111e35;color:white}.ck-anime h2{color:white}.ck-anime-scene{position:relative;min-height:180px;border-radius:12px;overflow:hidden;display:flex;align-items:center;padding:10px}.ck-anim-char{font-size:77px;animation:float 2s ease-in-out infinite alternate}.ck-anime-bubble{max-width:65%;margin-left:auto;background:#fff;border:2px solid #1c385d;color:#1a3351;border-radius:23px;padding:12px;font-size:13px}.ck-anime-bubble p{margin:0}.ck-grid-flyer{grid-template-columns:1fr}.ck-flyers main{max-width:690px}.ck-flyers .ck-cover{flex-direction:column;text-align:center}.ck-flyer-item{text-align:center;min-height:auto;padding:10px 20px}.ck-flyer-item h2{font-size:23px;color:var(--accent)}.ck-dibujos .ck-cover{padding:10px}.ck-dibujos .ck-cover-symbol{font-size:45px}.ck-blogs .ck-cover{justify-content:flex-start}.ck-cuentos .ck-book{font-family:Georgia,serif}.ck-layout-1 .ck-pages{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}.ck-layout-2 .ck-pages{grid-template-columns:1fr}.ck-bubble-1 .ck-speech{border-radius:7px}.ck-bubble-2 .ck-speech{border-style:dashed;background:#fffbe5}.ck-effect-1 .ck-anim-char{animation-name:slide}.ck-effect-2 .ck-anim-char{animation-name:zoom}.ck-author{font-size:12px;color:#476b86;font-style:italic}.ck-public.paused .ck-anim-char{animation-play-state:paused}@keyframes slide{to{transform:translateX(65px)}}@keyframes zoom{to{transform:scale(1.15)}}@keyframes float{to{transform:translateX(25px) translateY(-18px) rotate(8deg)}}@media(max-width:600px){main{padding:11px}.ck-pages{grid-template-columns:1fr}.ck-cover-symbol{font-size:48px}.ck-cover{padding:16px}.ck-anime-scene{min-height:140px}}';
  const script=paged?'('+readWork.toString()+')();':'/* Mi obra creada con Club Krueka. */';
- return {...files,'index.html':html,'style.css':css+readingStyle+(book?bookStyle:''),'script.js':script,'obra.json':JSON.stringify(d)};
+ return {...files,'index.html':html,'style.css':css+readingStyle+(book?bookStyle:'')+(kind==='blogs'?'.ck-blog-piece{margin:1rem 0;padding:.65rem .85rem;border-left:4px solid var(--piece);background:#fffaf2;color:#183047;border-radius:6px}.ck-blog-piece strong{display:block}.ck-blog-piece summary,.ck-blog-piece button{cursor:pointer;min-height:44px;padding:.55rem .8rem;color:#172b3d;background:#fff;border:2px solid var(--piece);border-radius:6px;font:700 1rem system-ui;text-align:left}.ck-blog-piece summary:focus-visible,.ck-blog-piece button:focus-visible{outline:3px solid #182f41;outline-offset:3px}':''),'script.js':script,'obra.json':JSON.stringify(d)};
 }
 // Recognize the two previously shipped navigation scripts before replacing
 // them in a read-only preview. Authored HTML, media and stored files are kept.
@@ -744,7 +820,7 @@ function paintSketch(canvas,strokes,draft,background,extras,onImageReady){
 }
 function renderDrawingLab(parent,s,t,current,onChange){
  const box=document.createElement('section');box.className='ct-drawing-box ct-art-lab';
- box.innerHTML='<div class="ct-lab-head"><div><strong>🎨 Mi estudio de arte</strong><small>Creá sobre un lienzo, coloreá láminas y combiná objetos.</small></div><button type="button" class="ct-lab-expand">⛶ Ampliar lienzo</button></div><div class="ct-lab-tabs" role="group" aria-label="Secciones del estudio"></div><div class="ct-lab-panel" data-draw-panel="pintar"></div><div class="ct-lab-panel" data-draw-panel="figuras" hidden></div><div class="ct-lab-panel" data-draw-panel="colorear" hidden></div><div class="ct-lab-panel" data-draw-panel="objetos" hidden></div><div class="ct-lab-panel" data-draw-panel="3d" hidden></div><div class="ct-lab-panel" data-draw-panel="capas" hidden></div><div class="ct-lab-palette" aria-label="Paleta de colores"></div><div class="ct-lab-actions"></div><div class="ct-lab-navigation" role="group" aria-label="Vista del lienzo"><button type="button" data-art-zoom="out" aria-label="Alejar lienzo">−</button><output data-art-zoom-label>Al espacio</output><button type="button" data-art-zoom="in" aria-label="Acercar lienzo">+</button><button type="button" data-art-zoom="fit">Ajustar</button><button type="button" data-art-zoom="actual">100 %</button></div><div class="ct-canvas-viewport"><canvas class="ct-canvas" width="600" height="320" aria-label="Lienzo: dibujá, coloreá o mové objetos" style="touch-action:none"></canvas></div><div class="ct-lab-selection" hidden></div><small class="ct-lab-hint" role="status"></small><small class="ct-lab-count" role="status"></small>';
+ box.innerHTML='<div class="ct-lab-head"><div><strong>🎨 Mi estudio de arte</strong><small>Empezá con una plantilla editable o dibujá en un lienzo libre.</small></div><div class="ct-lab-head-actions"><button type="button" data-drawing-templates-open>Elegir plantilla</button><button type="button" class="ct-lab-expand">⛶ Ampliar lienzo</button></div></div><div class="ct-lab-tabs" role="group" aria-label="Secciones del estudio"></div><div class="ct-lab-panel" data-draw-panel="plantillas" hidden></div><div class="ct-lab-panel" data-draw-panel="pintar"></div><div class="ct-lab-panel" data-draw-panel="figuras" hidden></div><div class="ct-lab-panel" data-draw-panel="colorear" hidden></div><div class="ct-lab-panel" data-draw-panel="objetos" hidden></div><div class="ct-lab-panel" data-draw-panel="3d" hidden></div><div class="ct-lab-panel" data-draw-panel="capas" hidden></div><div class="ct-lab-palette" aria-label="Paleta de colores"></div><div class="ct-lab-actions"></div><div class="ct-lab-navigation" role="group" aria-label="Vista del lienzo"><button type="button" data-art-zoom="out" aria-label="Alejar lienzo">−</button><output data-art-zoom-label>Al espacio</output><button type="button" data-art-zoom="in" aria-label="Acercar lienzo">+</button><button type="button" data-art-zoom="fit">Ajustar</button><button type="button" data-art-zoom="actual">100 %</button></div><div class="ct-canvas-viewport"><canvas class="ct-canvas" width="600" height="320" aria-label="Lienzo: dibujá, coloreá o mové objetos" style="touch-action:none"></canvas></div><div class="ct-lab-selection" hidden></div><small class="ct-lab-hint" role="status"></small><small class="ct-lab-count" role="status"></small>';
  const canvas=box.querySelector('canvas'),tabs=box.querySelector('.ct-lab-tabs'),panels=[...box.querySelectorAll('[data-draw-panel]')];
  const hint=box.querySelector('.ct-lab-hint'),count=box.querySelector('.ct-lab-count'),selection=box.querySelector('.ct-lab-selection');
  let tool=t.tool,ink=t.ink,width=t.brush,style=t.brushStyle,opacity=t.opacity,smooth=t.smooth,mirror=t.mirror,radialSymmetry=t.radialSymmetry,activeLayer=t.activeLayer,guide=t.guide,shapeFill=t.shapeFill,draft=null,drag=null,selected=null,previewStamps=null,pointer=null,pan=null,zoom=null,selectedPart='',selectedVertex=0;
@@ -858,8 +934,32 @@ function renderDrawingLab(parent,s,t,current,onChange){
   panels.forEach(p=>{p.hidden=p.dataset.drawPanel!==name});
   tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===name)));
  }
- for(const [id,label] of [['pintar','🖌️ Pintar'],['figuras','◇ Figuras'],['colorear','🖍️ Colorear'],['objetos','🧸 Objetos'],['3d','🧊 3D'],['capas','🗂️ Capas']]){
+ for(const [id,label] of [['plantillas','Plantillas'],['pintar','🖌️ Pintar'],['figuras','◇ Figuras'],['colorear','🖍️ Colorear'],['objetos','🧸 Objetos'],['3d','🧊 3D'],['capas','🗂️ Capas']]){
   const b=document.createElement('button');b.type='button';b.dataset.tab=id;b.textContent=label;b.onclick=()=>{chooseTab(id);if(id==='colorear')chooseTool('fill');if(id==='objetos'||id==='3d')chooseTool('move');if(id==='pintar')chooseTool('pen');if(id==='figuras')chooseTool('rectangle');repaint();};tabs.append(b);
+ }
+ const templatePanel=box.querySelector('[data-draw-panel="plantillas"]');
+ const openTemplates=box.querySelector('[data-drawing-templates-open]');
+ openTemplates.onclick=()=>{chooseTab('plantillas');tabs.querySelector('[data-tab="plantillas"]').focus();};
+ const templateNote=document.createElement('p');
+ templateNote.textContent='Elegí una base y después mové, pintá o cambiá sus textos y figuras. Las piezas se agregan encima del dibujo sin borrar lo que ya hiciste.';
+ templatePanel.append(templateNote);
+ const sceneGallery=document.createElement('div');sceneGallery.className='ct-scene-library';templatePanel.append(sceneGallery);
+ for(const [id,preset] of Object.entries(drawingTemplates)){
+  let k=0;const preview=normalize({kind:'dibujos',tools:drawingTemplatePatch(id,{},()=>'objescena'+(++k))}).tools;
+  const button=document.createElement('button');button.type='button';button.dataset.drawingTemplate=id;button.setAttribute('aria-label','Usar plantilla: '+preset.name);
+  const img=document.createElement('img');img.alt='';img.width=600;img.height=320;
+  img.loading='lazy';img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(sketchMarkup([],preview.backdrop,preview));
+  const name=document.createElement('strong');name.textContent=preset.name;
+  const details=document.createElement('small');details.textContent=preset.hint;
+  const label=document.createElement('span');label.className='ct-scene-use';label.textContent='Usar plantilla';
+  button.append(img,name,details,label);sceneGallery.append(button);
+  button.onclick=()=>{
+   const data=current().tools,patch=drawingTemplatePatch(id,data,makeObjectId);
+   if(!save({...patch,tool:'move'}))return;
+   selected=patch.stamps.at(-1).id;selectedPart='';chooseTool('move');repaint();
+   hint.textContent='Plantilla «'+preset.name+'» agregada. Mové sus piezas en el lienzo o elegilas en el selector. Usá Deshacer para quitar toda la plantilla.';
+   canvas.focus({preventScroll:true});canvas.scrollIntoView({block:'nearest'});
+  };
  }
  function toolButton(label,value,host){
   const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.drawTool=value;b.setAttribute('aria-pressed',String(tool===value));b.onclick=()=>{chooseTool(value);repaint();};host.append(b);return b;
@@ -1215,6 +1315,72 @@ function renderDrawingLab(parent,s,t,current,onChange){
  box.querySelectorAll('[data-brush]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.brush===style)));
  chooseTool(tool);repaint();
 }
+function renderBlogBlocks(section,index,current,onChange){
+ const box=document.createElement('section');box.className='ct-blog-blocks';
+ const head=document.createElement('h3');head.textContent='Plantillas para este artículo';
+ const help=document.createElement('p');help.textContent='Tocá una plantilla o arrastrala a la zona de abajo. Después cambiá el texto y el color.';
+ const palette=document.createElement('div');palette.className='ct-blog-palette';
+ const drop=document.createElement('div');drop.className='ct-blog-drop';drop.textContent='Soltá una plantilla acá';
+ const list=document.createElement('div');list.className='ct-blog-list';
+ const status=document.createElement('p');status.setAttribute('role','status');
+ const button=(label,action)=>{
+  const b=document.createElement('button');b.type='button';b.className='ks-btn';b.textContent=label;b.onclick=action;return b;
+ };
+ const read=()=>blogBlocks(current().tools.perScene[index]?.blogBlocks);
+ function commit(next){
+  const latest=current(),perScene=latest.tools.perScene.slice();
+  perScene[index]={...perScene[index],blogBlocks:next};
+  const saved=onChange({...latest,tools:{...latest.tools,perScene}},true);
+  status.textContent=saved?'Cambio incorporado a tu artículo.':'No se pudo aplicar el cambio.';
+  return saved;
+ }
+ function add(template){
+  const next=read();
+  if(next.length>=6){status.textContent='Cada artículo admite hasta seis plantillas.';return;}
+  if(commit([...next,{kind:template.kind,title:template.title,text:template.text,color:template.color}])){
+   draw();list.lastElementChild?.querySelector('input')?.focus();
+  }
+ }
+ let dragging=null;
+ for(const template of blogTemplates){
+  const b=button(template.name,()=>add(template));b.draggable=true;b.dataset.blogTemplate=template.kind;
+  b.ondragstart=e=>{dragging=template;e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('text/plain',template.kind);};
+  b.ondragend=()=>{dragging=null;drop.classList.remove('is-over');};palette.append(b);
+ }
+ drop.ondragover=e=>{if(!dragging)return;e.preventDefault();e.dataTransfer.dropEffect='copy';drop.classList.add('is-over');};
+ drop.ondragleave=()=>drop.classList.remove('is-over');
+ drop.ondrop=e=>{if(!dragging)return;e.preventDefault();const template=dragging;dragging=null;drop.classList.remove('is-over');add(template);};
+ function draw(){
+  const blocks=read();list.replaceChildren();
+  blocks.forEach((data,i)=>{
+   const card=document.createElement('fieldset'),title=document.createElement('legend');
+   title.textContent=(i+1)+'. '+blogTemplate(data.kind).name;
+   const update=(key,value)=>{const latest=read();if(!latest[i])return;latest[i][key]=value;commit(latest);};
+   const label=(name,key,type,max)=>{
+    const wrapper=document.createElement('label');wrapper.textContent=name;
+    const control=document.createElement(type==='textarea'?'textarea':'input');
+    if(type==='textarea')control.rows=3;else control.type=type;
+    if(max)control.maxLength=max;
+    control.value=data[key];control.addEventListener('change',()=>update(key,control.value));wrapper.append(control);return wrapper;
+   };
+   card.append(title,label('Texto del título o botón','title','text',55));
+   if(data.kind!=='portada')card.append(label('Contenido','text','textarea',320));
+   card.append(label('Color del bloque','color','color'));
+   const actions=document.createElement('div');actions.className='ct-blog-palette';
+   const move=(delta)=>{
+    const next=read(),at=i+delta;
+    if(at<0||at>=next.length)return;
+    [next[at],next[i]]=[next[i],next[at]];
+    if(commit(next)){draw();list.children[at]?.querySelector('input')?.focus();}
+   };
+   const up=button('Subir bloque',()=>move(-1));up.disabled=i===0;
+   const down=button('Bajar bloque',()=>move(1));down.disabled=i===blocks.length-1;
+   const remove=button('Quitar bloque',()=>{const next=read();next.splice(i,1);if(commit(next)){draw();(list.children[Math.min(i,next.length-1)]?.querySelector('input')||palette.firstElementChild)?.focus();}});
+   actions.append(up,down,remove);card.append(actions);list.append(card);
+  });
+ }
+ box.append(head,help,palette,drop,list,status);draw();section.append(box);
+}
 function render(work,s,data,onChange){
  const d=normalize(data),t=d.tools,kind=d.kind,spec=modes[kind];if(!spec)return;
  const parent=work.querySelector('#ck-specific-tools');if(!parent)return;
@@ -1266,6 +1432,7 @@ function render(work,s,data,onChange){
   }
   parent.append(bar);
  }
+ if(kind==='blogs')work.querySelectorAll('.ck-scene').forEach((section,i)=>renderBlogBlocks(section,i,current,onChange));
  if(['dramas','animes','historietas'].includes(kind)){
   work.querySelectorAll('.ck-scene').forEach((section,i)=>{
    const p=t.perScene[i],details=document.createElement('div');details.className='ct-scene-tools';
@@ -1288,5 +1455,5 @@ function render(work,s,data,onChange){
   renderDrawingLab(details,s,t,current,onChange);
  }
 }
-window.ClubTalleres={modes,normalize,enhance,render,renderDrawingLab,sketchMarkup,readingFiles,floodRegion,regionPath,objectGeometry,paintSketch};
+window.ClubTalleres={modes,normalize,enhance,render,renderDrawingLab,sketchMarkup,readingFiles,floodRegion,regionPath,objectGeometry,paintSketch,drawingTemplatePatch};
 })();

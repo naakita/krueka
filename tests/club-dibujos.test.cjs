@@ -138,7 +138,7 @@ test('Krita: los bloqueos de capas y los ajustes inválidos se normalizan con se
 });
 
 test('el acceso carga el diseño actualizado tanto por código como por entrada directa',()=>{
- for(const page of ['club-krueka.html','studio.html','app.html'])assert.match(read(page),/club-studio-talleres\.css\?v=20261125/);
+ for(const page of ['club-krueka.html','studio.html','app.html'])assert.ok(Number(read(page).match(/club-studio-talleres\.css\?v=(\d{8})[a-z0-9]*"/)?.[1])>=20261125,'debe cargar los estilos del taller');
  for(const page of ['club-krueka.html','studio.html'])assert.ok(Number(read(page).match(/club-studio-access\.js\?v=(\d{8})[a-z0-9]*"/)?.[1]) >= 20261125, 'debe cargar una versión con el taller');
  assert.match(read('js/club-studio-access.js'),/club-studio-talleres\.js'.*return 'js\/'.*20261125/);
  assert.match(read('club/club-studio-talleres.css'),/ct-canvas-expanded/);
@@ -251,4 +251,27 @@ test('una obra amplia no pierde trazos ni objetos al normalizarla',()=>{
  assert.equal(saved.tools.strokes.length,110);assert.equal(saved.tools.stamps.length,45);
  assert.equal(saved.tools.strokes[0].points[0][0],0,'conserva también los primeros trazos');
  assert.equal(saved.tools.stamps[0].id,'objmuestra0','conserva también los primeros objetos');
+});
+
+test('las bases de ArteLab son escenas editables, no imágenes aplanadas ni sustituciones',()=>{
+ const {drawingTemplatePatch}=ctx.window.ClubTalleres;
+ let seq=0;const makeId=()=>'objescena'+(++seq);
+ for(const id of ['barrio','jardin','espacio','submarino','dinos','carrera']){
+  const patch=drawingTemplatePatch(id,{},makeId),d=ctx.window.ClubTalleres.normalize({kind:'dibujos',title:'Dibujo de prueba',tools:patch});
+  assert.ok(d.tools.stamps.length>=4,id);
+  assert.ok(d.tools.stamps.some(o=>o.kind==='vector'&&o.palette),id);
+  assert.ok(d.tools.stamps.some(o=>o.kind==='text'),id);
+  assert.ok(d.tools.stamps.every(o=>!o.locked&&o.kind!=='image'),id);
+  assert.equal(new Set(d.tools.stamps.map(o=>o.id)).size,d.tools.stamps.length,id);
+  assert.notEqual(d.tools.backgroundGradient,'none',id);
+ }
+ assert.equal(drawingTemplatePatch('constructor',{},makeId),null);
+ const active={coloringPage:'flor',backgroundGradient:'cielo',strokes:[{type:'pen'}],stamps:[{id:'objantiguo'}]};
+ const add=drawingTemplatePatch('carrera',active,makeId);
+ assert.equal(Object.hasOwn(add,'backgroundGradient'),false);
+ assert.equal(Object.hasOwn(add,'coloringPage'),false);
+ assert.equal(Object.hasOwn(add,'strokes'),false);
+ assert.equal(add.stamps[0].id,'objantiguo');
+ assert.equal(active.stamps.length,1);
+ assert.equal(Object.hasOwn(drawingTemplatePatch('carrera',{backdrop:'#112233'},makeId),'backgroundGradient'),false,'un fondo propio en una obra vacía tampoco se altera');
 });

@@ -162,3 +162,24 @@
 #krueka-studio #kp-block-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 #krueka-studio #kp-block-list button{padding:5px 8px;color:inherit;background:#244362;border:1px solid #567fa7;border-radius:6px;cursor:grab}
 #krueka-studio #kp-block-drop{margin:7px 0 0;padding:7px;border:1px dashed #6982a3;border-radius:6px;color:#c9dcf5}
+
+#krueka-studio .kp-blocks{max-height:min(61%,23rem);overflow:auto;flex-shrink:0}
+#krueka-studio [data-kp-block]:focus-visible,#krueka-studio .kp-block-editor :is(button,input,textarea,select):focus-visible{outline:2px solid #8bdeff;outline-offset:2px}
+#krueka-studio .kp-block-editor{display:grid;gap:7px;margin-top:9px;padding-top:8px;border-top:1px solid #3c557a}
+#krueka-studio .kp-block-editor label{display:grid;gap:4px;min-width:0;color:#d6e7ff}
+#krueka-studio .kp-block-editor :is(input,textarea,select){width:100%;min-width:0;min-height:30px;border:1px solid #526d90;border-radius:6px;padding:5px 7px;background:#101e32;color:#eef6ff;font:inherit}
+#krueka-studio #kp-block-fields{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+#krueka-studio .kp-block-tools{display:flex;flex-wrap:wrap;gap:5px}
+#krueka-studio .kp-block-tools button{min-height:33px;padding:5px 8px;border:1px solid #587da9;border-radius:6px;background:#253d5a;color:#edf5ff;cursor:pointer}
+#krueka-studio .kp-block-tools button:disabled,#krueka-studio [data-kp-block]:disabled{opacity:.52;cursor:default}
+#krueka-studio #kp-block-apply:not(:disabled){border-color:#6bb9da;background:#245f7f}
+#krueka-studio #kp-block-note{min-height:1.35em;color:#c8e6f7}
+
+/* Allow the stage and toolbar to shrink independently of long code/tab labels. */
+#krueka-studio .kp-program-shell{grid-template-columns:minmax(0,1fr)}
+@media(max-width:480px){
+ #krueka-studio .kp-program-header{min-width:0}
+ #krueka-studio .kp-program-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+ #krueka-studio .kp-program-tabs button{min-width:0;white-space:normal;padding:7px 6px}
+ #krueka-studio .kp-program-actions{max-width:100%;min-width:0;flex-wrap:wrap}
+}

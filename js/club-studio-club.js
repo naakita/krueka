@@ -350,7 +350,7 @@ function renderEditor(s){
   }
   return section;
  }));
- if(window.ClubTalleres)ClubTalleres.render(work,s,d,updated=>updateCreative(s,updated));
+ if(window.ClubTalleres)ClubTalleres.render(work,s,d,(updated,checkpoint)=>updateCreative(s,updated,checkpoint));
  arrangeTools(d.kind);
  if(d.kind==='libros')bookEditor(s);
  const selector=work.querySelector('#ck-part');
