@@ -20,7 +20,7 @@ function previewReady(studio,event){
   const finished=state.active,next=state.pending;
   state.active=null;state.pending=null;
   if(next){beginPreview(studio,state,next);return;}
-  if(finished.play&&!frame.classList.contains('off')){frame.focus();frame.contentWindow.postMessage({type:'krueka-preview-play'},'*');}
+  if(finished.play&&!frame.classList.contains('off')){frame.focus();frame.contentWindow.postMessage({type:'krueka-preview-play',...(Number.isSafeInteger(finished.zone)?{zone:finished.zone}:{})},'*');}
 }
 const StudioIA={__loaded:true,
   files:{},history:[],current:'index.html',preview:'index.html',mode:'build',busy:false,dirty:false,saveTimer:null,cloudReady:false,saveQueue:Promise.resolve(),projectId:'legacy',title:'Mi portal de juegos',aiReady:false,aiStatus:{},draft:'',tab:'ai',undo:[],errors:[],
@@ -319,9 +319,18 @@ const StudioIA={__loaded:true,
     if(!rel||/^(?:[a-z]+:|#|\/\/)/i.test(rel))return rel;
     const parts=(base+rel).split('/'),out=[];for(const p of parts){if(!p||p==='.')continue;if(p==='..')out.pop();else out.push(p)}return out.join('/');
   },
-  buildPreview(path){
+  playFromZone(zone,game){
+   if(!Number.isSafeInteger(zone)||typeof game!=='string')return;
+   const panel=document.getElementById('krueka-studio');if(!panel)return;
+   this.preview='index.html';this.renderPreviewOptions();panel.classList.remove('ks-play-only');
+   if(document.getElementById('ks-frame')?.classList.contains('off'))this.toggleCode();
+   this.renderPreview(true,zone,game);
+   panel.querySelector('.ks-right')?.scrollIntoView({block:'nearest'});
+  },
+  buildPreview(path,game=null){
     let files=path==='index.html'&&window.ClubTalleres?.readingFiles?ClubTalleres.readingFiles(this.files):this.files;
     if(path==='index.html'&&window.Studio3D?.previewFiles)files=Studio3D.previewFiles(files);
+    if(path==='index.html'&&typeof game==='string')files={...files,'game.js':game};
     let html=files[path]||'<h1>Archivo no encontrado</h1>',base=this.dirname(path),self=this;
     html=html.replace(/<link\b([^>]*?)href=["']([^"']+)["']([^>]*)>/gi,(m,a,href,b)=>{
       const p=self.resolve(base,href);return files[p]!=null?'<style data-file="'+esc(p)+'">'+String(files[p]).replace(/<\/style/gi,'<\\/style')+'</style>':m;
@@ -332,19 +341,19 @@ const StudioIA={__loaded:true,
     html=html.replace(/<(img|source)\b([^>]*?)src=["']([^"']+)["']([^>]*)>/gi,(m,tag,a,src,b)=>{
       const p=self.resolve(base,src),v=files[p];if(v!=null&&/\.svg$/i.test(p)){const data='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(v);return '<'+tag+a+'src="'+data+'"'+b+'>'}return m;
     });
-    const bridge='<script data-krueka-preview-bridge>(function(){var revision=document.currentScript.getAttribute("data-krueka-preview-revision");if(revision)document.addEventListener("DOMContentLoaded",function(){parent.postMessage({type:"krueka-preview-ready",revision:revision},"*")},{once:true});addEventListener("message",function(e){if(e.source!==parent||!e.data||e.data.type!=="krueka-preview-play")return;var m=document.getElementById("mode"),c=document.getElementById("arena");if(m&&m.textContent.indexOf("Jugar")!==-1)m.click();if(c)c.focus();});addEventListener("error",function(e){parent.postMessage({type:"krueka-studio-error",text:e.message+" (línea "+e.lineno+")"},"*")});addEventListener("unhandledrejection",function(e){parent.postMessage({type:"krueka-studio-error",text:String(e.reason)},"*")});document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");if(!h||h[0]==="#")return;e.preventDefault();parent.postMessage({type:"krueka-studio-nav",href:h},"*")});})();<\/script>';
+    const bridge='<script data-krueka-preview-bridge>(function(){var revision=document.currentScript.getAttribute("data-krueka-preview-revision");if(revision)document.addEventListener("DOMContentLoaded",function(){parent.postMessage({type:"krueka-preview-ready",revision:revision},"*")},{once:true});addEventListener("message",function(e){if(e.source!==parent||!e.data||e.data.type!=="krueka-preview-play")return;if(Number.isSafeInteger(e.data.zone))document.dispatchEvent(new CustomEvent("krueka-local-test",{detail:e.data.zone}));var m=document.getElementById("mode"),c=document.getElementById("arena");if(m&&m.textContent.indexOf("Jugar")!==-1)m.click();if(c)c.focus();});addEventListener("error",function(e){parent.postMessage({type:"krueka-studio-error",text:e.message+" (línea "+e.lineno+")"},"*")});addEventListener("unhandledrejection",function(e){parent.postMessage({type:"krueka-studio-error",text:String(e.reason)},"*")});document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a)return;var h=a.getAttribute("href");if(!h||h[0]==="#")return;e.preventDefault();parent.postMessage({type:"krueka-studio-nav",href:h},"*")});})();<\/script>';
     const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; connect-src \'none\'; font-src data:; base-uri \'none\'; form-action \'none\'">';
     if(/<head\b[^>]*>/i.test(html))return html.replace(/<head\b[^>]*>/i,m=>m+policy+bridge);
     return policy+bridge+html;
   },
-  renderPreview(play=false){
+  renderPreview(play=false,zone=null,game=null){
     const frame=document.getElementById('ks-frame');
     if(previewTransition&&(previewTransition.frame!==frame||previewTransition.window!==frame?.contentWindow))previewTransition=null;
     if(!frame||frame.isConnected===false||frame.classList.contains('off'))return;
-    const request={html:this.buildPreview(this.preview),play:play===true,project:this.projectId,page:this.preview};
+    const request={html:this.buildPreview(this.preview,game),play:play===true,zone:Number.isSafeInteger(zone)?zone:null,project:this.projectId,page:this.preview};
     const state=previewTransition||(previewTransition={frame,window:frame.contentWindow,active:null,pending:null});
     if(state.active){
-      if(samePreview(request,state.active)){state.active.play=request.play;state.pending=null;}
+      if(samePreview(request,state.active)){state.active.play=request.play;state.active.zone=request.zone;state.pending=null;}
       else state.pending=request;
       return;
     }

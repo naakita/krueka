@@ -76,6 +76,7 @@ paths.length=0;
 for(const c of categories)paths.push({id:c.id,icon:c.icon,title:c.name,tag:'ELEGÍ TU PRÓXIMA CREACIÓN',color:['blue','mint','violet','gold'][paths.length%4],text:c.desc,first:c.kit||c.id,kits:c.kits||[c.kit||c.id]});
 const studio=StudioIA;
 let panel=null,work=null,gallery=null,items=[],filter='todos',pending=null,lastId=null;
+let galleryLoad=null,activeViewer=null;
 const allowed=categories.map(c=>c.id);
 function isCreative(s){return allowed.includes(s.files['tipo-club.txt'])&&!!s.files['obra.json'];}
 function rpc(s,name,params){
@@ -149,13 +150,40 @@ function mount(s){
   updateCreative(s,collect());
  });
  gallery=document.createElement('section');gallery.id='ks-club-gallery';gallery.className='ks-tool ck-gallery';gallery.hidden=true;
- gallery.innerHTML='<div class="ck-gallery-heading"><div><h2>🌟 Galería del Club Krueka</h2><p>Descubrí proyectos aprobados. Jugá, leé y explorá obras originales.</p></div><button class="ks-btn" id="ck-reload">↻ Actualizar</button></div><div class="ck-filters" id="ck-filters"></div><div id="ck-gallery-status" class="ck-gallery-status" role="status">Abrí la galería para ver las publicaciones.</div><div id="ck-gallery-cards" class="ck-gallery-cards"></div><div id="ck-viewer" class="ck-viewer" hidden><div class="ck-viewer-head"><strong id="ck-viewer-title"></strong><button class="ks-btn" id="ck-close-viewer">Cerrar obra</button></div><iframe id="ck-viewer-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Obra de un estudiante del Club"></iframe></div><p class="ck-safety">Las publicaciones se revisan antes de aparecer. No compartas información personal ni imágenes de otras personas.</p>';
+ gallery.innerHTML=`<div class="ck-gallery-heading"><div><h2>🌟 Galería del Club Krueka</h2><p>Descubrí proyectos aprobados. Jugá, leé y explorá obras originales.</p></div><button class="ks-btn" id="ck-reload">↻ Actualizar</button></div>
+ <div class="ck-filters" id="ck-filters"></div>
+ <div id="ck-gallery-status" class="ck-gallery-status" role="status">Abrí la galería para ver las publicaciones.</div>
+ <section id="ck-viewer" class="ck-viewer" aria-labelledby="ck-viewer-title" hidden>
+  <div class="ck-viewer-head"><h3 id="ck-viewer-title" tabindex="-1"></h3><button type="button" class="ks-btn" id="ck-close-viewer">Cerrar obra</button></div>
+  <iframe id="ck-viewer-frame" sandbox="allow-scripts" referrerpolicy="no-referrer" title="Juego aprobado del Club"></iframe>
+  <form id="ck-feedback" aria-labelledby="ck-feedback-title" autocomplete="off">
+   <h4 id="ck-feedback-title">Devolución para el profe</h4>
+   <p id="ck-feedback-help">Probá el juego de otro compañero. Contá qué te quedó claro y dónde te costó avanzar. Si no te trabaste, podés decirlo. No incluyas nombres ni otros datos personales.</p>
+   <div class="ck-feedback-fields">
+    <label>¿Qué entendiste?<textarea name="understood" required maxlength="280" rows="3" aria-describedby="ck-feedback-help" spellcheck="false"></textarea></label>
+    <label>¿Dónde te trabaste?<textarea name="stuck" required maxlength="280" rows="3" aria-describedby="ck-feedback-help" spellcheck="false"></textarea></label>
+   </div>
+   <p>Las respuestas no se publican ni se envían solas. Mostráselas al profe o copialas para entregárselas antes de cerrar.</p>
+   <button type="submit" class="ks-btn primary">Copiar para el profe</button>
+   <p id="ck-feedback-status" role="status" aria-live="polite"></p>
+   <label id="ck-feedback-manual" hidden>Texto listo para copiar<textarea readonly rows="5" spellcheck="false"></textarea></label>
+  </form>
+ </section>
+ <div id="ck-gallery-cards" class="ck-gallery-cards"></div>
+ <p class="ck-safety">Las publicaciones se revisan antes de aparecer. No compartas información personal ni imágenes de otras personas.</p>`;
  p.querySelector('.ks-work').appendChild(gallery);
  gallery.querySelector('#ck-reload').onclick=()=>load(s);
- gallery.querySelector('#ck-close-viewer').onclick=()=>closeViewer();
+ gallery.querySelector('#ck-close-viewer').onclick=()=>closeViewer(true);
+ const feedback=gallery.querySelector('#ck-feedback');
+ feedback.onsubmit=e=>{e.preventDefault();copyFeedback(s,feedback);};
+ feedback.addEventListener('input',e=>{
+  if(e.target.name!=='understood'&&e.target.name!=='stuck')return;
+  feedback.querySelector('#ck-feedback-status').textContent='';
+  const manual=feedback.querySelector('#ck-feedback-manual');manual.hidden=true;manual.querySelector('textarea').value='';
+ });
  const chips=[{id:'todos',name:'Todos',icon:'🌟'},...categories];
  gallery.querySelector('#ck-filters').replaceChildren(...chips.map(c=>{
-  const btn=document.createElement('button');btn.type='button';btn.textContent=c.icon+' '+c.name;btn.dataset.category=c.id;btn.onclick=()=>{filter=c.id;renderCards(s);};return btn;
+  const btn=document.createElement('button');btn.type='button';btn.textContent=c.icon+' '+c.name;btn.dataset.category=c.id;btn.onclick=()=>{closeViewer();filter=c.id;renderCards(s);};return btn;
  }));
 }
 function read(s){try{return normalized(JSON.parse(s.files['obra.json']||'{}'));}catch(_e){return normalized(defaultData('cuentos'));}}
@@ -330,9 +358,38 @@ function renderEditor(s){
  selectPart(partIndex);
  work.querySelector('#ck-status').textContent='Los cambios se guardan en tu proyecto personal.';
 }
-function closeViewer(){
- if(!gallery)return;const box=gallery.querySelector('#ck-viewer');
- if(box){box.hidden=true;box.querySelector('iframe').removeAttribute('srcdoc');}
+function closeViewer(returnFocus=false){
+ const source=activeViewer?.source;activeViewer=null;
+ if(!gallery)return;
+ const box=gallery.querySelector('#ck-viewer');if(!box)return;
+ box.hidden=true;box.querySelector('iframe').removeAttribute('srcdoc');box.querySelector('#ck-viewer-title').textContent='';
+ const feedback=box.querySelector('#ck-feedback');feedback.reset();
+ feedback.querySelector('#ck-feedback-status').textContent='';
+ const manual=feedback.querySelector('#ck-feedback-manual');manual.hidden=true;manual.querySelector('textarea').value='';
+ if(returnFocus&&source?.isConnected)source.focus();
+}
+function currentGallery(s,request){
+ return gallery===request.host&&request.host.isConnected&&!request.host.hidden
+  &&s.sid()===request.student&&s.did()===request.device;
+}
+async function copyFeedback(s,form){
+ const request=activeViewer;
+ if(!request?.opened||!currentGallery(s,request))return;
+ const answers=[form.elements.understood.value.trim(),form.elements.stuck.value.trim()];
+ const status=form.querySelector('#ck-feedback-status'),manual=form.querySelector('#ck-feedback-manual');
+ if(answers.some(answer=>!answer)){status.textContent='Completá las dos respuestas antes de copiar.';return;}
+ const text='Devolución sobre: '+request.title+'\n\n¿Qué entendiste?\n'+answers[0]+'\n\n¿Dónde te trabaste?\n'+answers[1];
+ // Clipboard with a user gesture only. No sending, storage or publication.
+ try{
+  await navigator.clipboard.writeText(text);
+  if(activeViewer!==request||!currentGallery(s,request))return;
+  manual.hidden=true;manual.querySelector('textarea').value='';
+  status.textContent='Copiado. Pegá las respuestas solo en la entrega que te indique tu profe.';
+ }catch(_e){
+  if(activeViewer!==request||!currentGallery(s,request))return;
+  const area=manual.querySelector('textarea');manual.hidden=false;area.value=text;area.focus();area.select();
+  status.textContent='El navegador no permitió copiar. Usá Ctrl + C o mantené presionado sobre el texto seleccionado y elegí Copiar.';
+ }
 }
 function renderCards(s){
  if(!gallery)return;
@@ -345,24 +402,49 @@ function renderCards(s){
   const heading=document.createElement('h3');heading.textContent=String(item.title||'Creación sin título').slice(0,80);
   const meta=document.createElement('small');meta.textContent=cat.name+' · Aprobado';
   const btn=document.createElement('a');btn.className='ks-btn primary';btn.href='club-krueka-obra.html?obra='+encodeURIComponent(item.id);btn.target='_blank';btn.rel='noopener noreferrer';btn.textContent=cat.id==='juegos'?'▶ Jugar en otra pestaña':'👁 Abrir creación ↗';
-  card.append(image,heading,meta,btn);target.appendChild(card);
+  card.append(image,heading,meta,btn);
+  if(item.category==='juegos'){
+   const peer=document.createElement('button');peer.type='button';peer.className='ks-btn ck-peer-play';peer.textContent='Jugar y dar devolución';
+   peer.onclick=()=>openViewer(s,item,peer);card.append(peer);
+  }
+  target.appendChild(card);
  }
 }
 async function load(s){
- const info=gallery.querySelector('#ck-gallery-status');info.textContent='Cargando las creaciones aprobadas…';
- try{const data=await rpc(s,'club_krueka_galeria',{p_student:s.sid(),p_device:s.did()});items=Array.isArray(data)?data:[];renderCards(s);}
- catch(e){items=[];renderCards(s);info.textContent='No se pudo cargar la galería: '+e.message;}
-}
-async function openViewer(s,item){
- const info=gallery.querySelector('#ck-gallery-status');info.textContent='Abriendo creación…';
+ if(!gallery)return;
+ closeViewer();
+ const request={host:gallery,student:s.sid(),device:s.did()};galleryLoad=request;
+ const info=request.host.querySelector('#ck-gallery-status');
+ items=[];renderCards(s);info.textContent='Cargando las creaciones aprobadas…';
  try{
-  const d=await rpc(s,'club_krueka_obra',{p_student:s.sid(),p_device:s.did(),p_project:item.id});
-  const files=s.validFiles(d.files);
+  const data=await rpc(s,'club_krueka_galeria',{p_student:request.student,p_device:request.device});
+  if(galleryLoad!==request||!currentGallery(s,request))return;
+  items=Array.isArray(data)?data.filter(item=>item&&typeof item.id==='string'):[];renderCards(s);
+ }catch(_e){
+  if(galleryLoad!==request||!currentGallery(s,request))return;
+  info.textContent='No se pudo cargar la galería. Revisá tu conexión o volvé a ingresar al Club.';
+ }
+}
+async function openViewer(s,item,source){
+ if(!gallery||gallery.hidden||item.category!=='juegos'||!items.includes(item))return;
+ closeViewer();
+ const title=String(item.title||'').replace(/\s+/g,' ').trim().slice(0,80)||'Juego del Club';
+ const request={host:gallery,student:s.sid(),device:s.did(),source,title,opened:false};activeViewer=request;
+ const info=request.host.querySelector('#ck-gallery-status');info.textContent='Abriendo el juego aprobado…';
+ try{
+  const d=await rpc(s,'club_krueka_obra',{p_student:request.student,p_device:request.device,p_project:item.id});
+  if(activeViewer!==request||!currentGallery(s,request))return;
+  const files=s.validFiles(d?.files);
+  if(d?.id!==item.id||typeof files?.['index.html']!=='string')throw Error('Juego no disponible');
   const html=StudioIA.buildPreview.call({files,dirname:StudioIA.dirname,resolve:StudioIA.resolve},'index.html');
-  const box=gallery.querySelector('#ck-viewer');box.querySelector('#ck-viewer-title').textContent=String(item.title||'Creación').slice(0,80);
-  box.hidden=false;box.querySelector('iframe').srcdoc=html;info.textContent='Obra aprobada. Podés explorarla desde aquí.';
-  box.scrollIntoView({block:'nearest',behavior:'smooth'});
- }catch(e){info.textContent='No se pudo abrir esta creación: '+e.message;}
+  const box=request.host.querySelector('#ck-viewer'),heading=box.querySelector('#ck-viewer-title');
+  heading.textContent=title;box.querySelector('iframe').srcdoc=html;
+  request.opened=true;box.hidden=false;info.textContent='Juego aprobado abierto. Probalo y después escribí tu devolución.';
+  heading.focus();box.scrollIntoView({block:'start'});
+ }catch(_e){
+  if(activeViewer!==request||!currentGallery(s,request))return;
+  info.textContent='No pudimos abrir este juego. Puede que ya no esté disponible. Actualizá la galería o volvé a entrar.';
+ }
 }
 const originalRestore=studio.restore;
 studio.restore=function(){
@@ -388,7 +470,8 @@ studio.showTab=function(name){
   if(!isCreative(this)){work.querySelector('#ck-status').textContent='Seleccioná una plantilla de libro, cuento, blog, historieta, drama, anime, flyer o dibujo en Talleres.';work.querySelector('#ck-form').hidden=true;}
   else{work.querySelector('#ck-form').hidden=false;renderEditor(this);}
  }
- if(name==='club-gallery'){closeViewer();filter='todos';load(this);}
+ if(name==='club-gallery'){filter='todos';load(this);}
+ else{galleryLoad=null;closeViewer();}
  return result;
 };
 studio.createKit=async function(id){
@@ -399,6 +482,6 @@ studio.switchProject=async function(id){
  await originalSwitch.apply(this,arguments);
  if(this.projectId===id&&isCreative(this))this.showTab('club-work');
 };
-studio.close=async function(){clearTimeout(pending);closeViewer();panel=null;work=null;gallery=null;return originalClose.apply(this,arguments);};
+studio.close=async function(){clearTimeout(pending);galleryLoad=null;closeViewer();items=[];panel=null;work=null;gallery=null;return originalClose.apply(this,arguments);};
 window.ClubKrueka={categories,build,normalized,isCreative,load};
 })();

@@ -34,6 +34,9 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await dialog.getByLabel('Nombre',{exact:true}).fill('Guía del puesto 102');await dialog.getByRole('button',{name:/Elegir dónde colocar/}).click();await dialog.getByRole('button',{name:'Colocar en el mundo'}).click();
   await page.getByText(/Guía del puesto 102 colocado/).waitFor();
   await page.locator('#k3d-manual summary').click();await page.locator('[data-light="cryo"]').click();
+  await page.getByLabel('Jugar sin límite de tiempo').check();
+  await page.waitForFunction(()=>StudioKits.read(StudioIA.files).untimed===true);
+  await hud.getByText(/Sin tiempo/).waitFor();
   const expected=await page.evaluate(()=>StudioKits.read(StudioIA.files));
   assert.equal(expected.zones[100].col,1);assert.equal(expected.zones[100].row,-100);assert.equal(expected.objects.length,701);
   assert.ok(await page.evaluate(()=>StudioIA.files['game-config.js'].length<120000));
@@ -43,6 +46,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.locator('#ks-projects').click();await page.locator('[data-project="'+pid+'"]').click();
   await page.getByRole('heading',{name:/Ampliá tu mundo · 102 zonas/}).waitFor();
   assert.deepEqual(await page.evaluate(()=>StudioKits.read(StudioIA.files)),expected);
+  assert.ok(await page.getByLabel('Jugar sin límite de tiempo').isChecked());
   await page.setViewportSize({width:360,height:780});await search.fill('102');await search.press('Enter');
   await hud.getByText(/Zona 102 \/ 102/).waitFor();
   assert.ok(await page.locator('#k3d-zone-map').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
