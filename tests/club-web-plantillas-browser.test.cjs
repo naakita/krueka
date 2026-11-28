@@ -1,16 +1,25 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('node:http'),path=require('node:path'),vm=require('node:vm');
 const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..');
 const fixture=fs.readFileSync(path.join(root,'tests/studio-classroom-browser.test.cjs'),'utf8');
 const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]);
+const html=fs.readFileSync(path.join(root,'club-krueka.html'),'utf8').replace('<head>','<head>'+setup);
+const mime={'.css':'text/css','.js':'application/javascript','.svg':'image/svg+xml','.html':'text/html'};
+const server=http.createServer((req,res)=>{
+ const url=new URL(req.url,'http://localhost');
+ if(url.pathname==='/club-krueka.html'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);return;}
+ const file=path.resolve(root,'.'+url.pathname);
+ if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404).end();return;}
+ res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');fs.createReadStream(file).pipe(res);
+});
 (async()=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'kr-web-plantillas-')),file=path.join(tmp,'club.html');
- fs.writeFileSync(file,fs.readFileSync(path.join(root,'club-krueka.html'),'utf8').replace('<head>','<head><base href="file://'+root+'/">'+setup));
- const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--no-zygote','--disable-dev-shm-usage']});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ let browser;
  try{
+  browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   const page=await browser.newPage({viewport:{width:1280,height:850}}),errors=[];
-  page.on('pageerror',err=>errors.push(err.message));await page.route(/^https?:/,route=>route.abort());
-  await page.goto('file://'+file);
+  page.on('pageerror',err=>errors.push(err.message));await page.route('https://**/*',route=>route.abort());
+  await page.goto('http://127.0.0.1:'+server.address().port+'/club-krueka.html',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);
   await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
   const panel=page.locator('#kp-blocks'),choice=panel.locator('#kp-block-choice'),frame=page.frameLocator('#ks-frame');
@@ -19,6 +28,8 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
    await page.evaluate(()=>StudioIA.showTab('home'));
    await page.locator('[data-creative-start="'+id+'"]').click();
    await panel.waitFor();
+   await page.waitForFunction(()=>!StudioIA.busy&&StudioIA.files['index.html']&&document.querySelector('#ks-frame')?.srcdoc.includes('data-krueka-preview-revision'));
+   await frame.locator('main').waitFor({state:'visible'});
    if(!await panel.evaluate(el=>el.open))await panel.locator('summary').click();
   };
   await open('pagina-web');
@@ -28,7 +39,11 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await panel.getByLabel('Texto del botón',{exact:true}).fill('Abrir instrucciones');
   await panel.getByLabel('Título de la ventana',{exact:true}).fill('Guía de mi página');
   await panel.getByLabel('Contenido',{exact:true}).fill('Un texto que pude cambiar.');
+  await page.evaluate(()=>{StudioIA.busy=true;StudioIA.lock(true);StudioIA.busy=false;StudioIA.lock(false)});
+  assert.equal(await panel.getByLabel('Texto del botón',{exact:true}).inputValue(),'Abrir instrucciones');
   await panel.locator('#kp-block-apply').click();
+  assert.equal((await records())[0]?.data.label,'Abrir instrucciones','el modelo guardó el texto nuevo');
+  await page.waitForFunction(()=>document.querySelector('#ks-frame')?.srcdoc.includes('Abrir instrucciones'),{},{timeout:5000});
   await frame.getByRole('button',{name:'Abrir instrucciones'}).click();
   const dialog=frame.getByRole('dialog',{name:'Guía de mi página'});
   assert.ok(await dialog.getByText('Un texto que pude cambiar.').isVisible());
@@ -86,5 +101,5 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.equal(await page.locator('[data-project="'+web.id+'"]').count(),0);
   assert.deepEqual(errors,[]);
   console.log('PASS navegador: ambos talleres, arrastrar, editar, ejecutar, mover, deshacer, proteger HTML y guardar/reabrir con aislamiento.');
- }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true});}
+ }finally{if(browser)await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

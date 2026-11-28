@@ -166,16 +166,18 @@ function setupBlocks(s){
   if(project!==s.projectId){project=s.projectId;selected='';cached=null;note.textContent='';}
   const html=s.files['index.html']||'',locked=!available();
   if(!force&&cached===html&&cachedLock===locked)return;
+  const redraw=force||cached!==html;
   cached=html;cachedLock=locked;
   const rows=blockRecords(html),isFull=rows.length>=24;
   for(const button of tray.querySelectorAll('button')){button.disabled=locked||isFull;button.draggable=!button.disabled;}
   if(!rows.some(r=>r.id===selected))selected=rows[0]?.id||'';
   const row=rows.find(r=>r.id===selected),i=rows.indexOf(row);
-  chooser.replaceChildren(...(rows.length?rows.map((r,i)=>new Option((i+1)+'. '+blocks[r.key].label+(r.editable?'':' · Código personalizado'),r.id)):[new Option('Todavía no agregaste bloques','')]));
-  chooser.value=selected;chooser.disabled=!rows.length||locked;
-  form.replaceChildren();
+  chooser.disabled=!rows.length||locked;
   const editable=!!row?.editable&&!locked;
   apply.disabled=remove.disabled=!editable;up.disabled=!editable||!rows[i-1]?.editable;down.disabled=!editable||!rows[i+1]?.editable;
+  if(!redraw){for(const input of form.querySelectorAll('[data-block-field]'))input.disabled=locked;return;}
+  chooser.replaceChildren(...(rows.length?rows.map((r,i)=>new Option((i+1)+'. '+blocks[r.key].label+(r.editable?'':' · Código personalizado'),r.id)):[new Option('Todavía no agregaste bloques','')]));
+  chooser.value=selected;form.replaceChildren();
   if(!row)return;
   if(!row.editable){
    const warning=document.createElement('small');
