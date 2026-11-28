@@ -33,8 +33,8 @@ reply=function(url,body){
   if(url.includes('/club_krueka_galeria'))return {status:200,data:__galleryItems.filter(x=>x.approved).map(({id,title,category})=>({id,title,category}))};
   const item=__galleryItems.find(x=>x.id===body.p_project&&x.approved);
   return item?{status:200,data:{id:item.id,title:item.title,files:{
-    'index.html':'<!doctype html><html lang="es"><head><title>Jugar</title></head><body><p>Elegí el puente y avanzá.</p><button id="go">Avanzar</button><output id="result"></output><script src="script.js"><\\/script></body></html>',
-    'script.js':"document.getElementById('go').onclick=function(){document.getElementById('result').textContent='Llegaste a la otra orilla';try{parent.document.body.dataset.gameReadHost='true'}catch{document.body.dataset.isolated='yes'}};"
+    'index.html':'<!doctype html><html lang="es"><head><title>Jugar</title></head><body><p>Elegí el puente y avanzá.</p><button id="go" disabled>Avanzar</button><output id="result"></output><script src="script.js"><\\/script></body></html>',
+    'script.js':"document.getElementById('go').onclick=function(){document.getElementById('result').textContent='Llegaste a la otra orilla';try{parent.document.body.dataset.gameReadHost='true'}catch{document.body.dataset.isolated='yes'}};document.getElementById('go').disabled=false;"
   }}}:{status:404,data:{message:'Esta publicación no está disponible.'}};
  }
  return originalReply(url,body);
