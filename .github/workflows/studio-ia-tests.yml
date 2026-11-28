@@ -16,7 +16,6 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --prefix "$RUNNER_TEMP/club-browser" --ignore-scripts playwright-core@1.56.1
-      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-modelos-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-public-catalog-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-peer-feedback-browser.test.cjs
       - run: STUDIO_USE_PLAYWRIGHT=1 NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-dibujos-browser.test.cjs
@@ -24,6 +23,7 @@ jobs:
       - run: node --test tests/studio-web-plantillas.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-web-plantillas-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-premium-media-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-modelos-browser.test.cjs
   club_avanzados:
     runs-on: ubuntu-latest
     steps:

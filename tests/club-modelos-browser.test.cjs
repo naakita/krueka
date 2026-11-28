@@ -78,12 +78,14 @@ async function checkProgramming(page,base){
  }));
  console.log('Plantillas que abren como proyecto: '+kits.join(', '));
  await page.evaluate(()=>StudioIA.createKit('arcade-python'));
- const area=page.locator('#kp-python-editor');
+ const area=page.locator('#kp-python-editor'),frame=page.frameLocator('#ks-frame');
+ await frame.getByText(/Juego con Python funcionando/).waitFor({timeout:75000});
  const original=await area.inputValue();
  const code=original.replace('velocidad = 8','velocidad = 12')+'\nprint("Misión lista")';
  await area.fill(code);
+ assert.equal(await page.evaluate(()=>StudioIA.files['codigo-python.txt']),code);
  await page.locator('#kp-program-run').click();
- const frame=page.frameLocator('#ks-frame');
+ await page.waitForFunction(()=>document.getElementById('ks-frame')?.srcdoc.includes('Misión lista'),null,{timeout:7000});
  try{
   await frame.locator('#py-output').getByText('Misión lista').waitFor({timeout:75000});
  }catch(err){throw Error('La vista previa de Python no ejecutó el código: '+await frame.locator('#py-status').innerText());}
