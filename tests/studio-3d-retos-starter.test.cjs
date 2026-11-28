@@ -4,7 +4,7 @@ for(const file of ['club-studio-kits.js','club-studio-3d.js','club-studio-3d-too
 const K=context.StudioKits,engine=context.Studio3D,tool=context.Krueka3DToolbox;
 const simple=K.read(tool.initialWorld());
 const titles={
- district:'Barrio en construcción',medieval:'Villa medieval',gemtrail:'Expedición minera',jumpyard:'Circuito de saltos',neighbors:'Misión de la aldea'
+ riverside:'Aldea del Molino',district:'Barrio en construcción',medieval:'Villa medieval',gemtrail:'Expedición minera',jumpyard:'Circuito de saltos',neighbors:'Misión de la aldea'
 };
 for(const [id,title] of Object.entries(titles))test(title+' funciona como proyecto autónomo y preserva las reglas del mundo al ampliar',()=>{
  const card=tool.starterCatalog.find(entry=>entry.id===id);
@@ -13,7 +13,7 @@ for(const [id,title] of Object.entries(titles))test(title+' funciona como proyec
  assert.equal(cfg.kind,'explore3d');assert.equal(cfg.title,title);assert.equal(files['tipo-club.txt'],'juegos');
  assert.doesNotThrow(()=>new vm.Script(files['game.js']));assert.ok(files['index.html'].includes('src="game.js"'));
  assert.match(files['LEEME.md'],/En el editor/);
- assert.equal(cfg.untimed,['district','medieval','neighbors'].includes(id));
+ assert.equal(cfg.untimed,['riverside','district','medieval','neighbors'].includes(id));
  const [hint,goal]=cfg.rules3d;
  const guide=cfg.objects.find(o=>o.id===hint.character);
  assert.equal(hint.when,'talk');assert.equal(hint.then,'message');assert.ok(hint.text.length>30);
