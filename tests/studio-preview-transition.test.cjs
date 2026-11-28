@@ -3,12 +3,12 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../js/club-studio-ai.js'),'utf8');
 
 function setup(){
- let current=null;
+ let current=null,nextTimer=0;const timers=new Map();
  const panel={remove(){if(current)current.isConnected=false;current=null;}};
  const env={
   document:{readyState:'loading',addEventListener(){},getElementById(id){return id==='ks-frame'?current:id==='krueka-studio'?panel:null;},querySelectorAll(){return [];}},
-  addEventListener(){},removeEventListener(){},clearTimeout(){},
-  setTimeout(){throw Error('La transición no debe depender de temporizadores.');},
+  addEventListener(){},removeEventListener(){},clearTimeout(id){timers.delete(id);},
+  setTimeout(fn){const id=++nextTimer;timers.set(id,fn);return id;},
   esc:value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
  };
  env.window=env;vm.createContext(env);vm.runInContext(source,env);
@@ -43,7 +43,7 @@ function setup(){
  }
  const initial=frame();current=initial;
  const show=(label,play=false)=>{studio.files={'index.html':'<!doctype html><html><head><title>'+label+'</title></head><body><h1>'+label+'</h1></body></html>'};studio.renderPreview(play);};
- return {studio,frame:initial,makeFrame:frame,show,setFrame(value){current=value;}};
+ return {studio,frame:initial,makeFrame:frame,show,setFrame(value){current=value;},expire(){for(const [id,fn] of [...timers]){timers.delete(id);fn();}}};
 }
 
 test('dos cambios antes de terminar la carga conservan únicamente la última vista solicitada',()=>{
@@ -126,4 +126,19 @@ test('un nuevo proyecto se abre aunque coincida el HTML y un iframe oculto no ro
  frame.off=true;frame.commit(1);assert.equal(frame.focusCount,0);assert.equal(frame.messages.length,0);
  show('Oculto');assert.equal(frame.requests.length,2);
  frame.off=false;show('Visible');assert.equal(frame.requests.length,3);frame.commit(2);assert.match(frame.visible,/<h1>Visible<\/h1>/);
+});
+
+test('si el iframe reubicado no confirma, recupera solamente la edición más reciente',()=>{
+ const {frame,show,expire}=setup();
+ show('Primera');show('Intermedia',true);show('Última');
+ assert.equal(frame.requests.length,1);
+ expire();assert.equal(frame.requests.length,2);assert.match(frame.requests[1].html,/<h1>Última<\/h1>/);
+ frame.ack(frame.requests[0]);assert.equal(frame.requests.length,2);
+ frame.commit(1);expire();assert.match(frame.visible,/<h1>Última<\/h1>/);
+ assert.equal(frame.messages.length,0,'No ejecuta la edición intermedia');
+});
+test('sin una nueva revisión no reinicia una vista que no confirmó',()=>{
+ const {frame,show,expire}=setup();show('Primera');expire();expire();
+ assert.equal(frame.requests.length,1);
+ show('Otra');assert.equal(frame.requests.length,2);
 });

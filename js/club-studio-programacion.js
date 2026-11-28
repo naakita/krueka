@@ -356,7 +356,8 @@ function show(s){
  if(panel.querySelector('#ks-code')?.classList.contains('on'))s.toggleCode();
  if(panel.classList.contains('ks-play-only'))panel.classList.remove('ks-play-only');
  if(panel.classList.contains('ks-chat-focus')&&window.StudioFocusChat)StudioFocusChat.exit(s);
- shell.querySelector('#kp-program-preview-slot').appendChild(preview);
+ const slot=shell.querySelector('#kp-program-preview-slot');
+ if(preview.parentNode!==slot)slot.appendChild(preview);
  shell.hidden=false;active=true;
  panel.classList.add('kp-program-mode');
  sync(s);

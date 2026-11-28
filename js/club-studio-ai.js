@@ -13,10 +13,21 @@ function beginPreview(studio,state,request){
   studio.errors=[];studio.renderErrors();
   try{state.frame.srcdoc=request.html.replace('<script data-krueka-preview-bridge>','<script data-krueka-preview-bridge data-krueka-preview-revision="'+revision+'">');}
   catch(error){state.active=null;throw error;}
+  // Reubicar el iframe al abrir Programación puede cancelar su primer evento.
+  // Si no contesta, dejá pasar sólo la última revisión, nunca recargues sin cambios.
+  state.timer=setTimeout(()=>{
+    if(previewTransition!==state||state.active?.revision!==revision)return;
+    const latest=state.pending,frame=document.getElementById('ks-frame');
+    state.active=null;state.pending=null;state.timer=null;
+    if(!latest||frame!==state.frame||!frame.isConnected||frame.classList.contains('off')||studio.projectId!==latest.project)return;
+    state.window=frame.contentWindow;
+    beginPreview(studio,state,latest);
+  },1800);
 }
 function previewReady(studio,event){
   const state=previewTransition,frame=document.getElementById('ks-frame');
   if(!state||state.frame!==frame||frame.isConnected===false||event.source!==state.window||event.source!==frame.contentWindow||!state.active||event.data.revision!==state.active.revision)return;
+  clearTimeout(state.timer);state.timer=null;
   const finished=state.active,next=state.pending;
   state.active=null;state.pending=null;
   if(next){beginPreview(studio,state,next);return;}
@@ -236,7 +247,7 @@ const StudioIA={__loaded:true,
     this.refreshAll();this.showTab('ai');this.lock(false);
     panel.querySelector('#ks-save').textContent=this.cloudReady?(this.dirty?'⚠ Cambios pendientes de guardar':this.projectId==='new'?'Sin proyecto abierto':'✓ Proyecto guardado en Krueka'):'⚠ No se recuperó la nube';
   },
-  async close(){if(this.busy)return;this.busy=true;this.lock(true);clearTimeout(this.saveTimer);clearTimeout(this.previewTimer);if(this.dirty&&this.cloudReady){const ok=await this.save();if(!ok&&!confirm('No se pudo guardar. Descargá una copia antes de salir. ¿Salir de todos modos?')){this.busy=false;this.lock(false);return;}}previewTransition=null;window.removeEventListener('message',this.messageHandler);document.getElementById('krueka-studio')?.remove();this.busy=false;},
+  async close(){if(this.busy)return;this.busy=true;this.lock(true);clearTimeout(this.saveTimer);clearTimeout(this.previewTimer);if(this.dirty&&this.cloudReady){const ok=await this.save();if(!ok&&!confirm('No se pudo guardar. Descargá una copia antes de salir. ¿Salir de todos modos?')){this.busy=false;this.lock(false);return;}}clearTimeout(previewTransition?.timer);previewTransition=null;window.removeEventListener('message',this.messageHandler);document.getElementById('krueka-studio')?.remove();this.busy=false;},
   setMode(m){this.mode=m==='plan'?'plan':'build';document.querySelectorAll('#krueka-studio .ks-mode').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===this.mode)));},
   async queuedAI(body){
     for(let attempt=0;;attempt++){
@@ -348,7 +359,7 @@ const StudioIA={__loaded:true,
   },
   renderPreview(play=false,zone=null,game=null){
     const frame=document.getElementById('ks-frame');
-    if(previewTransition&&(previewTransition.frame!==frame||previewTransition.window!==frame?.contentWindow))previewTransition=null;
+    if(previewTransition&&(previewTransition.frame!==frame||previewTransition.window!==frame?.contentWindow)){clearTimeout(previewTransition.timer);previewTransition=null;}
     if(!frame||frame.isConnected===false||frame.classList.contains('off'))return;
     const request={html:this.buildPreview(this.preview,game),play:play===true,zone:Number.isSafeInteger(zone)?zone:null,project:this.projectId,page:this.preview};
     const state=previewTransition||(previewTransition={frame,window:frame.contentWindow,active:null,pending:null});
