@@ -43,3 +43,33 @@ vecinas; se conservan las reglas, el tiempo y el objetivo global. El portal
 queda en la última zona agregada, preferentemente sobre un borde sin vecino.
 El diagnóstico avisa si no verificó la ruta completa. Las zonas antiguas
 conservan su posición y sus objetos.
+
+## Construí un reto 3D sin código
+
+En **Mis talleres → Retos 3D listos**, elegí un reto para crear una copia
+privada. Podés usar también sus ambientes como zonas en otro juego, sin
+importar las reglas ni alterar su objetivo. Combiná los materiales en
+**Plantillas → Materiales** y editá cada pieza con **Objetos de escena**.
+
+- **Barrio en construcción**: calles, comercios y servicios, fichas para la
+  obra y una guía. Cambiá una calle o una plaza para mejorar el acceso.
+- **Aldea medieval**: casas, murallas, mercado y provisiones. Cambiá un sendero
+  entre el mercado y la torre.
+- **Mina, circuito de saltos y barrio de vecinos**: cada uno anda como reto
+  de exploración y permite cambiar el recorrido, las pistas y el objetivo.
+
+Las piezas son originales. Los kits de ciudad y aldea no son copias de
+CityVille ni de Age of Empires y no incluyen un sistema de economía, ejércitos
+o multijugador.
+
+En **Reglas visuales: Cuando → Hacer**, elegí qué pasa al juntar una cantidad
+de cristales o al hablar con un personaje: mostrar una pista o habilitar el
+portal. Para conversar, acercate y pulsá **E** o **Hablar**. Si el portal tiene
+varias condiciones, debe cumplirse cada una. Sin una regla de portal, se abre
+al conseguir todos los cristales.
+
+**Probar desde esta zona** inicia una prueba sin cronómetro en el sector que
+estás editando. No altera la salida normal, los archivos ni el guardado.
+Para probar las reglas de una partida completa desde el principio, usá
+**Probar mundo**. Si el mapa es muy largo, activá **Jugar sin límite de
+tiempo** como regla del proyecto; siguen vigentes las vidas y el objetivo.

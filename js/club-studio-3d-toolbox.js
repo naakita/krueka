@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 if(window.Krueka3DToolbox)return;
-const MAX=48,LEGACY_ENGINE_SHA=new Set(['0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350']);
+const MAX=48,LEGACY_ENGINE_SHA=new Set(['8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350']);
 const SCENE_EXPORT_BYTES=480000;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 // Blocks and courses built entirely from the existing, lightweight scene objects.
@@ -111,6 +111,87 @@ const presets={
   for(const x of [-4.5,4.5])o.push(terrainPiece('lamp','Farol del castillo',x,-6,.7,2.4,'#f4c46e'));
   o.push(terrainCrystal('Cristal del patio izquierdo',-5.6,0,'#93e7d6'),terrainCrystal('Cristal del patio derecho',5.6,-2.5,'#ffd685'),terrainCrystal('Cristal de la fortaleza',0,-9.4,'#d6c2ff'));
   return o;
+ }},
+ district:{name:'Barrio en construcción',theme:'station',lighting:'sunset',
+  starter:{description:'Planeá una plaza y conectá las manzanas con calles anchas. Recogé dos fichas de obra.',guide:'Capataz de la plaza',style:'constructora',x:2.6,z:8.5,hint:'Juntá las dos fichas de obra: una está en la entrada de la plaza y otra al final de la avenida. Después probá agregar un camino sin cerrar el paso.',untimed:true},
+  generate(){
+   const o=[];
+   for(const z of [9,4.5,0,-4.5,-9])o.push(terrainPiece('road','Avenida del barrio',0,z,3,.5,'#586479'));
+   for(const x of [-1,1]){
+    for(const z of [6,-6]){
+     o.push(terrainPiece('house','Vivienda de la manzana',x*7.3,z,2.3,2.5,z>0?'#bef0c8':'#f5bd8e'));
+     o.push(terrainPiece('lamp','Luz de la vereda',x*4,z,.7,2.5,'#f6d993'));
+    }
+    o.push(terrainPiece('crate','Banco de la plaza',x*4.6,0,1,.65,'#885e55'));
+    o.push(terrainPiece('tree','Árbol de la plaza',x*7.75,0,1.3,2.5,'#76ad6b'));
+    o.push(terrainPiece('car','Auto estacionado',x*8.5,-9,1.5,1.3,x>0?'#7ea3ed':'#f99085'));
+   }
+   o.push(terrainCrystal('Ficha de la plaza',0,4,'#ffe794'),terrainCrystal('Ficha de la avenida',0,-7,'#77e6d3'));
+   return o;
+ }},
+ medieval:{name:'Villa medieval',theme:'forest',lighting:'sunset',
+  starter:{description:'Trazá un sendero entre el mercado y las torres. Recuperá tres provisiones para abrir el portal.',guide:'Maestra del mercado',style:'aldeana',x:-2.7,z:8.7,hint:'Tres provisiones esperan en el campo, el mercado y la entrada de la torre. Planeá un camino que una esos lugares sin tapar las puertas.',untimed:true},
+  generate(){
+   const o=[];
+   for(const z of [8,3,-2,-7])o.push(terrainPiece('road','Camino de piedra',0,z,2.8,.5,'#9e917a'));
+   for(const x of [-1,1]){
+    o.push(terrainPiece('house','Taller de la villa',x*7.5,6,2.4,2.9,'#ba946c'));
+    o.push(terrainPiece('crate','Puesto del mercado',x*5,1,1.9,.95,x<0?'#ab663f':'#d9b65f'));
+    o.push(terrainPiece('crate','Parcela de cultivo',x*8,1.5,1.4,.55,'#6f955a'));
+    o.push(terrainPiece('pillar','Torre de piedra',x*6.7,-7.7,2.5,4.6,'#8c97a1'));
+    o.push(terrainPiece('wall','Muralla lateral',x*8.8,-4,2.2,2.15,'#aeb4b3'));
+    o.push(terrainPiece('lamp','Antorcha de la villa',x*3.8,-4,.65,2.5,'#efb460'));
+   }
+   o.push(terrainPiece('arch','Puerta de la villa',0,-7.6,3.6,3.3,'#ad8871'));
+   o.push(terrainCrystal('Provisión del campo',-4,6.8,'#ffdb8c'),terrainCrystal('Provisión del mercado',3.3,-.5,'#ddf699'),terrainCrystal('Provisión de la torre',0,-9.2,'#93e3ed'));
+   return o;
+ }},
+ gemtrail:{name:'Expedición minera',theme:'station',lighting:'cryo',
+  starter:{description:'Explorá tres vetas luminosas entre los soportes y dejá abierta la galería de salida.',guide:'Guía de la mina',style:'minero',x:-2.5,z:8.6,hint:'Seguí las lámparas: la gema ámbar está a la derecha, la verde a la izquierda y la violeta al fondo. No hace falta romper los bloques.'},
+  generate(){
+   const o=[];
+   for(const x of [-1,1])for(const z of [8.2,3.9,-.5,-4.9,-9.3]){
+    o.push(terrainPiece('crate','Roca de la galería',x*8.6,z,2.45,2.3+(z<0?.65:0),x<0?'#5e6489':'#697683'));
+   }
+   for(const [i,z] of [7,1,-5].entries()){
+    const x=i%2===0?2.5:-2.5;
+    o.push(terrainPiece('arch','Soporte de la veta',x,z,3.4,3.25,'#956848'));
+    o.push(terrainPiece('road','Tramo de la galería',x,z,2.2,.5,'#434b70'));
+    o.push(terrainPiece('lamp','Lámpara de exploración',-x*1.9,z,.62,2.2,'#f5cb85'));
+   }
+   o.push(terrainCrystal('Gema ámbar',3,5.7,'#ffe28a'),terrainCrystal('Gema verde',-3,-1.3,'#88efbf'),terrainCrystal('Gema violeta',2.4,-8.7,'#c69cff'));
+   return o;
+ }},
+ jumpyard:{name:'Circuito de saltos',theme:'island',lighting:'sunset',
+  starter:{description:'Probá un circuito de bloques bajos: saltá o elegí un desvío y recolectá tres marcas.',guide:'Guía del circuito',style:'velocista',x:2.9,z:9,hint:'Usá Espacio para saltar los bloques bajos o esquivalos por el costado. Seguí las marcas de color para juntar los tres cristales.'},
+  generate(){
+   const o=[],colors=['#ed7f88','#f4c260','#50d5b2','#a287fd'];
+   for(const [i,z] of [6.3,2.6,-3.3,-8.1].entries()){
+    const side=i%2===0?1:-1;
+    for(const x of [0,1.65,3.3])o.push(terrainPiece('crate','Valla baja de color',x*side,z,1.22,.68+(i%2)*.18,colors[i]));
+    o.push(terrainPiece('road','Pista de práctica',-side*3,z,1.85,.5,colors[i]));
+    o.push(terrainPiece('beacon','Marca de recorrido',-side*7,z,.65,1.5,colors[i]));
+    if(i<3)o.push(terrainCrystal('Marca brillante',-side*3.9,z-1,'#fff1ad'));
+   }
+   o.push(terrainPiece('arch','Arco del circuito',0,-9.7,3.4,2.8,'#f2cf74'));
+   return o;
+ }},
+ neighbors:{name:'Misión de la aldea',theme:'forest',lighting:'cryo',
+  starter:{description:'Ayudá a la encargada del huerto: buscá tres cristales-semilla y conectá los senderos.',guide:'Encargada del huerto',style:'aldeana',x:2.6,z:8.3,hint:'Las tres semillas brillan cerca del huerto, el mirador y el bosque. Cuando vuelvas a editar, construí un sendero que las conecte.',untimed:true},
+  generate(){
+   const o=[];
+   for(const [x,z,c] of [[-7.3,6.6,'#e3a775'],[7,5,'#b2bf85'],[-7.9,-4.3,'#ccb78a']]){
+    o.push(terrainPiece('house','Casa del sendero',x,z,2.32,2.8,c));
+    o.push(terrainPiece('lamp','Farol de la casa',x*.78,z-1.4,.64,2,'#f0b27f'));
+   }
+   for(const z of [4.3,1,-2.3])for(const x of [-7.9,-9.5]){
+    o.push(terrainPiece('crate','Surco del huerto',x,z,1.12,.5,'#a49761'));
+   }
+   for(const [x,z] of [[-2,7],[1,2],[3,-3],[0,-8]])o.push(terrainPiece('road','Sendero de la aldea',x,z,2.6,.5,'#9f8354'));
+   for(const [x,z] of [[-5,-8.4],[6.7,-2],[6.4,-8.2]])o.push(terrainPiece('tree','Árbol del mirador',x,z,1.5,3.2,'#75ae63'));
+   o.push(terrainPiece('arch','Mirador de la aldea',0,-8.7,3.2,3,'#ad8367'));
+   o.push(terrainCrystal('Semilla del huerto',-5.4,2.7,'#f6dd79'),terrainCrystal('Semilla del sendero',3.9,-3.4,'#93f6c2'),terrainCrystal('Semilla del bosque',0,-9.7,'#daa5ff'));
+   return o;
  }}
 };
 const resources=[
@@ -175,7 +256,11 @@ function validate(raw){
  if(blocks(0,11))warnings.push('Un obstáculo cubre el punto de salida del personaje.');
  if(!finish)warnings.push('La salida del portal está bloqueada según la cuadrícula de prueba.');
  if(!crystals.length)warnings.push('No hay cristales: el portal se abrirá sin recolectar objetos.');
- if(unreachable.length)warnings.push(unreachable.length+' cristales no parecen alcanzables; revisá las barreras.');
+ const portalRules=Studio3D.cleanRules?.(cfg.rules3d).filter(r=>r.then==='portal')||[];
+ const required=portalRules.length?Math.max(0,...portalRules.filter(r=>r.when==='crystals').map(r=>r.count)):crystals.length;
+ if(crystals.length-unreachable.length<required)warnings.push('Faltan cristales alcanzables para abrir el portal; revisá las barreras o la cantidad.');
+ const guides=portalRules.filter(r=>r.when==='talk').map(r=>objs.find(o=>o.id===r.character&&o.type==='character'));
+ if(guides.some(g=>!g||!queue.some(([x,z])=>{const p=positions.get(g.id);return Math.hypot(x-p.x,z-p.z)<2.5;})))warnings.push('Faltan personajes alcanzables para abrir el portal; revisá las reglas y el recorrido.');
  if(zonesOf(cfg).some((_,i)=>atZone(cfg,i).length>36))warnings.push('Las zonas cargadas pueden ir más lentas en PC antiguas: usá Calidad liviana.');
  return {ok:!warnings.some(w=>/bloquead|alcanzables|punto de salida/.test(w)),warnings,objects:objs.length,crystals:crystals.length,route:finish};
 }
@@ -275,6 +360,20 @@ const enumOptions={theme:['station','forest','island'],lighting:['cryo','alert',
 const optionsByGroup={ambiente:['theme','lighting'],personaje:['avatarColor','avatarStyle'],movimiento:['speed','jumpEnabled','camera'],material:[],vehiculo:[],prop:[],reto:['seconds']};
 const labels={theme:'Ambiente del suelo',lighting:'Iluminación',avatarStyle:'Modelo del personaje',avatarColor:'Color del personaje',camera:'Cámara',speed:'Velocidad',jumpEnabled:'Puede saltar',seconds:'Tiempo en segundos'};
 const item=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,color});
+const starterCatalog=Object.freeze(Object.entries(presets).filter(([,p])=>p.starter).map(([id,p])=>Object.freeze({id,title:p.name,description:p.starter.description})));
+function starterWorld(id){
+ if(!Object.hasOwn(presets,id)||!presets[id].starter)return null;
+ const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(),model=avatars[starter.style];
+ const guide={id:'guia-del-reto',...item('character',starter.guide,starter.x,starter.z,.94,1.95,model.color),avatarStyle:starter.style};
+ const crystals=terrain.objects.filter(o=>o.type==='crystal').length;
+ const level=Studio3D.normalise({...terrain,title:name,avatarStyle:starter.style,avatarColor:model.color,untimed:starter.untimed===true,seconds:120,objects:[...terrain.objects,guide],
+  rules3d:[{id:'pista-del-reto',when:'talk',character:guide.id,then:'message',text:starter.hint},{id:'meta-del-reto',when:'crystals',count:crystals,then:'portal'}]});
+ files['game-config.js']=StudioKits.configFile(level);
+ files['tipo-club.txt']='juegos';
+ files[MINE]='[]';
+ files['LEEME.md']=['# '+name,'',starter.description,'','Pista de la guía: '+starter.hint,'','En el editor, probá mover o agregar una pieza sin cortar el recorrido entre el inicio y el portal. Jugá, guardá y contá qué cambiaste.',''].join('\n');
+ return files;
+}
 const piece=(category,name,settings={},objects=[])=>({version:1,category,name,settings,objects});
 function library(){
  const aliases={city:'Barrio con avenida',forest:'Bosque con sendero',track:'Circuito de práctica'};
@@ -293,6 +392,21 @@ function library(){
   piece('material','Bloque de madera',{},[item('crate','Madera',-4,3,1.6,1.2,'#9b6545')]),
   piece('material','Muro de piedra',{},[item('wall','Piedra',5,3,2.4,1.4,'#99a4b3')]),
   piece('material','Columna de metal',{},[item('pillar','Metal',5,-3,1.4,2.9,'#72899f')]),
+  piece('material','Kit urbano · calles y plaza',{},[
+   item('road','Paseo pavimentado',0,2,3,.5,'#596780'),item('road','Vereda de la plaza',0,-3,2.7,.5,'#a49283'),
+   item('crate','Banco de madera',-4,2.1,1.2,.62,'#a37552'),item('crate','Cantero cuadrado',4,2.1,1.55,.6,'#788956'),
+   item('pillar','Columna de la plaza',-4,-3,1.1,1.85,'#b7c4cc'),item('pillar','Columna de la plaza',4,-3,1.1,1.85,'#b7c4cc')
+  ]),
+  piece('material','Kit medieval · muros y torres',{},[
+   item('wall','Muro de piedra',-7.4,-1.9,3,1.75,'#95999d'),item('wall','Muro de piedra',7.4,-1.9,3,1.75,'#95999d'),
+   item('pillar','Torre lateral',-7.4,-5,1.9,3.5,'#82929e'),item('pillar','Torre lateral',7.4,-5,1.9,3.5,'#82929e'),
+   item('crate','Cajón de suministros',-4.1,3,1.35,.82,'#aa8159'),item('road','Camino del puesto',0,-4.2,3,.5,'#b39b77')
+  ]),
+  piece('material','Kit aventura · bloques bajos',{},[
+   item('crate','Bloque coral',-2.5,4.6,1.24,.68,'#f57285'),item('crate','Bloque amarillo',2.5,2,1.24,.81,'#f0c36c'),
+   item('crate','Bloque verde',-2.5,-.6,1.24,.73,'#61cfaf'),item('crate','Bloque lila',2.5,-3.2,1.24,.85,'#ac8ce8'),
+   item('road','Carril de ensayo',0,-1.6,2,.5,'#7e8da7')
+  ]),
   piece('vehiculo','Auto de paseo',{},[item('car','Auto',4,2,1.7,1.5,'#eb775f')]),
   piece('vehiculo','Avión de exhibición',{},[item('airplane','Avión',-5,-5,2.8,1.5,'#84b3e4')]),
   piece('vehiculo','Avioneta roja',{},[item('airplane','Avioneta',5,-5,2.1,1.5,'#eb6f83')]),
@@ -740,18 +854,94 @@ function zonesPanel(studio,el,host,cfg){
  }
 }
 
+function rulesPanel(studio,section,cfg){
+ const wrapper=document.createElement('details');wrapper.className='ks-settings';wrapper.id='k3d-rules';
+ const rules=Studio3D.cleanRules(cfg.rules3d),cast=cfg.objects.filter(o=>o.type==='character'),count=cfg.objects.filter(o=>o.type==='crystal').length;
+ wrapper.open=rules.length>0;
+ wrapper.innerHTML='<summary>Reglas visuales: Cuando → Hacer</summary>'+
+ '<p>Armá la lógica de tu juego sin código. Si agregás varias condiciones para abrir el portal, el jugador tiene que cumplirlas todas. Sin una regla de portal, se abre al juntar todos los cristales.</p>'+
+ '<div id="k3d-rule-list"></div><div class="ks-scene-actions"><button type="button" class="ks-btn" id="k3d-rule-add">＋ Nueva regla</button><button type="button" class="ks-btn primary" id="k3d-rule-apply">Aplicar reglas</button></div><p id="k3d-rule-status" role="status"></p>';
+ const list=wrapper.querySelector('#k3d-rule-list'),note=wrapper.querySelector('#k3d-rule-status'),add=wrapper.querySelector('#k3d-rule-add'),apply=wrapper.querySelector('#k3d-rule-apply');
+ const inactive=!studio.cloudReady||studio.busy;
+ let cursor=rules.length;
+ function paint(){
+  add.disabled=inactive||rules.length>=8;apply.disabled=inactive;list.replaceChildren();
+  if(!rules.length){const hint=document.createElement('p');hint.textContent='Ejemplo: cuando juntás 3 cristales, abrir el portal.';list.append(hint);return;}
+  rules.forEach((r,i)=>{
+   const row=document.createElement('section');row.className='ks-settings';row.dataset.rule=r.id;
+   row.innerHTML='<h4>Regla '+(i+1)+'</h4><div class="ks-fields"><label>Cuando<select aria-label="Cuando" data-r="when"><option value="crystals">Junto cristales</option><option value="talk">Hablo con un personaje</option></select></label>'+
+    '<label data-group="crystals">Cantidad de cristales<input type="number" aria-label="Cantidad de cristales" data-r="count" min="1" max="9999" step="1"></label>'+
+    '<label data-group="talk">Personaje<select aria-label="Personaje" data-r="character"><option value="">Elegí un personaje</option></select></label>'+
+    '<label>Hacer<select aria-label="Hacer" data-r="then"><option value="portal">Abrir el portal</option><option value="message">Mostrar un mensaje</option></select></label>'+
+    '<label data-group="message">Mensaje<input type="text" aria-label="Mensaje" data-r="text" maxlength="140" placeholder="Ejemplo: La salida está al norte"></label></div>'+
+    '<button type="button" class="ks-btn" data-r-remove>Quitar regla</button>';
+   const field=k=>row.querySelector('[data-r="'+k+'"]'),chars=field('character');
+   for(const o of cast)chars.add(new Option(o.label+' · Zona '+((o.zone||0)+1),o.id));
+   if(r.character&&!cast.some(o=>o.id===r.character))chars.add(new Option('Personaje que ya no está en el mapa',r.character));
+   function toggle(){for(const id of ['crystals','talk','message']){const visible=r.when===id||r.then===id,group=row.querySelector('[data-group="'+id+'"]');group.hidden=!visible;group.style.display=visible?'':'none';}}
+   for(const k of ['when','then','count','character','text']){
+    field(k).value=r[k]??(k==='count'?1:'');
+    field(k).oninput=()=>{r[k]=k==='count'?field(k).valueAsNumber:field(k).value;toggle();note.textContent='Cambios de reglas sin aplicar.';};
+   }
+   row.querySelector('[data-r-remove]').onclick=()=>{rules.splice(i,1);paint();note.textContent='Cambios de reglas sin aplicar.';};
+   toggle();list.append(row);
+  });
+ }
+ add.onclick=()=>{let id;do{id='visual-'+(++cursor);}while(rules.some(r=>r.id===id));rules.push({id,when:'crystals',count:1,then:'portal',character:'',text:''});paint();note.textContent='Cambios de reglas sin aplicar.';list.lastElementChild?.querySelector('select')?.focus();};
+ apply.onclick=async()=>{
+  const i=rules.findIndex(r=>r.when==='crystals'?!(Number.isInteger(r.count)&&r.count>=1&&r.count<=count):!cast.some(c=>c.id===r.character));
+  if(i>=0){note.textContent='Revisá la regla '+(i+1)+': elegí un personaje disponible o una cantidad que exista en tu mapa.';return;}
+  const blank=rules.findIndex(r=>r.then==='message'&&!r.text?.trim());
+  if(blank>=0){note.textContent='Escribí el mensaje de la regla '+(blank+1)+'.';return;}
+  apply.disabled=true;
+  try{await commitScene(studio,{...read(cfg,studio),rules3d:Studio3D.cleanRules(rules)},null,true);const result=document.querySelector('#k3d-rule-status');if(result)result.textContent='Reglas aplicadas. Probá el mundo y guardá el proyecto.';}
+  catch(e){note.textContent=e.message;}
+  finally{apply.disabled=inactive;}
+ };
+ const dangling=rules.some(r=>r.when==='talk'&&!cast.some(c=>c.id===r.character)||r.when==='crystals'&&r.count>count);
+ if(dangling)note.textContent='Una regla apunta a un personaje que falta o pide más cristales de los disponibles.';
+ paint();section.append(wrapper);
+}
+function chooseStarter(studio){
+ if(!studio.cloudReady||studio.busy)return;
+ const cards=window.Krueka3DToolbox?.starterCatalog||[];
+ const dialog=studio.dialog('Retos 3D listos para modificar','<p>Elegí un reto. Se abre como proyecto nuevo y no toca el que ya tenés.</p><div class="ks-scene-list">'+cards.map(c=>'<button type="button" class="ks-btn" data-k3d-starter="'+esc(c.id)+'"><b>'+esc(c.title)+'</b><small>'+esc(c.description)+'</small></button>').join('')+'</div>');
+ dialog.querySelectorAll('[data-k3d-starter]').forEach(b=>b.onclick=async()=>{
+  if(studio.busy)return;
+  const id=b.dataset.k3dStarter,card=cards.find(c=>c.id===id),files=window.Krueka3DToolbox.starterWorld(id);
+  if(!files||!card)return;
+  const previous=studio.projectId;
+  await studio.startProject(files,card.title);
+  if(studio.projectId!==previous)studio.showTab('create');
+ });
+}
 function builder(studio,el,cfg){
  const identity=(studio.sid?.()||'')+'|'+studio.projectId;
  if(identity!==draftOwner){draftOwner=identity;draftCode='';draftOpen=false;studio.builderCategory='ambiente';}
  const section=document.createElement('section');section.id='k3d-builder';section.className='ks-settings';
  section.innerHTML='<div class="ks-section-label">TU PROYECTO DE VIDEOJUEGO</div><h2>Construí tu mundo por partes</h2><p>Editá una pieza en primer plano, elegí dónde colocarla y probá el mundo. Nada cambia hasta confirmar.</p>'+
-  '<div class="ks-scene-actions"><button type="button" class="ks-btn" id="k3d-new">＋ Nuevo mundo 3D</button><button type="button" class="ks-btn" id="k3d-projects">Mis proyectos</button><button type="button" class="ks-btn" id="k3d-save">Guardar proyecto</button><button type="button" class="ks-btn primary" id="k3d-play">▶ Probar mundo</button><button type="button" class="ks-btn" id="k3d-edit">Editar una pieza</button></div>'+
+  '<div class="ks-scene-actions"><button type="button" class="ks-btn" id="k3d-new">＋ Nuevo mundo 3D</button><button type="button" class="ks-btn" id="k3d-projects">Mis proyectos</button><button type="button" class="ks-btn" id="k3d-save">Guardar proyecto</button><button type="button" class="ks-btn primary" id="k3d-play">▶ Probar mundo</button><button type="button" class="ks-btn" id="k3d-test-zone">Probar desde esta zona</button><button type="button" class="ks-btn" id="k3d-starters">Retos 3D</button><button type="button" class="ks-btn" id="k3d-edit">Editar una pieza</button></div>'+
   '<p class="ks-tip">Antes de salir, tocá «Guardar proyecto» y esperá la confirmación. La próxima clase, entrá con tu mismo código y abrilo en «Mis proyectos».</p><div id="k3d-zone-slot"></div><div id="k3d-scene-slot"></div><details open><summary>1. Elegí una plantilla</summary><label>Categoría <select id="k3d-category"></select></label><label>Plantilla <select id="k3d-piece"></select></label><p id="k3d-about"></p>'+
   '<div class="ks-scene-actions"><button type="button" class="ks-btn primary" id="k3d-apply-part">Agregar al mundo</button><button type="button" class="ks-btn" id="k3d-copy-code">Copiar plantilla</button><button type="button" class="ks-btn" id="k3d-hero" hidden>Usar como protagonista</button></div></details>'+
   '<details id="k3d-paste-panel"><summary>2. Pegar o editar una plantilla</summary><label>Código de la plantilla<textarea id="k3d-paste-code" rows="7" maxlength="16000" spellcheck="false"></textarea></label><p>Para cambiar un color, editá <code>color</code>. Para cambiar un molde, elegí antes otra plantilla o editá el tipo con un valor de la misma categoría. Pegá JSON, no JavaScript.</p><div class="ks-scene-actions"><button type="button" class="ks-btn primary" id="k3d-apply-paste">Revisar y agregar</button><button type="button" class="ks-btn" id="k3d-save-part">Guardar en mis plantillas</button></div></details>'+
   '<section><h3>3. Revisá el recorrido</h3><div id="k3d-diagnostico" role="status"></div></section><p id="k3d-build-result" class="ks-class-note" role="status"></p>';
  el.prepend(section);
  zonesPanel(studio,el,section.querySelector('#k3d-zone-slot'),cfg);
+ const timer=document.createElement('section');timer.className='ks-settings';
+ const label=document.createElement('label'),toggle=document.createElement('input'),timerNote=document.createElement('p');
+ toggle.type='checkbox';toggle.id='k3d-untimed';toggle.checked=cfg.untimed===true;toggle.disabled=!studio.cloudReady||studio.busy;
+ label.append(toggle,document.createTextNode(' Jugar sin límite de tiempo'));
+ const gate=Studio3D.layout(cfg).gate,lowerBound=Math.max(0,Math.hypot(gate.x,gate.z-11)-2)/cfg.speed;
+ timerNote.textContent=cfg.untimed===true?'El objetivo y las vidas siguen activos.':lowerBound>cfg.seconds?'La salida queda demasiado lejos para el tiempo actual, incluso yendo en línea recta. Activá esta opción o ajustá el recorrido.':'Opcional para recorridos largos. No cambia las vidas ni el objetivo.';
+ const result=document.createElement('p');result.setAttribute('role','status');timer.append(label,timerNote,result);
+ section.querySelector('#k3d-zone-slot').after(timer);
+ toggle.onchange=async()=>{
+  toggle.disabled=true;
+  try{await commitScene(studio,{...read(cfg,studio),untimed:toggle.checked},null,true);}
+  catch(e){toggle.checked=cfg.untimed===true;result.textContent=e.message;}
+  finally{toggle.disabled=false;}
+ };
+ rulesPanel(studio,timer,cfg);
  scenePanel(studio,section.querySelector('#k3d-scene-slot'),cfg);
  const query=id=>section.querySelector('#k3d-'+id);
  const say=msg=>{query('build-result').textContent=msg;};
@@ -795,6 +985,15 @@ function builder(studio,el,cfg){
   }finally{button.disabled=false;}
  };
  query('play').onclick=()=>studio.playCurrent();
+ query('starters').onclick=()=>chooseStarter(studio);
+ query('test-zone').onclick=async()=>{
+  const files=studio.files,project=studio.projectId,zone=activeZone(studio,cfg);
+  try{
+   const game=await characterEngine(studio);
+   if(!section.isConnected||files!==studio.files||project!==studio.projectId)return;
+   studio.playFromZone(zone,game);
+  }catch(e){say(e.message);}
+ };
  query('edit').onclick=()=>{const o=cfg.objects.find(item=>item.id===studio.selectedSceneObject);if(o)pieceEditor(studio,o,{existing:true});else el.querySelector('#k3d-scene-panel')?.scrollIntoView({block:'nearest'});};
  query('copy-code').onclick=async()=>{
   paste.value=draftCode=JSON.stringify(selected(),null,2);draftOpen=pastePanel.open=true;
@@ -882,6 +1081,6 @@ function install(){
  }
  window.Studio3D.__toolboxReady=true;return true;
 }
-window.Krueka3DToolbox={editSelection(studio,id){const object=read({},studio).objects.find(o=>o.id===id);if(object)pieceEditor(studio,object,{existing:true});},MAX,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld};
+window.Krueka3DToolbox={editSelection(studio,id){const object=read({},studio).objects.find(o=>o.id===id);if(object)pieceEditor(studio,object,{existing:true});},MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
 install();
 })();

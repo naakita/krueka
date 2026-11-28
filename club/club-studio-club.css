@@ -35,6 +35,20 @@
 #krueka-studio .ck-viewer{margin-top:24px;padding:12px;background:#101d30;border:1px solid #406184;border-radius:15px}
 #krueka-studio .ck-viewer-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
 #krueka-studio .ck-viewer iframe{display:block;width:100%;height:min(70vh,640px);min-height:330px;border:0;background:white;border-radius:9px}
+#krueka-studio .ck-viewer-head h3{font-size:17px;margin:0;overflow-wrap:anywhere}
+#krueka-studio .ck-viewer-head button{flex-shrink:0}
+#krueka-studio .ck-card .ck-peer-play{margin-top:0;max-width:100%;white-space:normal}
+#krueka-studio #ck-feedback{padding-top:15px;max-width:860px}
+#krueka-studio #ck-feedback h4{font-size:17px;margin:0}
+#krueka-studio #ck-feedback p{font-size:13px;line-height:1.5;color:#bbd1e5;margin:5px 0 9px}
+#krueka-studio .ck-feedback-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#krueka-studio #ck-feedback label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:13px;font-weight:700}
+#krueka-studio #ck-feedback label[hidden]{display:none}
+#krueka-studio #ck-feedback textarea{width:100%;min-width:0;box-sizing:border-box;resize:vertical;border:1px solid #647fad;border-radius:6px;background:#1c2f47;color:#fff;padding:9px;font:inherit}
+#krueka-studio #ck-feedback textarea:focus-visible,#krueka-studio .ck-viewer-head h3:focus-visible{outline:2px solid #a7e4fc;outline-offset:3px}
+#krueka-studio #ck-feedback-status:empty{display:none}
+@media(max-width:600px){#krueka-studio .ck-feedback-fields{grid-template-columns:1fr}}
+
 #krueka-studio .ck-safety{font-size:11px;color:#9db9d3;line-height:1.5;margin-top:15px}
 #krueka-studio.ck-club-gallery-open .ks-main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr)}
 #krueka-studio.ck-club-gallery-open .ks-right{display:none}

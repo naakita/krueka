@@ -371,8 +371,73 @@ function portalMesh(gate,palette,open){
  box(x,2.6,z,dx?.4:3,.4,dx?3:.4,color,0,true);
  box(x-dx*.3,.02,z-dz*.3,dx?1.3:2.6,.05,dx?2.6:1.3,color);
 }
+function cleanRules(input){
+ const ids=new Set();
+ return (Array.isArray(input)?input:[]).slice(0,8).flatMap((r,i)=>{
+  if(!r||!['talk','crystals'].includes(r.when)||!['portal','message'].includes(r.then))return [];
+  let id=/^[a-z0-9-]{1,32}$/.test(String(r.id))?String(r.id):'rule-'+i;
+  for(let n=0;ids.has(id);n++)id='rule-'+i+'-'+n;ids.add(id);
+  return [{id,when:r.when,then:r.then,...(r.when==='talk'?{character:/^[a-z0-9-]{1,32}$/.test(String(r.character))?String(r.character):''}:{count:Math.max(1,Math.min(9999,Math.round(Number(r.count)||1)))}),...(r.then==='message'?{text:String(r.text||'').trim().slice(0,140)}:{})}];
+ });
+}
+function setupPractice(){
+ document.addEventListener('krueka-local-test',e=>{
+  if(!editing||!Number.isSafeInteger(e.detail)||!zones[e.detail])return;
+  practiceZone=e.detail;reset();
+ });
+}
+function placePractice(){
+ if(practiceZone===null)return;
+ playerZone=viewZone=practiceZone;
+ const z=zones[practiceZone];
+ let x=0,local=0,clear=false;
+ outer:for(let radius=0;radius<=10;radius++)for(let px=-radius;px<=radius;px++)for(const pz of [-radius,radius]){
+  if(!blocked(z.x+px,z.z+pz)){x=px;local=pz;clear=true;break outer;}
+ }
+ player.x=z.x+x;player.z=z.z+local;
+ if(!clear)status.textContent='No se encontró un punto libre. Mové una pieza para probar mejor esta zona.';
+}
+function mountDialogue(){
+ if(!rules.some(r=>r.when==='talk'||r.then==='message'))return;
+ const toolbar=document.querySelector('.toolbar');
+ if(!toolbar)return;
+ talkButton=document.createElement('button');talkButton.type='button';talkButton.textContent='Hablar · E';talkButton.hidden=!hasTalk;talkButton.disabled=true;
+ talkButton.onclick=()=>{speak();canvas.focus();};toolbar.append(talkButton);
+ dialogue=document.createElement('p');dialogue.className='kr3d-dialogue';dialogue.hidden=true;dialogue.setAttribute('role','status');
+ dialogue.style.cssText='margin:8px 0;padding:10px 12px;border-radius:8px;background:#162e43;color:#eaf7ff;font:13px system-ui';
+ document.getElementById('status').before(dialogue);
+ addEventListener('keydown',e=>{
+  if(e.repeat||e.key.toLowerCase()!=='e'||e.target?.closest?.('button'))return;
+  speak();
+ });
+}
+function checkRules(kind,who){
+ const wasOpen=portalOpen();
+ for(const r of rules){
+  if(fired.has(r.id)||r.when!==kind||(kind==='talk'?r.character!==who:collected.size<r.count))continue;
+  fired.add(r.id);
+  if(r.then==='message'&&r.text&&dialogue){dialogue.hidden=false;dialogue.textContent=r.text;}
+ }
+ if(!wasOpen&&portalOpen()&&portals.length)status.textContent='¡Abriste el portal! Buscá la salida.';
+}
+function nearbySpeaker(){
+ if(!hasTalk||editing||paused||ended)return null;
+ let found=null,range=2.5;
+ for(const o of nearbyObjects[playerZone]){
+  if(o.type!=='character'||!speakers.has(o.id))continue;
+  const p=map.point(o),dist=Math.hypot(player.x-p.x,player.z-p.z);
+  if(dist<range){found=o;range=dist;}
+ }
+ return found;
+}
+function speak(){
+ const o=nearbySpeaker();
+ if(!o)return;
+ if(dialogue){dialogue.hidden=false;dialogue.textContent=o.label+': '+(rules.find(r=>r.when==='talk'&&r.character===o.id&&r.then==='message'&&r.text)?.text||'¡Bien hecho!');}
+ checkRules('talk',o.id);
+}
 function runtimeGrid(base){
- const declarations=[gridDirections,mapNormalise,worldLayout].map(fn=>fn.toString()).join('\n');
+ const declarations=[gridDirections,mapNormalise,worldLayout,cleanRules].map(fn=>fn.toString()).join('\n');
  const enlarged=base.replace('const normalise = '+oldNormaliserSource,'const baseNormalise = '+normalise.toString());
  return enlarged
   .replace(';\n(function runtime(isolated){',';\n'+declarations+'\nconst normalise=mapNormalise;\n(function runtime(isolated){')
@@ -382,6 +447,10 @@ function runtimeGrid(base){
   for(const obj of cfg.objects)zoneObjects[obj.zone||0].push(obj);
   const nearbyObjects=zoneObjects.map((objs,i)=>objs.concat(...map.exits[i].map(e=>zoneObjects[e.index])));`)
   .replace('function blocked(x,z){return cfg.objects.some','function blocked(x,z){return nearbyObjects[playerZone].some')
+  .replace('const map=worldLayout(cfg),zones=map.zones,lastZone=zones.length-1;', 'const map=worldLayout(cfg),zones=map.zones,lastZone=zones.length-1,untimed=cfg.untimed===true;')
+  .replace('time-=dt;invincible=', 'if(!untimed)time-=dt;invincible=')
+  .replace('if(time<=0){ended=true;', 'if(!untimed&&time<=0){ended=true;')
+  .replace("Math.max(0,Math.ceil(time))+' s'","(untimed?'Sin tiempo':Math.max(0,Math.ceil(time))+' s')")
   .replace('for(const o of cfg.objects){const p=objectPosition(o),near=', 'for(const o of nearbyObjects[playerZone]){const p=objectPosition(o),near=')
 
   .replace(/function objectPosition\(o\)\{[^\n]+/,"function objectPosition(o){const p=map.point(o);p.x+=o.type==='drone'?Math.sin(elapsed*1.1+o.z)*1.5:0;return p;}")
@@ -406,7 +475,25 @@ function runtimeGrid(base){
     const entered=map.locate(player.x,player.z)??playerZone;`)
   .replace('Math.abs(player.x)<1.4&&player.z<gateZ+1','map.atGate(player.x,player.z)')
   .replace("Llegá al arco de la última zona.","Buscá el portal de la última zona.")
-  .replace('const p=project([o.x,o.type===\'crystal\'?1:o.height/2,worldZ(o)]);',"const obj=objectPosition(o),p=project([obj.x,o.type==='crystal'?1:o.height/2,obj.z]);");
+  .replace('const p=project([o.x,o.type===\'crystal\'?1:o.height/2,worldZ(o)]);',"const obj=objectPosition(o),p=project([obj.x,o.type==='crystal'?1:o.height/2,obj.z]);")
+  .replace('  function geometry(){',`  ${[setupPractice,placePractice,mountDialogue,checkRules,nearbySpeaker,speak].map(fn=>fn.toString()).join('\n')}
+  let practiceZone=null,dialogue=null,talkButton=null, fired=new Set();
+  const rules=cleanRules(cfg.rules3d),portals=rules.filter(r=>r.then==='portal'),speakers=new Set(rules.filter(r=>r.when==='talk').map(r=>r.character)),hasTalk=speakers.size>0;
+  const portalOpen=()=>portals.length?portals.every(r=>fired.has(r.id)):collected.size===crystals.length;
+  setupPractice();
+  function geometry(){`)
+  .replace("document.body.dataset.piece=model.type;","document.body.dataset.piece=model.type;")
+  .replace("collected=new Set();lives=cfg.lives;","collected=new Set();fired.clear();if(dialogue){dialogue.hidden=true;dialogue.textContent='';}lives=cfg.lives;")
+  .replace("tocá un objeto para editarlo en Krueka.';}","tocá un objeto para editarlo en Krueka.';placePractice();}")
+  .replace("if(!untimed)time-=dt;","if(!untimed&&practiceZone===null)time-=dt;")
+  .replace("(untimed?'Sin tiempo'", "(practiceZone!==null?'Prueba de zona':untimed?'Sin tiempo'")
+  .replace("portalMesh(map.gate,palettes[zones[lastZone].theme],collected.size===crystals.length)","portalMesh(map.gate,palettes[zones[lastZone].theme],portalOpen())")
+  .replace("collected.add(o.id);status.textContent=collected.size===crystals.length?", "collected.add(o.id);status.textContent=portalOpen()?")
+  .replace("'Cristal encontrado. Buscá el siguiente.';}","'Cristal encontrado. Buscá el siguiente.';checkRules('crystals');}")
+  .replace("if(collected.size===crystals.length&&map.atGate", "if(portalOpen()&&map.atGate")
+  .replace("'¡Misión cumplida! Construiste, probaste y exploraste tu mundo 3D.'","practiceZone!==null?'Portal alcanzado en esta prueba.':'¡Misión cumplida! Construiste, probaste y exploraste tu mundo 3D.'")
+  .replace("if(hud.textContent!==note)hud.textContent=note;", "if(hud.textContent!==note)hud.textContent=note;if(talkButton)talkButton.disabled=!nearbySpeaker();")
+  .replace('  reset();(function mountInspectionCamera()', '  mountDialogue();reset();(function mountInspectionCamera()');
 }
 const directionalGame=runtimeGrid(inspectableGame);
 const themes={station:'Estación neón',forest:'Bosque de cristales',island:'Isla flotante'},lights={cryo:'Azul frío',alert:'Alerta roja',sunset:'Atardecer'},types={crystal:'Cristal',crate:'Bloque',pillar:'Columna',tree:'Árbol',drone:'Dron',beacon:'Baliza',house:'Casa',car:'Auto decorativo',road:'Camino',wall:'Muro',rock:'Roca',lamp:'Farola',arch:'Arco',mountain:'Montaña',airplane:'Avión decorativo',shield:'Escudo de fantasía',staff:'Vara de luz',character:'Personaje de escena'};
@@ -443,7 +530,7 @@ function renderEditor(studio,el,raw){
   for(const id of ['ks-object-add','ks-object-copy']){const b=el.querySelector('#'+id);if(b){b.dataset.limitReached=String(objects.length>=48);b.disabled=studio.busy||!studio.cloudReady||objects.length>=48;}}
   el.querySelector('#ks-scene-bases').onclick=()=>studio.showKits();
 }
-window.Studio3D={normalise:mapNormalise,layout:worldLayout,create,renderEditor,piecePreview,avatarProfiles,previewFiles};
+window.Studio3D={normalise:mapNormalise,layout:worldLayout,cleanRules,create,renderEditor,piecePreview,avatarProfiles,previewFiles};
 StudioKits.catalog.unshift({id:'explore3d',icon:'🧊',title:'Exploradores 3D',tag:'Mundos, luces y objetos',description:'Construí una escena 3D, explorá y abrí el portal.',challenge:'Compará dos luces, mové un obstáculo y explicá cómo cambia el recorrido.'});
 const originalCreate=StudioKits.create.bind(StudioKits),originalArt=StudioKits.art.bind(StudioKits);
 const originalConfig=StudioKits.configFile.bind(StudioKits);
