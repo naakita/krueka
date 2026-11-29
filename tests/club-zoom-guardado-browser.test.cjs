@@ -6,7 +6,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
 const kit={configFile:()=>'',catalog:[],creators:{},create(){},art(){}};
 const model={window:{StudioKits:kit},StudioKits:kit};
 const source=fs.readFileSync(path.join(root,'js/club-studio-3d.js'),'utf8');
-vm.runInNewContext(source.replace('window.Studio3D={','window.previousRuntime=standardGame;window.Studio3D={'),model);
+vm.runInNewContext(source.replace('window.Studio3D={','window.previousRuntime=previousStandardGame;window.Studio3D={'),model);
 const old=model.window.previousRuntime,api=model.window.Studio3D;
 assert.equal(crypto.createHash('sha256').update(old).digest('hex'),'70a5c86ce02ac4fa713bd74fc9d6fc0b81551af3b39ecd6118bb48dad0715334');
 const edited={'game.js':old+'\n// Mi proyecto personalizado'};

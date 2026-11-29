@@ -14,7 +14,15 @@ function avatarProfiles(){
   velocista:{name:'Velocista del circuito',color:'#f75a7e',short:'Velocista con zapatillas',block:true},
   astronauta:{name:'Astronauta de cubos',color:'#80baff',short:'Astronauta con visor',block:true},
   brote:{name:'Brote de cubos',color:'#79bf5e',short:'Criatura del bosque',block:true},
-  aldeana:{name:'Aldeana del huerto',color:'#dc7857',short:'Aldeana con sombrero',block:true}
+  aldeana:{name:'Aldeana del huerto',color:'#dc7857',short:'Aldeana con sombrero',block:true},
+  'ribera-civil':{name:'Aldeano de referencia',color:'#88705b',short:'Aldeano de referencia',art:true,fallback:'explorador',scale:.91},
+  'ribera-recolectora':{name:'Recolectora de la Ribera',color:'#947067',short:'Recolectora de la Ribera',art:true,fallback:'aldeana',scale:.88},
+  'ribera-linea':{name:'Hombre de armas',color:'#b2ab91',short:'Hombre de armas',art:true,fallback:'guardian',scale:1},
+  'ribera-guardian':{name:'Capitán de la Ribera',color:'#854b47',short:'Capitán de la Ribera',art:true,fallback:'guardian',scale:1},
+  'ribera-arquero':{name:'Arquero del Monte',color:'#7c775b',short:'Arquero del Monte',art:true,fallback:'explorador',scale:1},
+  'ribera-espadachin':{name:'Espadachín de la Ribera',color:'#826146',short:'Espadachín de la Ribera',art:true,fallback:'explorador',scale:1},
+  'ribera-montado':{name:'Caballero montado de la Ribera',color:'#694b48',short:'Caballero montado de la Ribera',art:true,fallback:'guardian',scale:1.4},
+  'ribera-estandarte':{name:'Portaestandarte Real',color:'#4c667b',short:'Portaestandarte Real',art:true,fallback:'guardian',scale:1.27}
  };
 }
 // Mesh shared by the world, the piece inspector and OBJ export. Local units
@@ -340,7 +348,9 @@ void main(){
     const x=player.x,y=player.y,z=player.z,walk=Math.sin(elapsed*9)*(keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown||keys.w||keys.a||keys.s||keys.d?1:0);
     avatar(x,y,z,cfg.avatarColor,cfg.avatarStyle,1,1,player.angle,walk);
   }
+  const profiles=avatarProfiles();
   function avatar(x,y,z,color,style,s,h,angle=0,walk=0){
+    style=profiles[style]?.fallback||style;
     if(['minero','constructora','aventurera','guardian','velocista','astronauta','brote','aldeana'].includes(style)){
       blockAvatar(x,y,z,color,style,s,h,angle,walk);return;
     }
@@ -493,8 +503,10 @@ function mountInspectionCamera(){
 }
 const oldNormaliserSource=normalise.toString().replace('[]).map((z,i)','[]).slice(0,3).map((z,i)').replace('[]).flatMap','[]).slice(0,192).flatMap');
 const baseNormalise=normalise;
-const standardGame='/* Motor 3D propio: geometría, cámara, iluminación, colisiones y modo compatible. */\nconst avatarProfiles = '+avatarProfiles.toString()+';\n'+villageMesh.toString()+'\nconst normalise = '+oldNormaliserSource+';\n('+runtime.toString()+')();';
-const inspectableGame=standardGame
+const gameSource=(profiles,engine)=>'/* Motor 3D propio: geometría, cámara, iluminación, colisiones y modo compatible. */\nconst avatarProfiles = '+profiles+';\n'+villageMesh.toString()+'\nconst normalise = '+oldNormaliserSource+';\n('+engine+')();';
+const standardGame=gameSource(avatarProfiles.toString(),runtime.toString());
+function withInspection(game){
+ return game
   .replace('  function camera(){','  let inspectionZoom=1,inspectionX=0,inspectionZ=0,inspectionPan=false;const inspectionYaw=yaw;\n  function camera(){')
   .replace('    const z=unit(sub(eye,target))','    if(editing&&!isolated){target[0]+=inspectionX;eye[0]+=inspectionX;target[2]+=inspectionZ;eye[2]+=inspectionZ;}\n    const z=unit(sub(eye,target))')
   .replace('const f=1/Math.tan(Math.PI/8)','const f=(isolated?1:inspectionZoom)/Math.tan(Math.PI/8)')
@@ -507,6 +519,13 @@ const inspectableGame=standardGame
   .replace('viewZone=clamp(e.data.zone,0,lastZone);picked=null;', 'const next=clamp(e.data.zone,0,lastZone);if(next!==viewZone)inspectionX=inspectionZ=0;viewZone=next;picked=null;')
   .replace("addEventListener('keydown',e=>{if([", "addEventListener('keydown',e=>{if(e.target?.closest?.('button'))return;if([")
   .replace('  reset();bindCanvas();','  reset();('+mountInspectionCamera.toString()+')();bindCanvas();');
+}
+const inspectableGame=withInspection(standardGame);
+// Stock engine from before the detailed cast: byte-exact recognition only.
+const previousStandardGame=gameSource(
+ avatarProfiles.toString().replace(/,\n  'ribera-civil':[\s\S]*?\n };/,'\n };'),
+ runtime.toString().replace('  const profiles=avatarProfiles();\n','').replace('    style=profiles[style]?.fallback||style;\n',''));
+const previousInspectableGame=withInspection(previousStandardGame);
 // El visor habilita el zoom para proyectos de la edición anterior sin
 // reescribir el motor guardado ni tocar proyectos con JavaScript propio.
 // The native editor still owns positions, collision, rules and persistence.
@@ -514,22 +533,28 @@ const inspectableGame=standardGame
 function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocation,cfg,isolated){
  if(!gl||typeof DecompressionStream!=='function')return null;
  const types={'village-cottage':'posada','village-timber':'posada','village-mill':'molino','village-field':'trigal',tree:'arbol'};
- if(!isolated&&!cfg.objects.some(o=>o.type!=='tree'&&Object.hasOwnProperty.call(types,o.type))&&cfg.landscape3d!=='riverbank')return null;
- const names=new Set(['posada','molino','trigal','arbol']),models=new Map(),pending=[];
- const transform=gl.getUniformLocation(program,'uAssetTransform'),offset=gl.getUniformLocation(program,'uAssetOffset'),tint=gl.getUniformLocation(program,'uAssetTint');
+ const cast=new Set(Object.entries(avatarProfiles()).filter(([,v])=>v.art).map(([k])=>k));
+ const scenery=new Set(['posada','molino','trigal','arbol']),models=new Map(),requested=new Set(),pending=[];
+ const hasScenery=isolated||cfg.landscape3d==='riverbank'||cfg.objects.some(o=>o.type!=='tree'&&Object.hasOwnProperty.call(types,o.type));
+ if(!hasScenery&&!cast.has(cfg.avatarStyle)&&!cfg.objects.some(o=>o.type==='character'&&cast.has(o.avatarStyle)))return null;
+ const transform=gl.getUniformLocation(program,'uAssetTransform'),offset=gl.getUniformLocation(program,'uAssetOffset'),tint=gl.getUniformLocation(program,'uAssetTint'),pose=gl.getUniformLocation(program,'uAssetPose');
  const limit=cfg.quality==='high'?26:18;
  const shade=cfg.lighting==='cryo'?[.76,.87,1]:cfg.lighting==='alert'?[1,.67,.60]:cfg.lighting==='sunset'?[1,.82,.64]:[1,1,1];
- let requested=false;
+ const castLimit=cfg.quality==='high'?13:9;
+ let castCount=0,sceneryCount=0;
  function read(event){
-  if(event.source!==parent||event.data?.type!=='krueka-ribera-art-ready')return;
-  removeEventListener('message',read);
-  for(const key of names){
+  const pack=event.data?.pack||'scenery';
+  if(event.source!==parent||event.data?.type!=='krueka-ribera-art-ready'||!requested.has(pack))return;
+  requested.delete(pack);
+  // Ignore repeat requests, including after a failed delivery; a fresh preview can retry.
+  requested.add('done:'+pack);
+  for(const key of pack==='scenery'?scenery:cast.has(pack)?[pack]:[]){
    const record=event.data.models?.[key];
    if(!Array.isArray(record)||record.length!==3)continue;
    void (async()=>{
     try{
      const [n,m,compressed]=record;
-     if(!Number.isSafeInteger(n)||n<1||n>48000||!Number.isSafeInteger(m)||m%3!==0||m<3||m>70000||typeof compressed!=='string'||compressed.length>410000)return;
+     if(!Number.isSafeInteger(n)||n<1||n>(cast.has(key)?64000:48000)||!Number.isSafeInteger(m)||m%3!==0||m<3||m>(cast.has(key)?120000:70000)||typeof compressed!=='string'||compressed.length>(cast.has(key)?880000:410000))return;
      const input=Uint8Array.from(atob(compressed),ch=>ch.charCodeAt(0));
      const bytes=await new Response(new Blob([input]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
      if(bytes.byteLength!==8+n*9+m*2||gl.isContextLost())return;
@@ -545,63 +570,89 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
      gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
      models.set(key,{v,idx,m});
+     gl.canvas.dataset.riberaCast=[...models.keys()].filter(x=>cast.has(x)).sort().join(' ');
      gl.canvas.dataset.riberaModels=[...models.keys()].sort().join(' ');
      gl.canvas.dispatchEvent(new Event('krueka-art-loaded'));
     }catch(_e){/* The base scene remains usable offline or on incompatible hardware. */}
    })();
   }
  }
- function request(){
-  if(requested||parent===window)return;requested=true;
-  addEventListener('message',read);parent.postMessage({type:'krueka-ribera-art-request'},'*');
+ addEventListener('message',read);
+ function request(pack='scenery'){
+  if(requested.has(pack)||requested.has('done:'+pack)||parent===window)return;
+  requested.add(pack);parent.postMessage({type:'krueka-ribera-art-request',pack},'*');
  }
  function reset(){
-  pending.length=0;
-  gl.uniform2f(transform,1,1);gl.uniform2f(offset,0,0);gl.uniform3f(tint,1,1,1);
+  pending.length=0;castCount=sceneryCount=0;
+  gl.uniform2f(transform,1,1);gl.uniform2f(offset,0,0);gl.uniform3f(tint,1,1,1);gl.uniform3f(pose,1,0,0);
  }
  function add(kind,p,size,height,color,near){
-  if(!near||!Object.hasOwnProperty.call(types,kind))return false;
+  if(!hasScenery||!near||!Object.hasOwnProperty.call(types,kind))return false;
   request();
-  const key=types[kind],model=models.get(key);if(!model||pending.length>=limit)return false;
-  pending.push({key,model,p,size,height,color});return true;
+  const key=types[kind],model=models.get(key);if(!model||sceneryCount>=limit)return false;
+  sceneryCount++;pending.push({key,model,p,size,height,color});return true;
+ }
+ function character(key,x,y,z,size,height,angle){
+  if(!cast.has(key)||castCount>=castLimit)return false;
+  request(key);
+  const model=models.get(key);if(!model)return false;
+  castCount++;pending.push({key,model,p:{x,y,z},size,height,angle});return true;
  }
  function draw(){
+  gl.canvas.dataset.riberaCastDraws=String(castCount);
   if(!pending.length)return;
   gl.disableVertexAttribArray(surfaceLocation);gl.vertexAttrib1f(surfaceLocation,32);
-  for(const {model,key,p,size,height,color} of pending){
-   const span=size*({'posada':1.14,'molino':1.16,'arbol':1.55,'trigal':1.05}[key]),vertical=key==='trigal'?height*.65:height;
-   const multiplier=color&&/^#[0-9a-f]{6}$/i.test(color)?shade.map((s,i)=>s*(.83+.25*parseInt(color.slice(1+i*2,3+i*2),16)/255)):shade;
+  for(const {model,key,p,size,height,color,angle=0} of pending){
+   const figure=cast.has(key),span=figure?size*height:size*({'posada':1.14,'molino':1.16,'arbol':1.55,'trigal':1.05}[key]);
+   const vertical=key==='trigal'?height*.65:height;
+   const multiplier=!figure&&color&&/^#[0-9a-f]{6}$/i.test(color)?shade.map((s,i)=>s*(.83+.25*parseInt(color.slice(1+i*2,3+i*2),16)/255)):shade;
    gl.uniform2f(transform,span,vertical);gl.uniform2f(offset,p.x,p.z);gl.uniform3fv(tint,multiplier);
+   gl.uniform3f(pose,Math.cos(angle),Math.sin(angle),p.y||0);
    gl.bindBuffer(gl.ARRAY_BUFFER,model.v);gl.vertexAttribPointer(positionLocation,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(colorLocation,3,gl.FLOAT,false,24,12);
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,model.idx);gl.drawElements(gl.TRIANGLES,model.m,gl.UNSIGNED_SHORT,0);
   }
-  gl.canvas.dataset.riberaDraws=String(pending.length);
+  gl.canvas.dataset.riberaDraws=String(sceneryCount);
  }
- return {request,reset,add,draw};
+ return {request,reset,add,character,draw};
 }
-let officialArtPromise=null;
+// Fixed public files only, cached per model for this editor session.
+const officialArtPromises=new Map();
+const officialCast=new Set(Object.entries(avatarProfiles()).filter(([,p])=>p.art).map(([key])=>key));
 if(typeof window.addEventListener==='function')window.addEventListener('message',event=>{
  if(event.data?.type!=='krueka-ribera-art-request')return;
  const frame=document.getElementById('ks-frame'),piece=document.getElementById('k3d-piece-model');
  const target=[frame,piece].find(el=>el?.isConnected&&el.contentWindow===event.source&&el.getAttribute('sandbox')==='allow-scripts');
  if(!target||target.dataset.riberaAssetTarget!=='yes')return;
- if(!officialArtPromise)officialArtPromise=fetch('assets/club/ribera-modelos-1.json',{credentials:'omit'}).then(response=>{
-  if(!response.ok)throw Error('Moldes no disponibles');
-  return response.json();
- }).catch(()=>{officialArtPromise=null;return null;});
- void officialArtPromise.then(models=>{
-  if(models&&target.isConnected&&target.contentWindow===event.source&&target.dataset.riberaAssetTarget==='yes')event.source.postMessage({type:'krueka-ribera-art-ready',models},'*');
+ const pack=event.data.pack??'scenery';
+ if(pack!=='scenery'&&!officialCast.has(pack))return;
+ if(!officialArtPromises.has(pack)){
+  const path=pack==='scenery'?'assets/club/ribera-modelos-1.json':'assets/club/ribera-personajes-1/'+pack+'.json';
+  officialArtPromises.set(pack,fetch(path,{credentials:'omit'}).then(response=>{
+   if(!response.ok)throw Error('Moldes no disponibles');
+   return response.json();
+  }).then(record=>pack==='scenery'?record:{[pack]:record}).catch(()=>{officialArtPromises.delete(pack);return null;}));
+ }
+ void officialArtPromises.get(pack).then(models=>{
+  if(target.isConnected&&target.contentWindow===event.source&&target.dataset.riberaAssetTarget==='yes')event.source.postMessage({type:'krueka-ribera-art-ready',models,pack},'*');
  });
 });
 function showOfficialArt(game){
  return 'const mountOfficialArt='+mountOfficialArt.toString()+';\n'+game
-  .replace('uniform mat4 uVP;', 'uniform vec2 uAssetTransform; uniform vec2 uAssetOffset; uniform vec3 uAssetTint; uniform mat4 uVP;')
-  .replace('gl_Position=uVP*vec4(aPosition,1.0);vColor=aColor;vWorld=aPosition;', 'vec3 pos=vec3(aPosition.x*uAssetTransform.x+uAssetOffset.x,aPosition.y*uAssetTransform.y,aPosition.z*uAssetTransform.x+uAssetOffset.y);gl_Position=uVP*vec4(pos,1.0);vColor=aColor*uAssetTint;vWorld=pos;')
+  .replace('focus=isolated?Math.max(1.25,model.height*.58):0,','focus=isolated?(avatarProfiles()[model.avatarStyle]?.art?model.height*.52:Math.max(1.25,model.height*.58)):0,')
+  .replace('distance=isolated?Math.max(6,model.height*1.9,model.size*1.8,5.7/(canvas.width/canvas.height)):follow?', 'distance=isolated?(avatarProfiles()[model.avatarStyle]?.art?Math.max(2.9,model.height*1.53,model.height*model.size*1.28/(canvas.width/canvas.height)):Math.max(6,model.height*1.9,model.size*1.8,5.7/(canvas.width/canvas.height))):follow?')
+  .replace('uniform mat4 uVP;', 'uniform vec2 uAssetTransform; uniform vec2 uAssetOffset; uniform vec3 uAssetTint; uniform vec3 uAssetPose; uniform mat4 uVP;')
+  .replace('gl_Position=uVP*vec4(aPosition,1.0);vColor=aColor;vWorld=aPosition;', 'vec3 pos=vec3((aPosition.x*uAssetPose.x+aPosition.z*uAssetPose.y)*uAssetTransform.x+uAssetOffset.x,aPosition.y*uAssetTransform.y+uAssetPose.z,(aPosition.z*uAssetPose.x-aPosition.x*uAssetPose.y)*uAssetTransform.x+uAssetOffset.y);gl_Position=uVP*vec4(pos,1.0);vColor=aColor*uAssetTint;vWorld=pos;')
   .replace('}else if(m>5.5){','}else if(m>5.5&&m<7.5){')
   .replace('  function matrixMultiply','  const art=mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocation,cfg,isolated);\n  if(isolated&&art)canvas.addEventListener("krueka-art-loaded",queueDraw);\n  function matrixMultiply')
   .replace('function objectMesh(o,p){const s=o.size;', "function objectMesh(o,p){const s=o.size;\n      if(gl&&art?.add(o.type,p,s,o.height,o.color,isolated||(editing?(o.zone||0)===viewZone:(o.zone||0)===playerZone)))return;")
-  .replace('camera();geometry();', 'camera();if(gl){gl.useProgram(program);const t=gl.getUniformLocation(program,"uAssetTransform"),o=gl.getUniformLocation(program,"uAssetOffset"),c=gl.getUniformLocation(program,"uAssetTint");gl.uniform2f(t,1,1);gl.uniform2f(o,0,0);gl.uniform3f(c,1,1,1);art?.reset();}geometry();')
+  .replace('    style=profiles[style]?.fallback||style;', '    if(profiles[style]?.art&&art?.character(style,x,y,z,s,h*2*profiles[style].scale,angle))return;\n    style=profiles[style]?.fallback||style;')
+  .replace('camera();geometry();', 'camera();if(gl){gl.useProgram(program);const t=gl.getUniformLocation(program,"uAssetTransform"),o=gl.getUniformLocation(program,"uAssetOffset"),c=gl.getUniformLocation(program,"uAssetTint");gl.uniform2f(t,1,1);gl.uniform2f(o,0,0);gl.uniform3f(c,1,1,1);gl.uniform3f(gl.getUniformLocation(program,"uAssetPose"),1,0,0);art?.reset();}geometry();')
   .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
+}
+function stockPreviewGame(game){
+ if(game===directionalGame||game===previousDirectionalGame)return directionalGame;
+ if(game===inspectableGame||game===standardGame||game===previousInspectableGame||game===previousStandardGame)return inspectableGame;
+ return null;
 }
 // El encuadre es transitorio: nunca escribe en game-config.js ni en la partida.
 function mountSurveyCamera(){
@@ -716,14 +767,14 @@ function enhanceSurvey(game){
   .replace(mountInspectionCamera.toString(),mountSurveyCamera.toString());
 }
 function previewFiles(files,official=false){
- const game=files?.['game.js'];
- if(official===true&&(game===directionalGame||game===inspectableGame||game===standardGame)){
-  const cfg=StudioKits.read(files);
-  const surveyed=enhanceSurvey(game===standardGame?inspectableGame:game);
-  const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-'))||cfg?.landscape3d==='riverbank';
+ const game=files?.['game.js'],stock=stockPreviewGame(game);
+ if(!stock)return files;
+ if(official===true){
+  const cfg=StudioKits.read(files),surveyed=enhanceSurvey(stock);
+  const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-')||o.type==='character'&&officialCast.has(o.avatarStyle))||cfg?.landscape3d==='riverbank'||officialCast.has(cfg?.avatarStyle);
   return {...files,'game.js':detailed?showOfficialArt(surveyed):surveyed};
  }
- return game===standardGame?{...files,'game.js':inspectableGame}:files;
+ return game===standardGame||game===previousStandardGame?{...files,'game.js':stock}:files;
 }
 // El índice de la zona sigue identificando sus objetos. La cuadrícula solo
 // decide dónde aparece; los mundos antiguos conservan la misma fila vertical.
@@ -910,7 +961,7 @@ function runtimeGrid(base){
   .replace("if(hud.textContent!==note)hud.textContent=note;", "if(hud.textContent!==note)hud.textContent=note;if(talkButton)talkButton.disabled=!nearbySpeaker();")
   .replace('  reset();(function mountInspectionCamera()', '  mountDialogue();reset();(function mountInspectionCamera()');
 }
-const directionalGame=runtimeGrid(inspectableGame);
+const directionalGame=runtimeGrid(inspectableGame),previousDirectionalGame=runtimeGrid(previousInspectableGame);
 const themes={station:'Estación neón',forest:'Bosque de cristales',island:'Isla flotante'},lights={cryo:'Azul frío',alert:'Alerta roja',sunset:'Atardecer',daylight:'Luz de la mañana'},types={crystal:'Cristal',crate:'Bloque',pillar:'Columna',tree:'Árbol',drone:'Dron',beacon:'Baliza',house:'Casa','village-cottage':'Casa de cal y tejas','village-timber':'Casa de entramado','village-market':'Mercado con toldo','village-mill':'Molino de viento','village-keep':'Castillo de la ribera','village-field':'Campo de trigo','village-square':'Plaza de piedra',car:'Auto decorativo',road:'Camino',wall:'Muro',rock:'Roca',lamp:'Farola',arch:'Arco',mountain:'Montaña',airplane:'Avión decorativo',shield:'Escudo de fantasía',staff:'Vara de luz',character:'Personaje de escena'};
 function create(legacy=false){
   const objects=[[-7,8],[7,7],[-5,2],[6,1],[-7,-5],[7,-8],[0,-7]].map(([x,z],i)=>({id:'crystal-'+i,type:'crystal',label:'Cristal '+(i+1),x,z,size:1,height:1.5,color:'#67e8f9'}));
