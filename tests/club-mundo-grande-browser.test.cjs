@@ -10,7 +10,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const page=await browser.newPage({viewport:{width:1200,height:850}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());await page.route(/^https?:/,r=>r.abort());
   await page.goto('file://'+file);await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
-  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#kc-new-world').click();
+  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
   const pid=await page.evaluate(()=>StudioIA.projectId),zone=page.locator('#k3d-zone-select'),frame=page.frameLocator('#ks-frame'),hud=frame.locator('#hud');
   for(let i=2;i<=8;i++){
    await page.locator('#k3d-zone-add').click();

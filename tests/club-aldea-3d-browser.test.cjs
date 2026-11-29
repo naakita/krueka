@@ -10,7 +10,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const page=await browser.newPage({viewport:{width:1260,height:900}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));await page.route(/^https?:/,r=>r.abort());
   await page.goto('file://'+entry);await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
-  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#kc-new-world').click();
+  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
   await page.locator('#k3d-starters').click();await page.locator('[data-k3d-starter=riverside]').click();
   const world=page.frameLocator('#ks-frame'),assertTitle=()=>world.locator('h1').getByText('Aldea del Molino',{exact:true}).waitFor();
   await assertTitle();await world.locator('#hud').getByText(/0 \/ 3/).waitFor();

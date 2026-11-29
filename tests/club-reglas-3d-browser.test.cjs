@@ -10,7 +10,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const page=await browser.newPage({viewport:{width:1180,height:832}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));await page.route(/^https?:/,r=>r.abort());
   await page.goto('file://'+file);await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
-  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#kc-new-world').click();
+  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
   const id=await page.evaluate(()=>StudioIA.projectId);
   // Place a synthetic guide by the start. The editor selects it by ID.
   await page.evaluate(()=>{const c=StudioKits.read(StudioIA.files);StudioIA.files['game-config.js']=StudioKits.configFile({...c,speed:9,objects:[...c.objects,{id:'guide',type:'character',label:'Minera',x:1,z:10} ]});StudioIA.refreshAll();});
