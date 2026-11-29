@@ -1,0 +1,30 @@
+Krueka · Piezas medievales de la Ribera
+======================================
+Geometría, paleta y materiales originales de este prototipo de Club Krueka.
+No se importaron modelos, imágenes o texturas de terceros.
+
+- Puesto del Mercado: entramado de encina, paño de avena y arrebol,
+  tarima, cestas de esparto, cajas de provisiones y cerámica.
+- Torre de la Ribera: mampostería desfasada, arco con dovelas, portón
+  cerrado de tablones, flejes, saeteras y pizarra. Es un objeto
+  exterior estático; no es un pasadizo ni incluye cuartos jugables.
+- Plaza de Adoquines: solado con adoquines, bordes de piedra y drenaje
+  discreto. Es una pieza plana transitable, sin bancos ni obstáculos.
+
+Fuente editable: los tres archivos .blend, ensamblajes y piezas con
+materiales; se regeneran con Blender 4.3 ejecutando modelar-ribera.py.
+Los GLB son estáticos, Y arriba, +Z hacia la fachada y suelo Y=0.
+
+Paquete Ribera: ribera-piezas-2.json contiene mercado, torre y plaza,
+cada uno [vértices, índices, Base64(gzip)]. La compresión usa el mismo
+formato que el arte nativo del taller: dos enteros uint32 para conteos,
+posición int16 × 3 y color uint8 × 3 por vértice, e índice uint16.
+X/Z centrados, rango aproximado ±0.5 al dividir por la luz mayor.
+Y normalizado a 0–1. En la plaza se recomienda altura efectiva
+o.height × .12, o 0.078 m para altura de ficha .65 m. Sin servicios,
+código del alumnado ni reglas, colisiones o iluminación activa.
+
+Verificación visual: verificar-ribera.cjs compara en Chromium WebGL2
+las mallas originales y las decodificadas. Las comparaciones sitúan
+el modelo procedural previo a la izquierda y el nuevo a la derecha,
+con el encuadre aproximado de juego (distancia 30, altura 22, FOV 45).

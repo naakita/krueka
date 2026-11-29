@@ -198,3 +198,14 @@ for(const id of riberaIds){
  assert.equal(buffer.readUInt32LE(4),ind);
  for(let i=0;i<ind;i++)assert.ok(buffer.readUInt16LE(8+9*v+2*i)<v);
 }
+// Paquete de detalles medievales: no modifica tipos o rutas guardadas.
+const medievalPack=JSON.parse(fs.readFileSync(path.join(root,'assets/club/ribera-piezas-2.json')));
+assert.deepEqual(Object.keys(medievalPack).sort(),['mercado','plaza','torre']);
+for(const [key,[v,ind,data]] of Object.entries(medievalPack)){
+ const decoded=require('node:zlib').gunzipSync(Buffer.from(data,'base64'),{maxOutputLength:600000});
+ assert.equal(decoded.length,8+9*v+2*ind,key);
+ assert.equal(decoded.readUInt32LE(0),v);
+ assert.equal(decoded.readUInt32LE(4),ind);
+ assert.ok(v>500&&v<48000&&ind%3===0&&ind<70000);
+ for(let i=0;i<ind;i++)assert.ok(decoded.readUInt16LE(8+9*v+2*i)<v);
+}
