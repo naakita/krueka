@@ -45,7 +45,7 @@ const presets={
   }},
 
  riverside:{name:'Aldea del Molino',theme:'forest',lighting:'daylight',
-  starter:{description:'Personalizá casas, mercado y molino. Reuní tres provisiones sin cortar el camino de la aldea.',guide:'Guía del molino',style:'aldeana',x:-2.5,z:8.5,hint:'Seguí el camino central. Una provisión está junto al mercado, otra frente al molino y otra cerca del portal.',untimed:true},
+  starter:{description:'Personalizá casas, mercado y molino. Reuní tres provisiones sin cortar el camino de la aldea.',guide:'Guía del molino',style:'ribera-civil',guideStyle:'ribera-recolectora',x:-2.5,z:8.5,hint:'Seguí el camino central. Una provisión está junto al mercado, otra frente al molino y otra cerca del portal.',untimed:true},
   generate(){
    const o=villageParts.map(p=>terrainPiece(...p));
    o.push(terrainPiece('village-cottage','Casa del huerto',-6.4,-7.8,3,2.85,'#b9c9a1'),terrainPiece('village-timber','Casa de la plaza',6.4,8.8,3,3.6,'#c9b0a5'));
@@ -56,7 +56,7 @@ const presets={
    return o;
   }},
 
- city:{name:'Ciudad low-poly',theme:'station',lighting:'sunset',generate(){
+ city:{name:'Ciudad con avenida',theme:'station',lighting:'sunset',generate(){
   const out=[];
   for(const x of [-8.5,8.5])for(const z of [-8,-3,3,8])out.push({type:'house',label:'Casa',x,z,size:2.4,height:3,color:x<0?'#b78d7a':'#759ac1'});
   for(const z of [-9,-5,-1,3,7])out.push({type:'road',label:'Avenida',x:0,z,size:2.4,height:.5,color:'#334155'});
@@ -165,7 +165,7 @@ const presets={
    for(const z of [9,4.5,0,-4.5,-9])o.push(terrainPiece('road','Avenida del barrio',0,z,3,.5,'#586479'));
    for(const x of [-1,1]){
     for(const z of [6,-6]){
-     o.push(terrainPiece('house','Vivienda de la manzana',x*7.3,z,2.3,2.5,z>0?'#bef0c8':'#f5bd8e'));
+     o.push(terrainPiece('house',z>0?'Vivienda de la manzana':'Edificio de la manzana',x*7.3,z,2.3,z>0?2.5:4.1,z>0?'#bef0c8':'#f5bd8e'));
      o.push(terrainPiece('lamp','Luz de la vereda',x*4,z,.7,2.5,'#f6d993'));
     }
     o.push(terrainPiece('crate','Banco de la plaza',x*4.6,0,1,.65,'#885e55'));
@@ -176,7 +176,7 @@ const presets={
    return o;
  }},
  medieval:{name:'Villa medieval',theme:'forest',lighting:'sunset',
-  starter:{description:'Trazá un sendero entre el mercado y las torres. Recuperá tres provisiones para abrir el portal.',guide:'Maestra del mercado',style:'aldeana',x:-2.7,z:8.7,hint:'Tres provisiones esperan en el campo, el mercado y la entrada de la torre. Planeá un camino que una esos lugares sin tapar las puertas.',untimed:true},
+  starter:{description:'Trazá un sendero entre el mercado y las torres. Recuperá tres provisiones para abrir el portal.',guide:'Maestra del mercado',style:'ribera-civil',guideStyle:'ribera-recolectora',x:-2.7,z:8.7,hint:'Tres provisiones esperan en el campo, el mercado y la entrada de la torre. Planeá un camino que una esos lugares sin tapar las puertas.',untimed:true},
   generate(){
    const o=[];
    for(const z of [8,3,-2,-7])o.push(terrainPiece('road','Camino de piedra',0,z,2.8,.5,'#9e917a'));
@@ -223,7 +223,7 @@ const presets={
    return o;
  }},
  neighbors:{name:'Misión de la aldea',theme:'forest',lighting:'cryo',
-  starter:{description:'Ayudá a la encargada del huerto: buscá tres cristales-semilla y conectá los senderos.',guide:'Encargada del huerto',style:'aldeana',x:2.6,z:8.3,hint:'Las tres semillas brillan cerca del huerto, el mirador y el bosque. Cuando vuelvas a editar, construí un sendero que las conecte.',untimed:true},
+  starter:{description:'Ayudá a la encargada del huerto: buscá tres cristales-semilla y conectá los senderos.',guide:'Encargada del huerto',style:'ribera-civil',guideStyle:'ribera-recolectora',x:2.6,z:8.3,hint:'Las tres semillas brillan cerca del huerto, el mirador y el bosque. Cuando vuelvas a editar, construí un sendero que las conecte.',untimed:true},
   generate(){
    const o=[];
    for(const [x,z,c] of [[-7.3,6.6,'#e3a775'],[7,5,'#b2bf85'],[-7.9,-4.3,'#ccb78a']]){
@@ -413,14 +413,14 @@ async function importScene(studio,file){
 const MINE='mis-plantillas-3d.json';
 const categories=[
  ['ambiente','Ambientes'],['personaje','Personajes'],['movimiento','Movimientos'],['material','Materiales'],['aldea','Construcción de aldeas'],
- ['vehiculo','Vehículos'],['prop','Accesorios de fantasía'],['reto','Retos']
+ ['urbano','Construcción urbana'],['vehiculo','Vehículos'],['prop','Accesorios de fantasía'],['reto','Retos']
 ];
 const villageTypes=[...villageParts,...atlasParts].map(p=>p[0]);
 const newTypes=['mountain','airplane','shield','staff',...villageTypes];
 const types=['crystal','tree','house','car','road','wall','rock','lamp','arch','crate','pillar','beacon',...newTypes];
 const avatars=Studio3D.avatarProfiles();
 const enumOptions={theme:['station','forest','island'],lighting:['cryo','alert','sunset','daylight'],avatarStyle:Object.keys(avatars),camera:['follow','orbit']};
-const optionsByGroup={ambiente:['theme','lighting'],personaje:['avatarColor','avatarStyle'],movimiento:['speed','jumpEnabled','camera'],material:[],aldea:[],vehiculo:[],prop:[],reto:['seconds']};
+const optionsByGroup={ambiente:['theme','lighting'],personaje:['avatarColor','avatarStyle'],movimiento:['speed','jumpEnabled','camera'],material:[],aldea:[],urbano:[],vehiculo:[],prop:[],reto:['seconds']};
 const labels={theme:'Ambiente del suelo',lighting:'Iluminación',avatarStyle:'Modelo del personaje',avatarColor:'Color del personaje',camera:'Cámara',speed:'Velocidad',jumpEnabled:'Puede saltar',seconds:'Tiempo en segundos'};
 const item=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,color});
 const starterCatalog=Object.freeze(Object.entries(presets).filter(([,p])=>p.starter).map(([id,p])=>Object.freeze({id,title:p.name,description:p.starter.description})));
@@ -447,6 +447,10 @@ function library(){
  });
  return [...components,
   ...[...villageParts,...atlasParts].map(p=>piece('aldea',p[1],{},[item(...p)])),
+  piece('urbano','Casa moderna · Los Lapachos',{},[item('house','Casa moderna · Los Lapachos',-5,-3,3.3,2.8,'#d9bc9b')]),
+  piece('urbano','Edificio moderno · La Esquina',{},[item('house','Edificio moderno',5,-4,3.1,4.65,'#afc4c9')]),
+  piece('urbano','Luminaria urbana',{},[item('lamp','Luminaria urbana',-4,2,.67,2.1,'#f3dfb5')]),
+
   piece('ambiente','Montañas nevadas',{theme:'island',lighting:'cryo'},[item('mountain','Pico norte',-8,-8,3.5,5,'#717d9e'),item('mountain','Pico este',8,-8,3.4,4.5,'#8896b5'),item('rock','Roca del sendero',-5,-2,1.1,1.1,'#9aa3ad')]),
   piece('ambiente','Orilla al atardecer',{theme:'island',lighting:'sunset'},[item('road','Pasarela',0,-2,3,.5,'#b98d64'),item('tree','Árbol de la orilla',-6,-4,1.5,3,'#39796a'),item('lamp','Luz del muelle',6,-4,.7,2.6,'#ffda77')]),
   ...Object.entries(avatars).map(([avatarStyle,p])=>piece('personaje',p.name,{avatarStyle,avatarColor:p.color})),
@@ -502,7 +506,7 @@ function parsePiece(raw){
  if(!p.settings||typeof p.settings!=='object'||Array.isArray(p.settings)||!Array.isArray(p.objects)||p.objects.length>30)bad('Revisá los ajustes y la lista de objetos (máximo 30).');
  const allowed=optionsByGroup[p.category];
  for(const [k,v] of Object.entries(p.settings))if(!allowed.includes(k)||!pickSetting(k,v))bad('En ajustes, «'+(labels[k]||k)+'» no admite ese valor o no corresponde a la categoría.');
- const validTypes={ambiente:types,personaje:[],movimiento:[],material:['crate','wall','pillar','road','rock'],aldea:villageTypes,vehiculo:['car','airplane'],prop:['shield','staff','beacon'],reto:['crystal']};
+ const validTypes={ambiente:types,personaje:[],movimiento:[],material:['crate','wall','pillar','road','rock'],aldea:villageTypes,urbano:['house','lamp'],vehiculo:['car','airplane'],prop:['shield','staff','beacon'],reto:['crystal']};
  const objects=p.objects.map((o,i)=>{
   const where='Objeto '+(i+1)+': ';
   if(!o||typeof o!=='object'||Object.keys(o).some(k=>!['type','label','x','z','size','height','color'].includes(k))||!validTypes[p.category].includes(o.type))bad(where+'el molde no existe en esta categoría.');

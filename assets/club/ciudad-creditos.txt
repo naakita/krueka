@@ -1,0 +1,32 @@
+Krueka · Ciudad moderna (prototipo de Videojuegos)
+=================================================
+Modelado, diseño arquitectónico, geometría, paleta y materiales originales
+para Club Krueka. No se usaron mallas ni texturas de terceros. El texto
+«LA ESQUINA» es parte decorativa ficticia del modelo. Sin despliegue público.
+
+• Casa Los Lapachos: vivienda contemporánea de dos niveles. Revoque
+  claro, ladrillo a soga, carpintería oscura, quiebrasoles, cochera,
+  canteros, baranda y servicio de azotea.
+• Edificio La Esquina: cuatro niveles, locales bajo viviendas, terrazas
+  con pérgola y vegetación, balcones, revestimientos de madera y piedra.
+• Luminaria urbana: poste con óptica decorativa y anclaje de base.
+
+Los GLB principales son estáticos, sin dependencias ni extensiones
+obligatorias. Modelados en metros; Y hacia arriba, fachada +Z, piso Y≈0.
+No tienen habitaciones navegables ni luz activa. Los .blend permiten
+editar ensamblajes y piezas. Los archivos *-estudio.glb son derivados
+de bajo detalle pensados para el paquete integrado.
+
+Paquete nativo: ciudad-modelos-1.json, más los registros individuales
+casa-moderna.json, edificio-moderno.json y luminaria-urbana.json.
+Formato [cantidad de vértices, cantidad de índices, base64(gzip)].
+En el paquete, X/Z están centrados y divididos por su mayor luz,
+Y mide de 0 a 1 (piso a techo), colores de los materiales horneados como
+RGB8; no incorpora texturas, colisiones, lógica ni archivos del alumno.
+
+Reproducir con Blender 4.3 y las herramientas locales de arte:
+blender -b -t 3 -P modelar-ciudad.py
+node compacto.mjs
+blender -b -t 3 -P reducir-escena.py
+node hornear-estudio.mjs
+node verificar-ciudad.cjs Casa-Los-Lapachos-Web Edificio-La-Esquina-Web Luminaria-Urbana-Web casa-moderna-native edificio-moderno-native luminaria-urbana-native
