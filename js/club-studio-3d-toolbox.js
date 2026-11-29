@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 if(window.Krueka3DToolbox)return;
-const MAX=48,LEGACY_ENGINE_SHA=new Set(['8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350','7a6d04848eb16dbeeaaf4805786c3b80725e54d48acce66eb861e439dfe1003a']);
+const MAX=48,LEGACY_ENGINE_SHA=new Set(['8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350','7a6d04848eb16dbeeaaf4805786c3b80725e54d48acce66eb861e439dfe1003a','a908091d8ba1136688726d54d71bf0c7259cf218f8a17f670d282bfef494f564','ab0b69c4d2433542215bf7fe2f3fbde596ee72f44176b1b96b6515d74043b504']);
 const SCENE_EXPORT_BYTES=480000;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 // Blocks and courses built entirely from the existing, lightweight scene objects.
@@ -15,7 +15,35 @@ const villageParts=[
  ['village-market','Mercado con toldo',-5,-2,3.8,2.9,'#d69369'],
  ['village-mill','Molino de viento',5,-5,3.5,4.7,'#d6ba8b']
 ];
+const atlasParts=[
+ ['village-keep','Castillo de la ribera',-5,-6.5,4,4.6,'#a49b85'],
+ ['village-field','Campo de trigo',6.1,-3.2,3.8,1.8,'#c29a47'],
+ ['village-square','Plaza de piedra',0,-2.1,3.95,.65,'#a9997f']
+];
 const presets={
+ atlas:{name:'Pueblo de la Ribera',theme:'forest',lighting:'daylight',
+  starter:{description:'Recorré la plaza entre el castillo, el mercado y los campos a la orilla del río.',guide:'Guía de la ribera',style:'aldeana',x:-2.5,z:8.6,hint:'Buscá las provisiones en la plaza, junto al trigo y al final de la senda. Las piezas y las reglas son editables.',untimed:true,landscape3d:'riverbank'},
+  generate(){
+   const o=atlasParts.map(p=>terrainPiece(...p));
+   for(const [type,label,x,z,s,h,c] of [
+    ['village-cottage','Casa del herrero',-4.3,6.8,3.35,3.1,'#d6bc8e'],
+    ['village-timber','Casa del puerto',4.7,6.5,3.35,3.8,'#d4ad7f'],
+    ['village-cottage','Casa del jardín',7.8,3.9,3.1,3.2,'#ded3a5'],
+    ['village-timber','Posada de la plaza',-5.6,.9,3.4,4.25,'#dbbb84'],
+    ['village-market','Mercado de la ribera',3.3,.0,3.55,2.6,'#d7ad7b'],
+    ['village-mill','Molino de la cosecha',7.1,-8.15,3.35,4.5,'#d7c493'],
+    ['village-field','Huerto soleado',8.5,-.2,2.7,1.45,'#b99644'],
+    ['village-square','Atrio del castillo',-2.35,-5.6,2,.6,'#ac9d83'],
+    ['village-square','Sendero del muelle',7.4,8.8,2,.6,'#ac9d83']
+   ])o.push(terrainPiece(type,label,x,z,s,h,c));
+   for(const z of [8,3,-2,-7,-10])o.push(terrainPiece('road','Calzada principal',0,z,z===-10?1.25:2.65,.5,'#ae9673'));
+   for(const [x,z,h] of [[-8.8,9.3,3.7],[-8.4,3.6,3.1],[-9,-2,3.65],[-8.8,-8.4,3.3],[-7.6,-10.4,3.6],[5,-10.8,2.8],[9.3,-10.4,3.2],[9.8,6.4,2.4],[8.85,10.5,3.25]])
+    o.push(terrainPiece('tree','Arboleda de la ribera',x,z,1.75,h,z%2?'#527f4b':'#718c49'));
+   for(const [x,z] of [[-2.6,4.25],[2.25,3.4],[-1.75,-3.6],[2.05,-7.2]])o.push(terrainPiece('lamp','Farol del camino',x,z,.5,1.6,'#e9be6e'));
+   o.push(terrainCrystal('Provisión de la plaza',-1,-1.95,'#edb271'),terrainCrystal('Provisión del campo',3,-3.7,'#d6e59b'),terrainCrystal('Provisión del portal',0,-9.5,'#96dcd1'));
+   return o;
+  }},
+
  riverside:{name:'Aldea del Molino',theme:'forest',lighting:'daylight',
   starter:{description:'Personalizá casas, mercado y molino. Reuní tres provisiones sin cortar el camino de la aldea.',guide:'Guía del molino',style:'aldeana',x:-2.5,z:8.5,hint:'Seguí el camino central. Una provisión está junto al mercado, otra frente al molino y otra cerca del portal.',untimed:true},
   generate(){
@@ -249,7 +277,7 @@ function appendZone(raw,id,source=0,direction){
 function validate(raw){
  const cfg=Studio3D.normalise(raw),map=Studio3D.layout(cfg),objs=cfg.objects;
  const positions=new Map(objs.map(o=>[o.id,map.point(o)]));
- const obstacles=objs.filter(o=>['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type)||o.type.startsWith('village-'))
+ const obstacles=objs.filter(o=>['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type)||o.type.startsWith('village-')&&!['village-field','village-square'].includes(o.type))
   .map(o=>({...positions.get(o.id),radius:(o.type==='tree'?o.size*.25:o.size*.5)+.3}));
  const blocks=(x,z)=>obstacles.some(o=>Math.abs(x-o.x)<o.radius&&Math.abs(z-o.z)<o.radius);
  if(map.zones.length>16){
@@ -387,7 +415,7 @@ const categories=[
  ['ambiente','Ambientes'],['personaje','Personajes'],['movimiento','Movimientos'],['material','Materiales'],['aldea','Construcción de aldeas'],
  ['vehiculo','Vehículos'],['prop','Accesorios de fantasía'],['reto','Retos']
 ];
-const villageTypes=villageParts.map(p=>p[0]);
+const villageTypes=[...villageParts,...atlasParts].map(p=>p[0]);
 const newTypes=['mountain','airplane','shield','staff',...villageTypes];
 const types=['crystal','tree','house','car','road','wall','rock','lamp','arch','crate','pillar','beacon',...newTypes];
 const avatars=Studio3D.avatarProfiles();
@@ -401,7 +429,7 @@ function starterWorld(id){
  const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(),model=avatars[starter.style];
  const guide={id:'guia-del-reto',...item('character',starter.guide,starter.x,starter.z,.94,1.95,model.color),avatarStyle:starter.style};
  const crystals=terrain.objects.filter(o=>o.type==='crystal').length;
- const level=Studio3D.normalise({...terrain,title:name,avatarStyle:starter.style,avatarColor:model.color,untimed:starter.untimed===true,seconds:120,objects:[...terrain.objects,guide],
+ const level=Studio3D.normalise({...terrain,title:name,avatarStyle:starter.style,avatarColor:model.color,untimed:starter.untimed===true,landscape3d:starter.landscape3d,seconds:120,objects:[...terrain.objects,guide],
   rules3d:[{id:'pista-del-reto',when:'talk',character:guide.id,then:'message',text:starter.hint},{id:'meta-del-reto',when:'crystals',count:crystals,then:'portal'}]});
  files['game-config.js']=StudioKits.configFile(level);
  files['tipo-club.txt']='juegos';
@@ -418,7 +446,7 @@ function library(){
   return piece('ambiente',aliases[id]||preset.name,{theme,lighting},objects.filter(o=>!['crystal','drone'].includes(o.type)).map(({id,...o})=>o));
  });
  return [...components,
-  ...villageParts.map(p=>piece('aldea',p[1],{},[item(...p)])),
+  ...[...villageParts,...atlasParts].map(p=>piece('aldea',p[1],{},[item(...p)])),
   piece('ambiente','Montañas nevadas',{theme:'island',lighting:'cryo'},[item('mountain','Pico norte',-8,-8,3.5,5,'#717d9e'),item('mountain','Pico este',8,-8,3.4,4.5,'#8896b5'),item('rock','Roca del sendero',-5,-2,1.1,1.1,'#9aa3ad')]),
   piece('ambiente','Orilla al atardecer',{theme:'island',lighting:'sunset'},[item('road','Pasarela',0,-2,3,.5,'#b98d64'),item('tree','Árbol de la orilla',-6,-4,1.5,3,'#39796a'),item('lamp','Luz del muelle',6,-4,.7,2.6,'#ffda77')]),
   ...Object.entries(avatars).map(([avatarStyle,p])=>piece('personaje',p.name,{avatarStyle,avatarColor:p.color})),
@@ -530,7 +558,7 @@ const sceneTypes={
  character:['Personaje','●','cast'],drone:['Dron','▲','cast'],
  crystal:['Cristal','◆','mission'],beacon:['Baliza','✦','mission'],
  tree:['Árbol','▲','terrain'],house:['Casa','⌂','terrain'],road:['Camino','═','terrain'],wall:['Muro','▬','terrain'],rock:['Roca','◆','terrain'],lamp:['Farola','✦','terrain'],mountain:['Montaña','▲','terrain'],arch:['Arco','∩','terrain'],
- ...Object.fromEntries(villageParts.map(([key,label])=>[key,[label,'⌂','terrain']])),
+ ...Object.fromEntries([...villageParts,...atlasParts].map(([key,label])=>[key,[label,'⌂','terrain']])),
  crate:['Bloque','■','props'],pillar:['Columna','▏','props'],car:['Auto','▰','props'],airplane:['Avión','✈','props'],shield:['Escudo','◇','props'],staff:['Vara de luz','✦','props']
 };
 const groupNames={cast:'Personajes',terrain:'Escenario',props:'Piezas y vehículos',mission:'Retos y cristales'};
