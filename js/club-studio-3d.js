@@ -509,7 +509,109 @@ const inspectableGame=standardGame
   .replace('  reset();bindCanvas();','  reset();('+mountInspectionCamera.toString()+')();bindCanvas();');
 // El visor habilita el zoom para proyectos de la edición anterior sin
 // reescribir el motor guardado ni tocar proyectos con JavaScript propio.
-function previewFiles(files){return files?.['game.js']===standardGame?{...files,'game.js':inspectableGame}:files;}
+// The native editor still owns positions, collision, rules and persistence.
+// The official mesh pack is a cosmetic WebGL pass; the project never contains it.
+function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocation,cfg,isolated){
+ if(!gl||typeof DecompressionStream!=='function')return null;
+ const types={'village-cottage':'posada','village-timber':'posada','village-mill':'molino','village-field':'trigal',tree:'arbol'};
+ if(!isolated&&!cfg.objects.some(o=>o.type!=='tree'&&Object.hasOwnProperty.call(types,o.type))&&cfg.landscape3d!=='riverbank')return null;
+ const names=new Set(['posada','molino','trigal','arbol']),models=new Map(),pending=[];
+ const transform=gl.getUniformLocation(program,'uAssetTransform'),offset=gl.getUniformLocation(program,'uAssetOffset'),tint=gl.getUniformLocation(program,'uAssetTint');
+ const limit=cfg.quality==='high'?26:18;
+ const shade=cfg.lighting==='cryo'?[.76,.87,1]:cfg.lighting==='alert'?[1,.67,.60]:cfg.lighting==='sunset'?[1,.82,.64]:[1,1,1];
+ let requested=false;
+ function read(event){
+  if(event.source!==parent||event.data?.type!=='krueka-ribera-art-ready')return;
+  removeEventListener('message',read);
+  for(const key of names){
+   const record=event.data.models?.[key];
+   if(!Array.isArray(record)||record.length!==3)continue;
+   void (async()=>{
+    try{
+     const [n,m,compressed]=record;
+     if(!Number.isSafeInteger(n)||n<1||n>48000||!Number.isSafeInteger(m)||m%3!==0||m<3||m>70000||typeof compressed!=='string'||compressed.length>410000)return;
+     const input=Uint8Array.from(atob(compressed),ch=>ch.charCodeAt(0));
+     const bytes=await new Response(new Blob([input]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+     if(bytes.byteLength!==8+n*9+m*2||gl.isContextLost())return;
+     const view=new DataView(bytes);
+     if(view.getUint32(0,true)!==n||view.getUint32(4,true)!==m)return;
+     const data=new Float32Array(n*6),indices=new Uint16Array(m);
+     for(let i=0;i<n;i++){
+      const p=8+i*9,j=i*6;
+      for(let k=0;k<3;k++){data[j+k]=view.getInt16(p+k*2,true)/32767;data[j+3+k]=view.getUint8(p+6+k)/255;}
+     }
+     for(let i=0;i<m;i++){indices[i]=view.getUint16(8+n*9+i*2,true);if(indices[i]>=n)return;}
+     const v=gl.createBuffer(),idx=gl.createBuffer();if(!v||!idx)return;
+     gl.bindBuffer(gl.ARRAY_BUFFER,v);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,idx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+     models.set(key,{v,idx,m});
+     gl.canvas.dataset.riberaModels=[...models.keys()].sort().join(' ');
+     gl.canvas.dispatchEvent(new Event('krueka-art-loaded'));
+    }catch(_e){/* The base scene remains usable offline or on incompatible hardware. */}
+   })();
+  }
+ }
+ function request(){
+  if(requested||parent===window)return;requested=true;
+  addEventListener('message',read);parent.postMessage({type:'krueka-ribera-art-request'},'*');
+ }
+ function reset(){
+  pending.length=0;
+  gl.uniform2f(transform,1,1);gl.uniform2f(offset,0,0);gl.uniform3f(tint,1,1,1);
+ }
+ function add(kind,p,size,height,color,near){
+  if(!near||!Object.hasOwnProperty.call(types,kind))return false;
+  request();
+  const key=types[kind],model=models.get(key);if(!model||pending.length>=limit)return false;
+  pending.push({key,model,p,size,height,color});return true;
+ }
+ function draw(){
+  if(!pending.length)return;
+  gl.disableVertexAttribArray(surfaceLocation);gl.vertexAttrib1f(surfaceLocation,32);
+  for(const {model,key,p,size,height,color} of pending){
+   const span=size*({'posada':1.14,'molino':1.16,'arbol':1.55,'trigal':1.05}[key]),vertical=key==='trigal'?height*.65:height;
+   const multiplier=color&&/^#[0-9a-f]{6}$/i.test(color)?shade.map((s,i)=>s*(.83+.25*parseInt(color.slice(1+i*2,3+i*2),16)/255)):shade;
+   gl.uniform2f(transform,span,vertical);gl.uniform2f(offset,p.x,p.z);gl.uniform3fv(tint,multiplier);
+   gl.bindBuffer(gl.ARRAY_BUFFER,model.v);gl.vertexAttribPointer(positionLocation,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(colorLocation,3,gl.FLOAT,false,24,12);
+   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,model.idx);gl.drawElements(gl.TRIANGLES,model.m,gl.UNSIGNED_SHORT,0);
+  }
+  gl.canvas.dataset.riberaDraws=String(pending.length);
+ }
+ return {request,reset,add,draw};
+}
+let officialArtPromise=null;
+if(typeof window.addEventListener==='function')window.addEventListener('message',event=>{
+ if(event.data?.type!=='krueka-ribera-art-request')return;
+ const frame=document.getElementById('ks-frame'),piece=document.getElementById('k3d-piece-model');
+ const target=[frame,piece].find(el=>el?.isConnected&&el.contentWindow===event.source&&el.getAttribute('sandbox')==='allow-scripts');
+ if(!target||target.dataset.riberaAssetTarget!=='yes')return;
+ if(!officialArtPromise)officialArtPromise=fetch('assets/club/ribera-modelos-1.json',{credentials:'omit'}).then(response=>{
+  if(!response.ok)throw Error('Moldes no disponibles');
+  return response.json();
+ }).catch(()=>{officialArtPromise=null;return null;});
+ void officialArtPromise.then(models=>{
+  if(models&&target.isConnected&&target.contentWindow===event.source&&target.dataset.riberaAssetTarget==='yes')event.source.postMessage({type:'krueka-ribera-art-ready',models},'*');
+ });
+});
+function showOfficialArt(game){
+ return 'const mountOfficialArt='+mountOfficialArt.toString()+';\n'+game
+  .replace('uniform mat4 uVP;', 'uniform vec2 uAssetTransform; uniform vec2 uAssetOffset; uniform vec3 uAssetTint; uniform mat4 uVP;')
+  .replace('gl_Position=uVP*vec4(aPosition,1.0);vColor=aColor;vWorld=aPosition;', 'vec3 pos=vec3(aPosition.x*uAssetTransform.x+uAssetOffset.x,aPosition.y*uAssetTransform.y,aPosition.z*uAssetTransform.x+uAssetOffset.y);gl_Position=uVP*vec4(pos,1.0);vColor=aColor*uAssetTint;vWorld=pos;')
+  .replace('}else if(m>5.5){','}else if(m>5.5&&m<7.5){')
+  .replace('  function matrixMultiply','  const art=mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocation,cfg,isolated);\n  if(isolated&&art)canvas.addEventListener("krueka-art-loaded",queueDraw);\n  function matrixMultiply')
+  .replace('function objectMesh(o,p){const s=o.size;', "function objectMesh(o,p){const s=o.size;\n      if(gl&&art?.add(o.type,p,s,o.height,o.color,isolated||(editing?(o.zone||0)===viewZone:(o.zone||0)===playerZone)))return;")
+  .replace('camera();geometry();', 'camera();if(gl){gl.useProgram(program);const t=gl.getUniformLocation(program,"uAssetTransform"),o=gl.getUniformLocation(program,"uAssetOffset"),c=gl.getUniformLocation(program,"uAssetTint");gl.uniform2f(t,1,1);gl.uniform2f(o,0,0);gl.uniform3f(c,1,1,1);art?.reset();}geometry();')
+  .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
+}
+function previewFiles(files,official=false){
+ const game=files?.['game.js'];
+ if(official===true&&(game===directionalGame||game===inspectableGame||game===standardGame)){
+  const cfg=StudioKits.read(files);
+  if(cfg?.objects?.some(o=>o.type?.startsWith('village-'))||cfg?.landscape3d==='riverbank')
+   return {...files,'game.js':showOfficialArt(game===standardGame?inspectableGame:game)};
+ }
+ return game===standardGame?{...files,'game.js':inspectableGame}:files;
+}
 // El índice de la zona sigue identificando sus objetos. La cuadrícula solo
 // decide dónde aparece; los mundos antiguos conservan la misma fila vertical.
 function gridDirections(){
@@ -706,9 +808,9 @@ function create(legacy=false){
     'game-config.js':StudioKits.configFile(cfg),'game.js':legacy===true?inspectableGame:directionalGame,
     'LEEME.md':'# Exploradores 3D\n\nTema: Escenarios 3D y reglas de un videojuego.\nCapacidad: Construir y probar un recorrido, modificando objetos y ambientación.\nIndicadores: ubico objetos; comparo dos luces; pruebo colisiones y controles; explico una mejora.\n\n1. Elegí Bases y reglas: cambiá luces, escenario y personaje.\n2. Seleccioná un objeto en la escena o en la lista; cambiá X y Z, tamaño y altura.\n3. Probá con Jugar: juntá cristales y llegá al arco del fondo.\n4. Si es difícil, mové un obstáculo o aumentá el tiempo.\n5. Escribí acá qué cambiaste y qué mejoró. Enviá al profe.\n\nLos controles visuales no consultan IA. El Chat puede guardar ideas pendientes de conexión.\n'};
 }
-function piecePreview(){
+function piecePreview(official=false){
  const source="window.KRUEKA_GAME={lighting:'daylight'};const avatarProfiles="+avatarProfiles.toString()+";const normalise="+normalise.toString()+";"+villageMesh.toString()+";("+runtime.toString()+")(true);";
- return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+source+'<\/script></body></html>';
+ return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+(official===true?showOfficialArt(source):source)+'<\/script></body></html>';
 }
 
 function renderEditor(studio,el,raw){

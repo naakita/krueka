@@ -11,6 +11,7 @@ function beginPreview(studio,state,request){
   const revision='preview-'+(++previewRevision).toString(36);
   state.active={...request,revision};state.pending=null;
   studio.errors=[];studio.renderErrors();
+  if(state.frame.dataset)state.frame.dataset.riberaAssetTarget=request.html.includes('const mountOfficialArt=function mountOfficialArt')?'yes':'no';
   try{state.frame.srcdoc=request.html.replace('<script data-krueka-preview-bridge>','<script data-krueka-preview-bridge data-krueka-preview-revision="'+revision+'">');}
   catch(error){state.active=null;throw error;}
   // Reubicar el iframe al abrir Programación puede cancelar su primer evento.
@@ -338,10 +339,10 @@ const StudioIA={__loaded:true,
    this.renderPreview(true,zone,game);
    panel.querySelector('.ks-right')?.scrollIntoView({block:'nearest'});
   },
-  buildPreview(path,game=null){
+  buildPreview(path,game=null,officialArt=false){
     let files=path==='index.html'&&window.ClubTalleres?.readingFiles?ClubTalleres.readingFiles(this.files):this.files;
-    if(path==='index.html'&&window.Studio3D?.previewFiles)files=Studio3D.previewFiles(files);
     if(path==='index.html'&&typeof game==='string')files={...files,'game.js':game};
+    if(path==='index.html'&&window.Studio3D?.previewFiles)files=Studio3D.previewFiles(files,officialArt);
     let html=files[path]||'<h1>Archivo no encontrado</h1>',base=this.dirname(path),self=this;
     html=html.replace(/<link\b([^>]*?)href=["']([^"']+)["']([^>]*)>/gi,(m,a,href,b)=>{
       const p=self.resolve(base,href);return files[p]!=null?'<style data-file="'+esc(p)+'">'+String(files[p]).replace(/<\/style/gi,'<\\/style')+'</style>':m;
@@ -361,7 +362,7 @@ const StudioIA={__loaded:true,
     const frame=document.getElementById('ks-frame');
     if(previewTransition&&(previewTransition.frame!==frame||previewTransition.window!==frame?.contentWindow)){clearTimeout(previewTransition.timer);previewTransition=null;}
     if(!frame||frame.isConnected===false||frame.classList.contains('off'))return;
-    const request={html:this.buildPreview(this.preview,game),play:play===true,zone:Number.isSafeInteger(zone)?zone:null,project:this.projectId,page:this.preview};
+    const request={html:this.buildPreview(this.preview,game,true),play:play===true,zone:Number.isSafeInteger(zone)?zone:null,project:this.projectId,page:this.preview};
     const state=previewTransition||(previewTransition={frame,window:frame.contentWindow,active:null,pending:null});
     if(state.active){
       if(samePreview(request,state.active)){state.active.play=request.play;state.active.zone=request.zone;state.pending=null;}

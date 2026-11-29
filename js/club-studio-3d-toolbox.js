@@ -618,7 +618,7 @@ function pieceEditor(studio,source,{existing=false}={}){
  };
  for(const field of Object.values(fields)){field.addEventListener('input',model);field.addEventListener('change',model);}
  fields.type.onchange=()=>{if(!existing&&fields.label.value===draft.label){draft.label=sceneTypes[fields.type.value][0];fields.label.value=draft.label;model();}};
- frame.onload=model;frame.srcdoc=Studio3D.piecePreview();
+ frame.dataset.riberaAssetTarget='yes';frame.onload=model;frame.srcdoc=Studio3D.piecePreview(true);
  function mark(text,x,z,tag,color){
   const point=document.createElement('span');const [left,top]=worldPosition(x,z);
   point.style.left=left+'%';point.style.top=top+'%';if(color)point.style.setProperty('--dot',color);
