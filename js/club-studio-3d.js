@@ -534,10 +534,11 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
  if(!gl||typeof DecompressionStream!=='function')return null;
  const types={'village-cottage':'posada','village-timber':'posada','village-mill':'molino','village-field':'trigal',tree:'arbol'};
  const cast=new Set(Object.entries(avatarProfiles()).filter(([,v])=>v.art).map(([k])=>k));
- const scenery=new Set(['posada','molino','trigal','arbol']),city=new Set(['casa-moderna','edificio-moderno','luminaria-urbana']),models=new Map(),requested=new Set(),pending=[];
+ const scenery=new Set(['posada','molino','trigal','arbol']),city=new Set(['casa-moderna','edificio-moderno','luminaria-urbana']),medieval=new Set(['mercado','torre','plaza']),models=new Map(),requested=new Set(),pending=[];
  const hasScenery=isolated||cfg.landscape3d==='riverbank'||cfg.objects.some(o=>o.type==='house'||o.type==='tree'||Object.hasOwnProperty.call(types,o.type));
  const hasCity=isolated||cfg.objects.some(o=>o.type==='house'||o.type==='lamp');
- if(!hasScenery&&!hasCity&&!cast.has(cfg.avatarStyle)&&!cfg.objects.some(o=>o.type==='character'&&cast.has(o.avatarStyle)))return null;
+ const hasMedieval=isolated||cfg.objects.some(o=>o.type==='pillar'||['village-market','village-keep','village-square'].includes(o.type));
+ if(!hasScenery&&!hasCity&&!hasMedieval&&!cast.has(cfg.avatarStyle)&&!cfg.objects.some(o=>o.type==='character'&&cast.has(o.avatarStyle)))return null;
  const transform=gl.getUniformLocation(program,'uAssetTransform'),offset=gl.getUniformLocation(program,'uAssetOffset'),tint=gl.getUniformLocation(program,'uAssetTint'),pose=gl.getUniformLocation(program,'uAssetPose');
  const limit=cfg.quality==='high'?26:18;
  const shade=cfg.lighting==='cryo'?[.76,.87,1]:cfg.lighting==='alert'?[1,.67,.60]:cfg.lighting==='sunset'?[1,.82,.64]:[1,1,1];
@@ -549,7 +550,7 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
   requested.delete(pack);
   // Ignore repeat requests, including after a failed delivery; a fresh preview can retry.
   requested.add('done:'+pack);
-  for(const key of pack==='scenery'?scenery:pack==='city'?city:cast.has(pack)?[pack]:[]){
+  for(const key of pack==='scenery'?scenery:pack==='city'?city:pack==='medieval'?medieval:cast.has(pack)?[pack]:[]){
    const record=event.data.models?.[key];
    if(!Array.isArray(record)||record.length!==3)continue;
    void (async()=>{
@@ -590,10 +591,11 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
  function add(kind,p,size,height,color,near,biome){
   if(!near)return false;
   const cityPiece=hasCity&&biome==='urban'&&(kind==='house'||kind==='lamp');
-  const key=cityPiece?(kind==='lamp'?'luminaria-urbana':height/size>=1.43?'edificio-moderno':'casa-moderna'):
-   kind==='house'&&biome==='rural'?'posada':kind==='tree'&&biome&&biome!=='rural'?null:types[kind];
-  if(!key||(!cityPiece&&!hasScenery))return false;
-  request(cityPiece?'city':'scenery');
+  const villagePiece=hasMedieval?({'village-market':'mercado','village-keep':'torre','village-square':'plaza'})[kind]||(kind==='pillar'&&biome==='rural'?'torre':null):null;
+  const key=cityPiece?(kind==='lamp'?'luminaria-urbana':height/size>=1.43?'edificio-moderno':'casa-moderna'):villagePiece||
+   (kind==='house'&&biome==='rural'?'posada':kind==='tree'&&biome&&biome!=='rural'?null:types[kind]);
+  if(!key||(!cityPiece&&!villagePiece&&!hasScenery))return false;
+  request(cityPiece?'city':villagePiece?'medieval':'scenery');
   const model=models.get(key);if(!model||sceneryCount>=limit)return false;
   sceneryCount++;pending.push({key,model,p,size,height,color});return true;
  }
@@ -605,11 +607,12 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
  }
  function draw(){
   gl.canvas.dataset.riberaCastDraws=String(castCount);
+  gl.canvas.dataset.riberaVillageDraws=[...new Set(pending.filter(item=>medieval.has(item.key)).map(item=>item.key))].sort().join(' ');
   if(!pending.length)return;
   gl.disableVertexAttribArray(surfaceLocation);gl.vertexAttrib1f(surfaceLocation,32);
   for(const {model,key,p,size,height,color,angle=0} of pending){
-   const figure=cast.has(key),span=figure?size*height:size*({'posada':1.14,'molino':1.16,'arbol':1.55,'trigal':1.05,'casa-moderna':1.14,'edificio-moderno':1.12,'luminaria-urbana':1.0}[key]);
-   const vertical=key==='trigal'?height*.65:height;
+   const figure=cast.has(key),span=figure?size*height:size*({'posada':1.14,'molino':1.16,'arbol':1.55,'trigal':1.05,'casa-moderna':1.14,'edificio-moderno':1.12,'luminaria-urbana':1.0,'mercado':1.06,'torre':1.0,'plaza':1.02}[key]);
+   const vertical=key==='trigal'?height*.65:key==='plaza'?Math.min(height*.12,.09):height;
    const multiplier=!figure&&color&&/^#[0-9a-f]{6}$/i.test(color)?shade.map((s,i)=>s*(.83+.25*parseInt(color.slice(1+i*2,3+i*2),16)/255)):shade;
    gl.uniform2f(transform,span,vertical);gl.uniform2f(offset,p.x,p.z);gl.uniform3fv(tint,multiplier);
    gl.uniform3f(pose,Math.cos(angle),Math.sin(angle),p.y||0);
@@ -629,13 +632,13 @@ if(typeof window.addEventListener==='function')window.addEventListener('message'
  const target=[frame,piece].find(el=>el?.isConnected&&el.contentWindow===event.source&&el.getAttribute('sandbox')==='allow-scripts');
  if(!target||target.dataset.riberaAssetTarget!=='yes')return;
  const pack=event.data.pack??'scenery';
- if(pack!=='scenery'&&pack!=='city'&&!officialCast.has(pack))return;
+ if(pack!=='scenery'&&pack!=='city'&&pack!=='medieval'&&!officialCast.has(pack))return;
  if(!officialArtPromises.has(pack)){
-  const path=pack==='scenery'?'assets/club/ribera-modelos-1.json':pack==='city'?'assets/club/ciudad-modelos-1.json':'assets/club/ribera-personajes-1/'+pack+'.json';
+  const path=pack==='scenery'?'assets/club/ribera-modelos-1.json':pack==='city'?'assets/club/ciudad-modelos-1.json':pack==='medieval'?'assets/club/ribera-piezas-2.json':'assets/club/ribera-personajes-1/'+pack+'.json';
   officialArtPromises.set(pack,fetch(path,{credentials:'omit'}).then(response=>{
    if(!response.ok)throw Error('Moldes no disponibles');
    return response.json();
-  }).then(record=>pack==='scenery'||pack==='city'?record:{[pack]:record}).catch(()=>{officialArtPromises.delete(pack);return null;}));
+  }).then(record=>pack==='scenery'||pack==='city'||pack==='medieval'?record:{[pack]:record}).catch(()=>{officialArtPromises.delete(pack);return null;}));
  }
  void officialArtPromises.get(pack).then(models=>{
   if(target.isConnected&&target.contentWindow===event.source&&target.dataset.riberaAssetTarget==='yes')event.source.postMessage({type:'krueka-ribera-art-ready',models,pack},'*');
@@ -1113,7 +1116,7 @@ function previewFiles(files,official=false){
  if(!stock)return files;
  if(official===true){
   const cfg=StudioKits.read(files),surveyed=improveWorldFinish(enhanceSurvey(stock));
-  const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-')||['house','lamp','tree'].includes(o.type)||o.type==='character'&&officialCast.has(o.avatarStyle))||cfg?.landscape3d==='riverbank'||officialCast.has(cfg?.avatarStyle);
+  const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-')||['house','lamp','tree','pillar'].includes(o.type)||o.type==='character'&&officialCast.has(o.avatarStyle))||cfg?.landscape3d==='riverbank'||officialCast.has(cfg?.avatarStyle);
   return {...files,'game.js':detailed?showOfficialArt(surveyed):surveyed};
  }
  return game===standardGame||game===previousStandardGame?{...files,'game.js':stock}:files;
