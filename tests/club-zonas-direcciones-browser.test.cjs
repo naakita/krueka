@@ -11,7 +11,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const page=await browser.newPage({viewport:{width:1200,height:850}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));await page.route(/^https?:/,r=>r.abort());
   await page.goto('file://'+file);await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
-  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#kc-new-world').click();
+  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
   const start=await page.evaluate(()=>({id:StudioIA.projectId,objects:StudioKits.read(StudioIA.files).objects,old:Studio3D.create(true)['game.js']}));
   // First branch upgrades an actual earlier stock engine, without altering preexisting objects.
   await page.evaluate(old=>{StudioIA.files['game.js']=old;StudioIA.refreshAll();},start.old);

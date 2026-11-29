@@ -22,11 +22,12 @@ function homeMarkup(studio){
  const cards=paths.map(entry=>{
   const p=entry.id==='juegos'&&window.StudioEscenas?{...entry,first:StudioEscenas.ID,text:'Armá una escena, elegí las reglas y probá tu videojuego.',kits:[StudioEscenas.ID,...entry.kits]}:entry;
   const family=families.find(f=>f.ids.includes(p.id))?.label||'Otros';
-  const more=p.kits.length>1?'<button class="kc-variants" data-creative-path="'+p.id+'">Otras plantillas</button>':'';
-  return '<article class="kc-path" data-family="'+family+'"><button class="kc-start" data-creative-start="'+p.first+'"><span class="kc-icon" aria-hidden="true">'+p.icon+'</span><span><strong>'+p.title+'</strong><small>'+p.text+'</small></span><b aria-hidden="true">↗</b></button>'+more+'</article>';
+  const games=p.id==='juegos';
+  const more=!games&&p.kits.length>1?'<button class="kc-variants" data-creative-path="'+p.id+'">Otras plantillas</button>':'';
+  return '<article class="kc-path" data-family="'+family+'"><button class="kc-start" data-creative-start="'+p.first+'"'+(games?' data-creative-path="juegos" aria-haspopup="dialog"':'')+'><span class="kc-icon" aria-hidden="true">'+p.icon+'</span><span><strong>'+p.title+'</strong><small>'+(games?'Creá un mundo 3D, elegí un reto o empezá con una plantilla.':p.text)+'</small></span><b aria-hidden="true">↗</b></button>'+more+'</article>';
  }).join('');
  const filters=['Todos',...families.filter(f=>paths.some(p=>f.ids.includes(p.id))).map(f=>f.label)];
- return '<header class="kc-desk-head"><div><h2>Mis talleres</h2><p>Elegí qué querés crear.</p><button type="button" class="ks-btn primary" id="kc-new-world">＋ Nuevo mundo 3D</button> <button type="button" class="ks-btn" id="kc-starters-3d">Retos 3D listos</button></div><button class="kc-continue" id="kc-resume"><small>Seguir trabajando →</small><strong>'+esc(studio.title||'Mi proyecto')+'</strong></button></header>'+
+ return '<header class="kc-desk-head"><div><h2>Mis talleres</h2><p>Elegí qué querés crear.</p></div><button class="kc-continue" id="kc-resume"><small>Seguir trabajando →</small><strong>'+esc(studio.title||'Mi proyecto')+'</strong></button></header>'+
  '<nav class="kc-families" aria-label="Filtrar talleres">'+filters.map(f=>'<button type="button" data-kc-filter="'+f+'">'+f+'</button>').join('')+'</nav><div class="kc-paths">'+cards+'</div>'+
  '<div class="kc-desk-links"><button type="button" data-kc-page="learn">Mi clase</button><button type="button" data-kc-page="academy">Cursos</button><a href="club-krueka-guia.html" target="_blank" rel="noopener noreferrer">📖 Guías Scratch y Roblox ↗</a><button type="button" id="ck-open-gallery">Galería del Club</button><a id="ck-explore-models" href="club-krueka-galeria.html#ejemplos" target="_blank" rel="noopener">Explorar ejemplos ↗</a></div>';
 }
@@ -39,11 +40,9 @@ function renderHome(studio){
  if(!home?.isConnected)return;
  home.innerHTML=homeMarkup(studio);
  home.querySelectorAll('[data-kc-filter]').forEach(b=>b.onclick=()=>filterHome(b.dataset.kcFilter));
- home.querySelectorAll('[data-creative-start]').forEach(b=>b.onclick=()=>studio.createKit(b.dataset.creativeStart));
+ home.querySelectorAll('[data-creative-start]:not([data-creative-path])').forEach(b=>b.onclick=()=>studio.createKit(b.dataset.creativeStart));
  home.querySelectorAll('[data-creative-path]').forEach(b=>b.onclick=()=>showOptions(studio,b.dataset.creativePath));
  home.querySelectorAll('[data-kc-page]').forEach(b=>b.onclick=()=>studio.showTab(b.dataset.kcPage));
- home.querySelector('#kc-new-world').onclick=()=>window.Krueka3DToolbox?.newWorld(studio);
- home.querySelector('#kc-starters-3d').onclick=()=>window.Krueka3DToolbox?.chooseStarter(studio);
  home.querySelector('#ck-open-gallery').onclick=()=>studio.showTab('club-gallery');
  home.querySelector('#kc-resume').onclick=()=>{
   const tab=window.ClubKrueka?.isCreative(studio)?'club-work':window.StudioBloques?.isBlocks(studio)?'bloques':StudioKits.read(studio.files)?'create':'programacion';
@@ -53,7 +52,13 @@ function renderHome(studio){
 }
 function showOptions(studio,path){
  const selected=paths.find(p=>p.id===path),ids=selected?(path==='juegos'&&window.StudioEscenas?[StudioEscenas.ID,...selected.kits]:selected.kits):StudioKits.catalog.map(k=>k.id),kits=ids.map(id=>StudioKits.catalog.find(k=>k.id===id)).filter(Boolean);
- const dialog=studio.dialog(selected?selected.title:'Elegí tu próxima creación','<p>Cada opción crea un proyecto propio. Tus trabajos anteriores siguen en Mis proyectos.</p><div class="ks-kit-grid">'+kits.map(k=>'<button class="ks-kit" data-creative-kit="'+k.id+'"><span>'+StudioKits.art(k.id)+'</span><b>'+esc(k.title)+'</b><small>'+esc(k.description)+'</small></button>').join('')+'</div>');
+ const toolbox=path==='juegos'?window.Krueka3DToolbox:null;
+ const actions=toolbox?'<button type="button" class="ks-kit" id="kc-game-new-world"><span aria-hidden="true">＋</span><b>Nuevo mundo 3D</b><small>Empezá desde cero y armá tu escenario pieza por pieza.</small></button><button type="button" class="ks-kit" id="kc-starters-3d"><span aria-hidden="true">◈</span><b>Retos 3D listos</b><small>Elegí un mundo con una misión, probalo y cambialo a tu gusto.</small></button>':'';
+ const dialog=studio.dialog(selected?selected.title:'Elegí tu próxima creación','<p>Cada opción crea un proyecto propio. Tus trabajos anteriores siguen en Mis proyectos.</p>'+(actions?'<div class="ks-kit-grid">'+actions+'</div><h3>Otras plantillas</h3>':'')+'<div class="ks-kit-grid">'+kits.map(k=>'<button class="ks-kit" data-creative-kit="'+k.id+'"><span>'+StudioKits.art(k.id)+'</span><b>'+esc(k.title)+'</b><small>'+esc(k.description)+'</small></button>').join('')+'</div>');
+ if(toolbox){
+  dialog.querySelector('#kc-game-new-world').onclick=()=>toolbox.newWorld(studio);
+  dialog.querySelector('#kc-starters-3d').onclick=()=>toolbox.chooseStarter(studio);
+ }
  dialog.querySelectorAll('[data-creative-kit]').forEach(b=>b.onclick=()=>studio.createKit(b.dataset.creativeKit));
 }
 function decorateEditor(studio){

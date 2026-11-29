@@ -16,7 +16,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
   await page.getByRole('button',{name:/Nuevo proyecto/}).click();
   const before=await page.evaluate(()=>StudioIA.projectId);
-  await page.locator('#kc-new-world').click();
+  await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
   await page.locator('#k3d-builder').waitFor();
   const start=await page.evaluate(()=>({id:StudioIA.projectId,files:{...StudioIA.files}}));
   assert.notEqual(start.id,before);
@@ -174,7 +174,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   // A learner's hand-edited engine is never overwritten, including during an upgrade attempt.
   await page.locator('#ks-dialog-close').click();
   await page.getByRole('button',{name:/Nuevo proyecto/}).click();
-  await page.locator('#kc-new-world').click();
+  await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
   await page.locator('#k3d-builder').waitFor();
   const custom=await page.evaluate(()=>{StudioIA.files['game.js']+='\n// Estudiante'; StudioIA.refreshAll();return StudioIA.files['game.js'];});
   await pick('personaje','Robot violeta');

@@ -12,7 +12,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   page.on('pageerror',e=>errors.push(e.message));await page.route(/^https?:/,r=>r.abort());
   await page.goto('file://'+file);await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);
   await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
-  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#kc-new-world').click();await page.locator('#k3d-builder').waitFor();
+  await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();await page.locator('#k3d-builder').waitFor();
   const id=await page.evaluate(()=>StudioIA.projectId);
   await page.locator('#k3d-new-character').click();
   const dialog=page.locator('#k3d-piece-editor'),pieceFrame=page.frameLocator('#k3d-piece-model'),canvas=pieceFrame.locator('#arena');
