@@ -1,0 +1,56 @@
+Club Krueka | Personajes de la Ribera en Videojuegos
+===================================================
+La versión del taller reduce las mallas de la galería, fija su pose y
+hornea el color de sus materiales por vértice. No incluye esqueletos,
+clips, texturas PBR ni los archivos de trabajo de los autores.
+
+Aldeano de referencia
+  “Fantasy Villager”, Galaxy Abundant, CC BY 4.0.
+  https://sketchfab.com/3d-models/fantasy-villager-1154cacb04ef4057ba379138532bcb51
+  https://api.sketchfab.com/v3/models/1154cacb04ef4057ba379138532bcb51
+  Cambios: reducción de malla, pose fija y horneado de color.
+
+Recolectora de la Ribera
+  Vestido, delantal, pañuelo, cesta y frutas originales de Krueka.
+  Base del rostro: recursos centrales de MakeHuman, CC0.
+  https://static.makehumancommunity.org/about/license.html
+  Superficies: Poly Haven, CC0. https://polyhaven.com/license
+
+Hombre de armas
+  “Medieval man-at-arms in gambeson and mail coif”, Vibe Assets, CC0.
+  https://vibeassets.io/a/bgvqztpyki
+  Pose de brazos relajados y presentación adaptadas para Krueka.
+
+Capitán de la Ribera
+  “Medieval guard captain”, Vibe Assets, CC0.
+  https://vibeassets.io/a/9h7odik5fl
+  Se fijó un fotograma de reposo.
+
+Arquero del Monte
+  “Hooded medieval inquisitor”, Vibe Assets, CC0.
+  https://vibeassets.io/a/k6bdm27lba
+  Lana: “Poly Wool Herringbone”, Poly Haven, CC0.
+  https://polyhaven.com/a/poly_wool_herringbone
+  Jubón, piernas, cara, equipo y postura adaptados para Krueka.
+
+Espadachín de la Ribera
+  “Medieval tavern drunkard”, Vibe Assets, CC0.
+  https://vibeassets.io/a/fbd1hbd0su
+  Rostro, cuero, equipo y paño adaptados para Krueka.
+
+Caballero montado de la Ribera
+  “War Horse”, vinish.dev, CC BY 4.0.
+  https://vinish.dev/free-3d-models/horses
+  “Realistic medieval knight in Gothic plate armour”, Vibe Assets, CC0.
+  https://vibeassets.io/a/lvj49vzlzd
+  Cambios: pose montada, paño recoloreado, riendas y estribos ajustados
+  y púa decorativa retirada. Reducción de mallas y horneado de colores.
+
+Portaestandarte Real
+  “Realistic medieval knight in Gothic plate armour”, Vibe Assets, CC0.
+  https://vibeassets.io/a/lvj49vzlzd
+  Asta, paño, herrajes y emblema originales de Krueka. Pose adaptada.
+
+Licencias originales para las mallas indicadas:
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

@@ -3,7 +3,7 @@
 (function(){
 'use strict';
 if(window.Krueka3DToolbox)return;
-const MAX=48,LEGACY_ENGINE_SHA=new Set(['8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350','7a6d04848eb16dbeeaaf4805786c3b80725e54d48acce66eb861e439dfe1003a','a908091d8ba1136688726d54d71bf0c7259cf218f8a17f670d282bfef494f564','ab0b69c4d2433542215bf7fe2f3fbde596ee72f44176b1b96b6515d74043b504']);
+const MAX=48,LEGACY_ENGINE_SHA=new Set(['c7b5b2574bc61dd51c13787e1a28b6e98ed4504b4fd7f415251a9461494a2045','ca0ad75a6a894b669eaa8c6fa7f9b30b49ba7473d554950a5d19e879cd391766','8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350','7a6d04848eb16dbeeaaf4805786c3b80725e54d48acce66eb861e439dfe1003a','a908091d8ba1136688726d54d71bf0c7259cf218f8a17f670d282bfef494f564','ab0b69c4d2433542215bf7fe2f3fbde596ee72f44176b1b96b6515d74043b504']);
 const SCENE_EXPORT_BYTES=480000;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 // Blocks and courses built entirely from the existing, lightweight scene objects.
@@ -22,7 +22,7 @@ const atlasParts=[
 ];
 const presets={
  atlas:{name:'Pueblo de la Ribera',theme:'forest',lighting:'daylight',
-  starter:{description:'Recorré la plaza entre el castillo, el mercado y los campos a la orilla del río.',guide:'Guía de la ribera',style:'aldeana',x:-2.5,z:8.6,hint:'Buscá las provisiones en la plaza, junto al trigo y al final de la senda. Las piezas y las reglas son editables.',untimed:true,landscape3d:'riverbank'},
+  starter:{description:'Recorré la plaza entre el castillo, el mercado y los campos a la orilla del río.',guide:'Recolectora de la Ribera',style:'ribera-civil',guideStyle:'ribera-recolectora',x:-2.5,z:8.6,hint:'Buscá las provisiones en la plaza, junto al trigo y al final de la senda. Las piezas y las reglas son editables.',untimed:true,landscape3d:'riverbank'},
   generate(){
    const o=atlasParts.map(p=>terrainPiece(...p));
    for(const [type,label,x,z,s,h,c] of [
@@ -426,8 +426,8 @@ const item=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,colo
 const starterCatalog=Object.freeze(Object.entries(presets).filter(([,p])=>p.starter).map(([id,p])=>Object.freeze({id,title:p.name,description:p.starter.description})));
 function starterWorld(id){
  if(!Object.hasOwn(presets,id)||!presets[id].starter)return null;
- const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(),model=avatars[starter.style];
- const guide={id:'guia-del-reto',...item('character',starter.guide,starter.x,starter.z,.94,1.95,model.color),avatarStyle:starter.style};
+ const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(),model=avatars[starter.style],guideStyle=starter.guideStyle||starter.style;
+ const guide={id:'guia-del-reto',...item('character',starter.guide,starter.x,starter.z,.94,1.95,avatars[guideStyle].color),avatarStyle:guideStyle};
  const crystals=terrain.objects.filter(o=>o.type==='crystal').length;
  const level=Studio3D.normalise({...terrain,title:name,avatarStyle:starter.style,avatarColor:model.color,untimed:starter.untimed===true,landscape3d:starter.landscape3d,seconds:120,objects:[...terrain.objects,guide],
   rules3d:[{id:'pista-del-reto',when:'talk',character:guide.id,then:'message',text:starter.hint},{id:'meta-del-reto',when:'crystals',count:crystals,then:'portal'}]});
@@ -564,9 +564,9 @@ const sceneTypes={
 const groupNames={cast:'Personajes',terrain:'Escenario',props:'Piezas y vehículos',mission:'Retos y cristales'};
 let panelOwner='',panelState={};
 function avatarOptions(select){
- for(const [isBlock,title] of [[false,'Clásicos'],[true,'Estilo de bloques']]){
+ for(const [title,include] of [['Ribera · semirrealistas',p=>p.art],['Clásicos',p=>!p.art&&!p.block],['Estilo de bloques',p=>p.block]]){
   const group=document.createElement('optgroup');group.label=title;
-  for(const [id,p] of Object.entries(avatars))if(!!p.block===isBlock)group.append(new Option(p.short,id));
+  for(const [id,p] of Object.entries(avatars))if(include(p))group.append(new Option(p.short,id));
   select.append(group);
  }
 }
@@ -582,7 +582,7 @@ function pieceEditor(studio,source,{existing=false}={}){
  dialog.innerHTML='<header><div><div class="ks-section-label" id="k3d-step">1 DE 2 · EDITÁ LA PIEZA</div><h2 id="k3d-piece-title">Editar pieza</h2></div><button type="button" id="k3d-piece-close" class="ks-btn">Cancelar</button></header>'+
   '<section id="k3d-detail-step"><div class="k3d-detail-layout"><div class="k3d-detail-preview"><iframe id="k3d-piece-model" title="Vista 3D de la pieza, independiente del mundo" sandbox="allow-scripts"></iframe><p>Girá la pieza con el mouse, el dedo o los botones.</p></div>'+
   '<div id="k3d-detail-fields"><label>Nombre<input id="k3d-piece-name" maxlength="32" required></label><label>Molde<select id="k3d-piece-type"></select></label><label id="k3d-piece-style-row">Forma del personaje<select id="k3d-piece-style"></select></label>'+
-  '<div class="ks-fields"><label>Color<input id="k3d-piece-color" type="color"></label><label>Tamaño<input id="k3d-piece-size" type="number" min="0.4" max="4" step="0.1" required></label><label id="k3d-piece-height-row">Altura<input id="k3d-piece-height" type="number" min="0.5" max="5" step="0.1" required></label></div></div></div>'+
+  '<div class="ks-fields"><label>Color<input id="k3d-piece-color" type="color"></label><label>Tamaño<input id="k3d-piece-size" type="number" min="0.4" max="4" step="0.1" required></label><label id="k3d-piece-height-row">Altura<input id="k3d-piece-height" type="number" min="0.5" max="5" step="0.1" required></label></div><small id="k3d-piece-art-note" hidden>Este molde conserva sus colores originales. El color elegido se usa en el modelo liviano. <a href="assets/club/ribera-personajes-1/CREDITOS.txt" target="_blank" rel="noopener">Créditos de los personajes</a>.</small></div></div>'+
   '<div class="k3d-piece-actions"><button type="button" class="ks-btn primary" id="k3d-place-step">Elegir dónde colocar →</button></div></section>'+
   '<section id="k3d-position-step" hidden><p>Tocá el plano para elegir un lugar o ajustá las coordenadas. Nada cambia hasta confirmar.</p>'+
   '<div class="k3d-position-layout"><div id="k3d-placement-map" aria-label="Plano de colocación"></div><div class="k3d-position-fields"><label>Posición X · izquierda/derecha<input id="k3d-place-x" type="number" min="-10" max="10" step="any" required></label><label>Posición Z · adelante/atrás<input id="k3d-place-z" type="number" min="-12" max="12" step="any" required></label><p id="k3d-placement-note" role="status"></p></div></div>'+
@@ -613,6 +613,7 @@ function pieceEditor(studio,source,{existing=false}={}){
   const o=shape();
   q('piece-title').textContent=o.label;
   q('piece-style-row').hidden=o.type!=='character';
+  q('piece-art-note').hidden=o.type!=='character'||!avatars[o.avatarStyle]?.art;
   q('piece-height-row').hidden=['road','crystal','drone'].includes(o.type);
   frame.contentWindow?.postMessage({type:'krueka-piece-model',object:o},'*');
  };

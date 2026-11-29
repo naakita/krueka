@@ -183,3 +183,18 @@ for(const [key,[vertices,indices,data]] of Object.entries(art)){
  assert.ok(vertices>2000&&vertices<48000&&indices%3===0&&indices<70000);
  for(let i=0;i<indices;i++)assert.ok(buffer.readUInt16LE(8+9*vertices+2*i)<vertices);
 }
+// Las ocho fichas se guardan como ID y no dependen del visor cinematográfico.
+const riberaIds=['civil','recolectora','linea','guardian','arquero','espadachin','montado','estandarte'].map(id=>'ribera-'+id);
+for(const id of riberaIds){
+ const variant=engine.avatarProfiles()[id];
+ assert.ok(variant?.art&&typeof variant.name==='string',id);
+ const cfg=engine.normalise({objects:[{type:'character',avatarStyle:id}]});
+ assert.equal(cfg.objects[0].avatarStyle,id);
+ const pack=JSON.parse(fs.readFileSync(path.join(root,'assets','club','ribera-personajes-1',id+'.json')));
+ assert.ok(Array.isArray(pack)&&pack.length===3);
+ const [v,ind,data]=pack,buffer=require('node:zlib').gunzipSync(Buffer.from(data,'base64'),{maxOutputLength:910000});
+ assert.equal(buffer.length,8+9*v+2*ind);
+ assert.equal(buffer.readUInt32LE(0),v);
+ assert.equal(buffer.readUInt32LE(4),ind);
+ for(let i=0;i<ind;i++)assert.ok(buffer.readUInt16LE(8+9*v+2*i)<v);
+}
