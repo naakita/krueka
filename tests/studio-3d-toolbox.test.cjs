@@ -159,3 +159,26 @@ async function importTests(){
  console.log('PASS: motor 3D, tipos, plantillas jugables, validación de rutas, importación segura y accesos privados.');
 }
 importTests().catch(e=>{console.error(e);process.exitCode=1});
+
+// Los modelos fijos son un acabado de vista previa, no datos del proyecto.
+const detailed=tool.starterWorld('atlas'),detailedPreview=engine.previewFiles(detailed,true);
+assert.notEqual(detailedPreview['game.js'],detailed['game.js']);
+assert.match(detailedPreview['game.js'],/const mountOfficialArt=function mountOfficialArt/);
+assert.doesNotThrow(()=>new vm.Script(detailedPreview['game.js']));
+assert.equal(detailedPreview['game-config.js'],detailed['game-config.js']);
+assert.equal(engine.previewFiles(detailed)['game.js'],detailed['game.js']);
+assert.equal(engine.previewFiles(original,true)['game.js'],original['game.js']);
+const custom={...detailed,'game.js':detailed['game.js']+'\n// script propio del alumno'};
+assert.equal(engine.previewFiles(custom,true),custom);
+const compressed=fs.readFileSync(path.join(root,'assets/club/ribera-modelos-1.json'));
+assert.ok(compressed.length<950000,'presupuesto del paquete local');
+const art=JSON.parse(compressed);
+assert.deepEqual(Object.keys(art).sort(),['arbol','molino','posada','trigal']);
+for(const [key,[vertices,indices,data]] of Object.entries(art)){
+ const buffer=require('node:zlib').gunzipSync(Buffer.from(data,'base64'),{maxOutputLength:660000});
+ assert.equal(buffer.length,8+9*vertices+2*indices,key);
+ assert.equal(buffer.readUInt32LE(0),vertices);
+ assert.equal(buffer.readUInt32LE(4),indices);
+ assert.ok(vertices>2000&&vertices<48000&&indices%3===0&&indices<70000);
+ for(let i=0;i<indices;i++)assert.ok(buffer.readUInt16LE(8+9*vertices+2*i)<vertices);
+}
