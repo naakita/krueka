@@ -377,6 +377,16 @@ const StudioIA={__loaded:true,
   onMessage(e){
     if(e.source!==document.getElementById('ks-frame')?.contentWindow||!e.data)return;
     if(e.data.type==='krueka-preview-ready'){previewReady(this,e);return;}
+    if(e.data.type==='krueka-resolve-camera-zone'){
+      const cfg=StudioKits.read(this.files),zone=e.data.zone;
+      if(!this.cloudReady||this.busy||cfg?.kind!=='explore3d'||!Number.isSafeInteger(zone)||zone<0||zone>(cfg.zones?.length??0))return;
+      const selector=document.getElementById('k3d-zone-select');
+      if(selector&&selector.value!==String(zone)&&Array.from(selector.options).some(o=>o.value===String(zone))){
+        selector.value=String(zone);selector.dispatchEvent(new Event('change'));
+      }
+      document.getElementById('ks-frame')?.focus();
+      return;
+    }
     if(e.data.type==='krueka-scene-select'){
       const cfg=StudioKits.read(this.files);const scene=cfg?.kind==='space3d'?window.StudioMissions:cfg?.kind==='explore3d'?window.Studio3D:null;
       if(this.busy||!this.cloudReady||!scene)return;

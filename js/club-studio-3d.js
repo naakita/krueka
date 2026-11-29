@@ -603,12 +603,125 @@ function showOfficialArt(game){
   .replace('camera();geometry();', 'camera();if(gl){gl.useProgram(program);const t=gl.getUniformLocation(program,"uAssetTransform"),o=gl.getUniformLocation(program,"uAssetOffset"),c=gl.getUniformLocation(program,"uAssetTint");gl.uniform2f(t,1,1);gl.uniform2f(o,0,0);gl.uniform3f(c,1,1,1);art?.reset();}geometry();')
   .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
 }
+// El encuadre es transitorio: nunca escribe en game-config.js ni en la partida.
+function mountSurveyCamera(){
+ const bar=document.createElement('div'),stage=document.querySelector('.camera')?.closest('.stage');
+ if(!stage)return;
+ bar.className='kr-inspect-view';bar.setAttribute('role','group');bar.setAttribute('aria-label','Cámara y mapa del mundo');
+ bar.innerHTML='<b>Vista 3D</b><button type="button" id="kr-view-out" aria-label="Alejar zona">−</button><input type="range" id="kr-view-slider" min="25" max="600" value="100" step="1" aria-label="Ajustar zoom"><output id="kr-view-level" aria-label="Zoom de la zona">100%</output><button type="button" id="kr-view-in" aria-label="Acercar zona">＋</button><button type="button" id="kr-view-pan" aria-pressed="true" title="Activá Mover para arrastrar o desactivalo para girar">Mover vista</button><button type="button" id="kr-view-reset">Centrar</button><button type="button" id="kr-view-overview" aria-expanded="false" aria-controls="kr-world-overview">Mapa de zonas</button>';
+ const panel=document.createElement('section');panel.id='kr-world-overview';panel.hidden=true;panel.setAttribute('aria-label','Plano general de zonas');
+ panel.innerHTML='<p><strong id="kr-world-count"></strong> · Elegí una zona en el plano o en la lista.</p><canvas id="kr-world-map" width="440" height="210" role="img" aria-label="Plano de las zonas. También podés usar la lista de zonas."></canvas><label>Ir a una zona <select id="kr-world-zone"></select></label>';
+ const help=document.createElement('p');help.className='kr-view-help';help.textContent='Arrastrá para recorrer. Usá la rueda o el deslizador para acercarte. Para girar, usá ↶ y ↷.';
+ stage.before(bar,help,panel);
+ const style=document.createElement('style');style.textContent='.kr-inspect-view{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px;color:#e6f0fa;font:12px system-ui}.kr-inspect-view b{color:#b8d1e7}.kr-inspect-view button{min-width:40px;min-height:40px;padding:6px 9px}.kr-inspect-view button:disabled{opacity:.5;cursor:default}.kr-inspect-view button[aria-pressed=true],.kr-inspect-view button[aria-expanded=true]{background:var(--accent);color:#082437}.kr-inspect-view :focus-visible,#kr-world-zone:focus-visible{outline:2px solid #fef08a;outline-offset:2px}.kr-inspect-view output{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}.kr-inspect-view input{width:clamp(74px,17vw,148px);height:38px;margin:0;accent-color:var(--accent)}.kr-view-help,#kr-world-overview p{font-size:12px;color:#c8daec;margin:5px 0 7px}#kr-world-overview:not([hidden]){display:grid;gap:7px;margin:0 0 8px;padding:8px;border:1px solid #547991;border-radius:9px;background:#102131}#kr-world-map{background:#0d1c2b;width:100%;height:auto;max-height:235px;cursor:pointer;touch-action:auto}#kr-world-overview label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:12px system-ui}#kr-world-zone{color:#fff;background:#152637;border:1px solid #547991;min-height:36px;min-width:0;max-width:100%}#arena[data-inspection="pan"]{cursor:grab}#arena[data-inspection="pan"]:active{cursor:grabbing}';
+ document.head.append(style);
+ const get=id=>document.getElementById(id),level=get('kr-view-level'),range=get('kr-view-slider'),out=get('kr-view-out'),inside=get('kr-view-in'),move=get('kr-view-pan'),toggle=get('kr-view-overview'),selection=get('kr-world-zone'),sheet=get('kr-world-map'),ctx=sheet.getContext('2d');
+ const points=zones.map((zone,i)=>({x:zone.x??0,z:zone.z??-28*i,label:(i+1)+' · '+zone.name,theme:zone.theme}));
+ for(const [i,p] of points.entries())selection.add(new Option(p.label,String(i)));
+ get('kr-world-count').textContent=points.length+' '+(points.length===1?'zona':'zonas');
+ let lx=Infinity,rx=-Infinity,tz=Infinity,bz=-Infinity,rects=[];
+ for(const p of points){lx=Math.min(lx,p.x);rx=Math.max(rx,p.x);tz=Math.min(tz,p.z);bz=Math.max(bz,p.z);}
+ function overview(){
+  if(panel.hidden||!ctx)return;
+  const width=Math.max(260,Math.round(sheet.getBoundingClientRect().width)),height=Math.min(235,Math.round(width*.56));
+  if(sheet.width!==width)sheet.width=width;
+  if(sheet.height!==height)sheet.height=height;
+  const scale=Math.min((width-18)/(rx-lx+24),(height-18)/(bz-tz+28));
+  const x0=(width-(rx-lx)*scale)/2,z0=(height-(bz-tz)*scale)/2;
+  ctx.clearRect(0,0,width,height);
+  rects=points.map((p,i)=>{
+   const x=x0+(p.x-lx)*scale,y=z0+(p.z-tz)*scale,w=24*scale,h=28*scale;
+   ctx.fillStyle=i===viewZone?'#e2b650':p.theme==='forest'?'#427858':p.theme==='island'?'#566e99':'#46647c';
+   ctx.fillRect(x-w/2+.6,y-h/2+.6,Math.max(1,w-1.2),Math.max(1,h-1.2));
+   if(w>16&&h>15){ctx.font='600 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=i===viewZone?'#152432':'#fff';ctx.fillText(String(i+1),x,y);}
+   return {x,y,w,h};
+  });
+  const here=rects[viewZone];
+  if(here){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(here.x+inspectionX*scale,here.y+inspectionZ*scale,Math.max(1.5,Math.min(3,here.w*.15)),0,Math.PI*2);ctx.fill();}
+ }
+ function refresh(){
+  const percent=Math.round(inspectionZoom*100);
+  range.value=String(percent);level.value=percent+'%';selection.value=String(viewZone);
+  for(const button of [range,move,toggle,get('kr-view-reset')])button.disabled=!editing;
+  out.disabled=!editing||percent<=25;inside.disabled=!editing||percent>=600;
+  move.setAttribute('aria-pressed',String(editing&&inspectionPan));
+  canvas.dataset.inspection=editing&&inspectionPan?'pan':'rotate';
+  overview();
+ }
+ function center(i,notify=false){
+  if(!editing||!Number.isSafeInteger(i)||!points[i])return;
+  if(notify&&i!==viewZone)inspectionZoom=1;
+  viewZone=i;picked=null;inspectionX=inspectionZ=0;refresh();
+  if(notify&&window!==parent)parent.postMessage({type:'krueka-resolve-camera-zone',zone:i},'*');
+ }
+ inspectionShift=(dx,dz)=>{
+  const old=points[viewZone];if(!old)return;
+  const x=clamp(old.x+inspectionX+dx,lx-11,rx+11),z=clamp(old.z+inspectionZ+dz,tz-13,bz+13);
+  let nearest=viewZone,best=Infinity;
+  for(let i=0;i<points.length;i++){const p=points[i],d=((p.x-x)/24)**2+((p.z-z)/28)**2;if(d<best){best=d;nearest=i;}}
+  const target=points[nearest];
+  if(nearest!==viewZone)picked=null;
+  viewZone=nearest;inspectionX=x-target.x;inspectionZ=z-target.z;
+  refresh();
+ };
+ inspectionRefresh=refresh;
+ function zoom(next){
+  if(!editing)return;
+  inspectionZoom=clamp(next,.25,6);
+  refresh();
+ }
+ out.onclick=()=>zoom(inspectionZoom-.25);inside.onclick=()=>zoom(inspectionZoom+.25);
+ range.oninput=()=>zoom(Number(range.value)/100);
+ move.onclick=()=>{inspectionPan=!inspectionPan;refresh();};
+ get('kr-view-reset').onclick=()=>{inspectionZoom=1;yaw=inspectionYaw;center(viewZone);};
+ toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));overview();};
+ selection.onchange=()=>center(Number(selection.value),true);
+ sheet.onclick=e=>{
+  const r=sheet.getBoundingClientRect(),x=(e.clientX-r.left)*sheet.width/r.width,y=(e.clientY-r.top)*sheet.height/r.height;
+  const index=rects.findIndex(p=>Math.abs(p.x-x)<=p.w/2&&Math.abs(p.y-y)<=p.h/2);
+  if(index>=0)center(index,true);
+ };
+ const wheel=e=>{
+  if(!editing||e.ctrlKey)return;
+  e.preventDefault();
+  const amount=e.deltaY*(e.deltaMode===1?15:e.deltaMode===2?120:1);
+  zoom(inspectionZoom*Math.exp(-clamp(amount,-240,240)*.0029));
+ };
+ const bindSurvey=target=>{
+  if(target.dataset.surveyBound==='yes')return;
+  target.dataset.surveyBound='yes';
+  target.addEventListener('wheel',wheel,{passive:false});
+  target.addEventListener('keydown',e=>{
+   if(!editing)return;
+   if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();e.stopPropagation();zoom(inspectionZoom+(e.key==='-'?-.25:.25));}
+  });
+ };
+ inspectionBind=bindSurvey;bindSurvey(canvas);
+ mode.addEventListener('click',()=>{if(!editing){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}refresh();});
+ get('restart').addEventListener('click',refresh);
+ window.addEventListener('resize',overview);
+ document.getElementById('status').textContent='Vista de edición: arrastrá el plano o usá el zoom para ver los detalles.';
+ refresh();
+}
+function enhanceSurvey(game){
+ return game
+  .replace('inspectionPan=false;const inspectionYaw=yaw;', 'inspectionPan=true,inspectionShift=()=>{},inspectionRefresh=()=>{},inspectionBind=()=>{};const inspectionYaw=yaw;')
+  .replace('(isolated?1:inspectionZoom)', '(isolated||!editing?1:inspectionZoom)')
+  .replace('inspectionX=clamp(inspectionX-(delta*Math.cos(yaw)+dy*Math.sin(yaw))*pixel,-12,12);inspectionZ=clamp(inspectionZ+(delta*Math.sin(yaw)-dy*Math.cos(yaw))*pixel,-14,14);','if(!drag.moved)return;inspectionShift(-(delta*Math.cos(yaw)+dy*Math.sin(yaw))*pixel,(delta*Math.sin(yaw)-dy*Math.cos(yaw))*pixel);')
+  .replace('if(!isolated&&!drag.pan&&!drag.moved&&editing)', 'if(!isolated&&!drag.moved&&editing)')
+  .replace('viewZone=next;picked=null;', 'viewZone=next;picked=null;inspectionRefresh();')
+  .replace('if(object)viewZone=object.zone||0;', 'if(object){if(viewZone!==(object.zone||0))inspectionX=inspectionZ=0;viewZone=object.zone||0;inspectionRefresh();}')
+  .replaceAll("e.target?.closest?.('button')", "e.target?.closest?.('button,input,select')")
+  .replace('  function bindCanvas(){','  function bindCanvas(){\n    inspectionBind(canvas);')
+  .replace(mountInspectionCamera.toString(),mountSurveyCamera.toString());
+}
 function previewFiles(files,official=false){
  const game=files?.['game.js'];
  if(official===true&&(game===directionalGame||game===inspectableGame||game===standardGame)){
   const cfg=StudioKits.read(files);
-  if(cfg?.objects?.some(o=>o.type?.startsWith('village-'))||cfg?.landscape3d==='riverbank')
-   return {...files,'game.js':showOfficialArt(game===standardGame?inspectableGame:game)};
+  const surveyed=enhanceSurvey(game===standardGame?inspectableGame:game);
+  const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-'))||cfg?.landscape3d==='riverbank';
+  return {...files,'game.js':detailed?showOfficialArt(surveyed):surveyed};
  }
  return game===standardGame?{...files,'game.js':inspectableGame}:files;
 }
