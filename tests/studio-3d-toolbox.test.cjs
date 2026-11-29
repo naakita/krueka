@@ -167,7 +167,8 @@ assert.match(detailedPreview['game.js'],/const mountOfficialArt=function mountOf
 assert.doesNotThrow(()=>new vm.Script(detailedPreview['game.js']));
 assert.equal(detailedPreview['game-config.js'],detailed['game-config.js']);
 assert.equal(engine.previewFiles(detailed)['game.js'],detailed['game.js']);
-assert.equal(engine.previewFiles(original,true)['game.js'],original['game.js']);
+assert.match(engine.previewFiles(original,true)['game.js'],/Cámara y mapa del mundo/);
+assert.doesNotMatch(engine.previewFiles(original,true)['game.js'],/mountOfficialArt/);
 const custom={...detailed,'game.js':detailed['game.js']+'\n// script propio del alumno'};
 assert.equal(engine.previewFiles(custom,true),custom);
 const compressed=fs.readFileSync(path.join(root,'assets/club/ribera-modelos-1.json'));
