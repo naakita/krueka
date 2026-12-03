@@ -184,6 +184,9 @@ body.kr-gallery-page,body.studio-access:has(.kr-home){
 @media(max-width:700px){
   .kr-masthead{grid-template-columns:1fr auto;min-height:59px;gap:13px}
   .kr-masthead .kr-network{display:none}
+  .kr-home .kr-masthead{grid-template-columns:minmax(0,1fr);gap:4px;padding-block:10px}
+  .kr-home .kr-masthead nav{flex-wrap:wrap}
+  .kr-home .kr-masthead nav a{display:inline-flex;align-items:center;gap:4px;min-height:36px}
   .kr-home .kr-hero{grid-template-columns:minmax(0,1fr);padding:30px 0 40px}
   .kr-hero-copy h1{max-width:none;font-size:clamp(58px,13vw,84px)}
   .kr-hero-copy .kr-intro{max-width:42ch}

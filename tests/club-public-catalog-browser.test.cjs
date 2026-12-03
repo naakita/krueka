@@ -34,7 +34,21 @@ const response=[
    await page.goto(base+'/club-krueka.html');
    assert.equal(await page.locator('.kr-workshop').count(),4);
    assert.ok(await page.locator('.kr-hero-art img').evaluate(img=>img.complete&&img.naturalWidth===620),'Cargó la ilustración local');
-   assert.ok(await page.evaluate(assertLayout),'La portada no desborda');
+   const home=await page.evaluate(()=>{
+    const width=innerWidth,scrollWidth=document.documentElement.scrollWidth;
+    const overflow=scrollWidth>width?[...document.querySelectorAll('main *')].flatMap(el=>{
+     const box=el.getBoundingClientRect();
+     return box.width>0&&(box.right>width+1||box.left< -1)?[el.localName+(el.id?'#'+el.id:'')+(el.getAttribute('class')?'.'+el.getAttribute('class').trim().replace(/\s+/g,'.'):'' )+' ['+Math.round(box.left)+','+Math.round(box.right)+']']:[];
+    }).slice(0,8):[];
+    return {width,scrollWidth,overflow};
+   });
+   assert.ok(home.scrollWidth<=home.width,'La portada no desborda: '+JSON.stringify(home));
+   const lessons=page.locator('.kr-masthead').getByRole('link',{name:'Rutas de aprendizaje',exact:true});
+   assert.ok(await lessons.isVisible(),'Rutas visible en '+viewport.width+'px');
+   await lessons.click();
+   await page.getByRole('heading',{name:'Prácticas para empezar',exact:true}).waitFor();
+   assert.ok(await page.evaluate(assertLayout),'La guía no desborda a '+viewport.width+'px');
+   await page.goBack();
    await page.getByText('¿Dónde consigo mi código?').click();
    assert.ok(await page.getByText(/Pedile tu código personal/).isVisible(),'Ayuda de acceso');
    await page.getByText('¿Dónde consigo mi código?').click();
