@@ -39,6 +39,9 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.locator('#k3d-undo').click();
   await page.waitForFunction(x=>StudioKits.read(StudioIA.files).objects.some(o=>o.label==='Auto de prueba XYZ'&&o.x===x),before.x);
   assert.equal((await o()).x,before.x,'Un solo Deshacer revierte todo el arrastre');
+  await tool('rotate').waitFor();
+  await page.evaluate(()=>document.getElementById('ks-frame').contentWindow.postMessage({type:'krueka-scene-zone',zone:0},'*'));
+  await page.waitForFunction(()=>document.querySelector('#k3d-scene-list [aria-pressed=true]')?.textContent.includes('Auto de prueba XYZ'));
   await tool('rotate').click();await axis('y').press('Shift+ArrowUp');
   await page.waitForFunction(()=>StudioKits.read(StudioIA.files).objects.some(o=>o.label==='Auto de prueba XYZ'&&o.transform?.ry===20));
   await tool('scale').click();await axis('z').press('Shift+ArrowUp');

@@ -1234,6 +1234,9 @@ function mountWorldHandles(){
 function withWorldHandles(game){
  if(!game.includes('const nearbyObjects=')||!game.includes('function drawPiece(o,p)'))return game;
  return game
+  // The editor also sends the current zone after the iframe load. Don't clear
+  // the selection if that message arrives after the initial gizmo sync.
+  .replace('if(next!==viewZone)inspectionX=inspectionZ=0;viewZone=next;picked=null;inspectionRefresh();','if(next!==viewZone){inspectionX=inspectionZ=0;picked=null;}viewZone=next;inspectionRefresh();')
   .replace('  let currentPiece=null;','  let currentPiece=null,editorHandles;\n'+mountWorldHandles.toString())
   .replace('  function drawPiece(o,p){','  function drawPiece(o,p){\n   if(editorHandles)[o,p]=editorHandles.preview(o,p);')
   .replace('    if(!isolated){const i=editing?viewZone:playerZone;', '    if(!isolated){if(editorHandles===undefined)editorHandles=mountWorldHandles();editorHandles?.refresh();const i=editing?viewZone:playerZone;');
