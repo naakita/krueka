@@ -23,7 +23,7 @@ const server=http.createServer((req,res)=>{
   for(const useCanvas of [false,true]){
    const page=await browser.newPage({viewport:{width:1440,height:980}}),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
-   await page.addInitScript(useCanvas=>{
+   const rendererProbe=useCanvas=>{
     if(useCanvas){
      const original=HTMLCanvasElement.prototype.getContext;
      HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:original.call(this,type,...args);};
@@ -34,9 +34,15 @@ const server=http.createServer((req,res)=>{
      if(names.get(location)==='uPieceMatrix'&&(values[13]||values[2]))window.__testedPieceMatrix=Array.from(values);
      return uniformMatrix4fv.call(this,location,transpose,values);
     };
-   },useCanvas);
+   };
    await page.route(/^https?:/,r=>r.request().url().startsWith(base)?r.continue():r.abort());
    await page.goto(base+'/club-krueka.html');await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+   // Mount deterministic renderer probes inside each generated srcdoc. Chrome can
+   // run addInitScript too late on a re-created iframe's first synchronous script.
+   await page.evaluate(probe=>{
+    const render=StudioIA.buildPreview;
+    StudioIA.buildPreview=function(...args){return render.apply(this,args).replace('<head>','<head><script>'+probe+'</script>');};
+   },'('+rendererProbe.toString()+')('+useCanvas+');');
    await page.getByRole('button',{name:/Nuevo proyecto/}).click();await page.locator('#ks-creative-home [data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
    await page.locator('#k3d-starters').click();await page.locator('[data-k3d-starter=district]').click();
    const id=await page.evaluate(()=>StudioIA.projectId);
@@ -45,7 +51,7 @@ const server=http.createServer((req,res)=>{
    const scene=page.locator('#k3d-scene-panel'),inspector=scene.locator('#k3d-inspector');
    const controls=key=>inspector.locator('[data-k3d-transform="'+key+'"]'),apply=inspector.getByRole('button',{name:'Aplicar cambios'});
    const frame=page.frameLocator('#ks-frame'),arena=frame.locator('#arena');
-   const waitScene=async()=>{if(useCanvas)await frame.getByText(/Modo compatible/).waitFor();else await frame.locator('#arena[data-ribera-models~="casa-moderna"]').waitFor();};
+   const waitScene=async()=>{if(useCanvas)await frame.locator('#renderer').getByText(/Modo compatible/).waitFor({state:'attached'});else await frame.locator('#arena[data-ribera-models~="casa-moderna"]').waitFor();};
    await waitScene();
    const pick=()=>scene.locator('#k3d-scene-list [data-k3d-id="'+target+'"]').click();
    await pick();
@@ -90,7 +96,7 @@ const server=http.createServer((req,res)=>{
    },{id,target});
    await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
    await page.locator('#ks-projects').click();await page.locator('[data-project="'+id+'"]').click();
-   await waitScene();await pick();
+   await page.locator('#k3d-builder').waitFor();await waitScene();await pick();
    for(const [axis,value] of Object.entries(values))assert.equal(Number(await controls(axis).inputValue()),value);
    assert.ok(await page.evaluate(()=>StudioIA.files['game.js'].length<120000));
    await page.locator('#k3d-play').click();await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
