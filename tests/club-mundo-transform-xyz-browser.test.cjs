@@ -76,7 +76,18 @@ const server=http.createServer((req,res)=>{
    assert.deepEqual(await object().then(o=>({x:o.x,z:o.z,transform:o.transform})),{x,z,transform});
    await page.locator('#kc-world-wide').click();await page.locator('#kc-world-wide').click();
    for(const [axis,value] of Object.entries(values))assert.equal(Number(await controls(axis).inputValue()),value);
-   await page.locator('#k3d-save').click();await page.getByText(/Proyecto y piezas guardados/).waitFor();
+   // Verify the save result and exact persisted content, not a sidebar notice
+   // that can disappear when the workspace repaints on a slower browser.
+   await page.evaluate(()=>{
+    const save=StudioIA.save;window.__testXyzSaveResults=[];
+    StudioIA.save=async function(...args){const result=await save.apply(this,args);window.__testXyzSaveResults.push(result);return result;};
+   });
+   await page.locator('#k3d-save').click();
+   await page.waitForFunction(({id,target})=>{
+    const saved=window.__backend.projects.find(project=>project.id===id);
+    const piece=saved&&StudioKits.read(saved.files)?.objects.find(o=>o.id===target);
+    return window.__testXyzSaveResults.includes(true)&&piece?.transform?.y===2.25&&piece?.transform?.sx===1.5;
+   },{id,target});
    await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
    await page.locator('#ks-projects').click();await page.locator('[data-project="'+id+'"]').click();
    await waitScene();await pick();
