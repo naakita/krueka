@@ -47,7 +47,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.equal(await model().locator('#hud').count(),0,'Vista aislada sin HUD ni escenario');
   const initialModel=await model().locator('#arena').screenshot();
   await dialog.locator('#k3d-piece-color').fill('#f43f5e');
-  await dialog.getByLabel('Tamaño',{exact:true}).fill('1.6');
+  await dialog.locator('#k3d-piece-size').fill('1.6');
   await model().getByRole('button',{name:'Girar a la derecha'}).click();
   const newModel=await model().locator('#arena').screenshot();
   assert.notDeepEqual(newModel,initialModel,'Los cambios se reflejan en el modelo 3D');
@@ -72,13 +72,13 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await scene.getByLabel('Mostrar').selectOption('cast');
   await scene.getByLabel('Buscar objetos').fill('robot');
   await scene.getByRole('button',{name:/Robot violeta Personaje/}).click();
-  await dialog.getByLabel('Nombre',{exact:true}).fill('Aliado violeta');
-  await dialog.getByLabel('Forma del personaje').selectOption('piloto');
-  await placeStep();
-  await dialog.getByRole('button',{name:/Volver a editar/}).click();
-  assert.equal(await dialog.getByLabel('Forma del personaje').inputValue(),'piloto');
-  await placeStep();await commit();
-  await page.getByText(/Aliado violeta actualizado/).waitFor();
+  const inline=scene.locator('#k3d-inspector');
+  assert.equal(await dialog.count(),0);
+  await inline.getByLabel('Nombre',{exact:true}).fill('Aliado violeta');
+  await inline.getByLabel('Modelo del personaje').selectOption('piloto');
+  await inline.getByRole('button',{name:'Aplicar cambios'}).click();
+  await page.getByText(/Objeto actualizado/).waitFor();
+  assert.equal(await inline.getByLabel('Modelo del personaje').inputValue(),'piloto');
   assert.equal((await objects()).find(o=>o.label==='Aliado violeta').id,robot.id);
   await scene.getByLabel('Buscar objetos').fill('');
   await scene.getByRole('button',{name:'Plano 2D'}).click();
@@ -141,7 +141,6 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.equal(live.files['index.html'],start.files['index.html']);
   if(process.env.STUDIO_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.STUDIO_SCREENSHOT_DIR,'montaje-3d.png')});
   await page.locator('#k3d-edit').click();
-  const inline=page.locator('#k3d-inspector');
   assert.ok(await inline.getByLabel('Color',{exact:true}).isVisible());
   assert.equal(await dialog.count(),0,'La edición existente no cubre el mundo');
   const beforeCancel=await config();
