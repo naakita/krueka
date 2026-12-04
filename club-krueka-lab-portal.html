@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Krueka · Laboratorio del portal</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ea;color:#162d28;font:16px/1.45 system-ui,sans-serif}header{background:#173b33;color:#fff;padding:20px max(18px,calc((100% - 1000px)/2))}header p,h1{margin:0}header p{color:#f1ce80}main{max-width:1032px;margin:auto;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px}section{background:white;border:1px solid #b8c9bf;border-radius:14px;padding:18px;min-width:0}h2{margin:0 0 8px}label{display:block;margin-top:10px;font-weight:650}input,select,button{font:inherit;max-width:100%;border:1px solid #60756a;border-radius:7px;padding:7px}input,select{width:100%;background:white;color:#162d28}button{background:#173b33;color:white;cursor:pointer;margin:5px 3px 0 0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a45913;outline-offset:2px}.board{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;background:#d7e4d8;padding:4px;border-radius:8px}.cell{height:clamp(32px,7vw,58px);display:grid;place-items:center;background:#f1f7ee;border-radius:4px;font-weight:bold;font-size:clamp(12px,2vw,17px);white-space:nowrap}.wall{background:#486658}.coin{background:#ffe19a;color:#4c3200}.door{border:2px solid #804b2c;background:#f7e9d8}.ready{border-color:#357255;background:#d4efbd;color:#183d1c}.player{background:#255fa1;color:white}#status{margin:8px 0;min-height:3em;font-weight:bold}#state{color:#23463a}.small{font-size:14px}.directions button{min-width:37px}.ok{color:#225637}@media(max-width:720px){main{grid-template-columns:minmax(0,1fr)}header{padding:16px}}
+</style>
+<body><header><p>Club Krueka · Práctica 01</p><h1>Laboratorio del portal</h1><a style="color:white" href="club-krueka-videojuegos.html#clase-1">← Volver a las clases</a></header>
+<main><section aria-labelledby="regla"><h2 id="regla">1. Armá tu regla</h2>
+<p>Escribí primero tu regla en papel. Después completá solo lo que tu pareja decidió. No hay una regla guardada al abrir el archivo.</p>
+<form id="form">
+<label for="event">Cuando…</label><select id="event" required><option value="">Elegí lo que activa la regla</option><option value="portal">El personaje entra al portal</option><option value="coin">El personaje recoge una moneda</option></select>
+<label for="goal">Si tiene al menos esta cantidad de monedas…</label><input id="goal" type="number" min="1" max="3" step="1" required placeholder="1, 2 o 3">
+<label for="win">Entonces: mensaje para avisar que ganó</label><input id="win" maxlength="50" required placeholder="Escribí tu propio mensaje">
+<label for="blocked">Si no cumple: mensaje de aviso</label><input id="blocked" maxlength="50" required placeholder="Escribí una pista breve">
+<button type="submit">Aplicar regla y reiniciar</button>
+</form><p id="state" class="small" aria-live="polite">Todavía no aplicaste una regla de victoria.</p></section>
+<section aria-labelledby="probar"><h2 id="probar">2. Probá tu juego</h2>
+<p class="small">Movete con las flechas o los botones. <b>+</b> es una moneda. Las <b>P</b> marcan el portal, incluso si estás encima.</p>
+<div id="board" class="board" aria-label="Mapa del juego"></div>
+<div class="directions"><button type="button" data-key="ArrowLeft" aria-label="Izquierda">←</button><button type="button" data-key="ArrowUp" aria-label="Arriba">↑</button><button type="button" data-key="ArrowDown" aria-label="Abajo">↓</button><button type="button" data-key="ArrowRight" aria-label="Derecha">→</button><button id="reset" type="button">Reiniciar partida</button></div>
+<p id="count" aria-live="polite"></p><p id="portal-state" aria-live="polite"></p><p id="status" role="status"></p>
+<details><summary>Pista para repetir la prueba</summary><p class="small">Desde el inicio: → cuatro veces llega al portal con dos monedas. Para la tercera, hacé ↓, ←. Todavía estás fuera del portal. Volvé con →, ↑.</p></details>
+</section></main>
+<script>
+"use strict";
+const dirs={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+const start=[1,2], exit=[5,2], originalCoins=["2,2","3,2","4,3"];
+let rule=null, scene;
+function restart(){scene={x:start[0],y:start[1],left:new Set(originalCoins),score:0,won:false,msg:"Usá las flechas para empezar."};render()}
+function move(key){const dir=dirs[key];if(!dir||scene.won)return;
+const x=scene.x+dir[0],y=scene.y+dir[1];if(x<1||x>5||y<1||y>3)return;
+scene.x=x;scene.y=y;
+const coin=scene.left.delete([x,y].join(",")),portal=x===exit[0]&&y===exit[1];if(coin)scene.score++;
+scene.msg=coin?"Recogiste una moneda.":portal?"Llegaste al portal.":"Seguí explorando.";
+if(rule && ((portal&&rule.event==="portal")||(coin&&rule.event==="coin"))){
+ if(scene.score>=rule.goal){scene.won=true;scene.msg=rule.win}
+ else scene.msg=rule.blocked
+}else if(portal&&!rule){scene.msg="El portal no tiene una regla de victoria todavía."}
+render()}
+function render(){const portalRule=rule?.event==="portal", ready=portalRule&&scene.score>=rule.goal;const board=document.getElementById("board");board.replaceChildren();for(let y=0;y<5;y++)for(let x=0;x<7;x++){
+ const cell=document.createElement("span"),at=scene.x===x&&scene.y===y,portal=x===5&&y===2,coin=scene.left.has([x,y].join(",")),wall=x===0||x===6||y===0||y===4;
+ cell.className="cell"+(wall?" wall":"")+(coin?" coin":"")+(portal?" door"+(ready?" ready":""):"")+(at?" player":"");
+ cell.textContent=at?(portal?(ready?"T/P ✓":"TÚ/P"):"TÚ"):portal?(ready?"P ✓":"P"):coin?"+":"";
+ board.appendChild(cell)}
+ document.getElementById("count").textContent="Monedas recogidas: "+scene.score;
+ document.getElementById("portal-state").textContent=!portalRule?"Portal: sin regla de entrada.":scene.won?"Portal: nivel completado.":ready?"Portal listo. Todavía tenés que entrar.":"Portal bloqueado. Faltan "+(rule.goal-scene.score)+" monedas.";
+ document.getElementById("status").textContent=scene.won?"Victoria: "+scene.msg:scene.msg;
+ document.getElementById("status").classList.toggle("ok",scene.won);
+}
+document.getElementById("form").addEventListener("submit",e=>{
+e.preventDefault();const val=id=>document.getElementById(id).value.trim(),event=val("event"),goal=Number(val("goal")),win=val("win"),blocked=val("blocked");
+if(!["portal","coin"].includes(event)||!Number.isInteger(goal)||goal<1||goal>3||!win||!blocked){document.getElementById("state").textContent="Completá los cuatro campos; la meta debe ser 1, 2 o 3.";return}
+rule={event,goal,win,blocked};document.getElementById("state").textContent="Regla aplicada. Ahora hacé las tres pruebas.";restart();document.getElementById("reset").focus();
+});
+document.querySelectorAll("[data-key]").forEach(b=>b.addEventListener("click",()=>move(b.dataset.key)));
+document.getElementById("reset").addEventListener("click",restart);
+document.addEventListener("keydown",e=>{if(!dirs[e.key]||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;e.preventDefault();move(e.key)});
+restart();
+</script></body></html>
