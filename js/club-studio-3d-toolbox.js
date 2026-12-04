@@ -391,7 +391,7 @@ async function characterEngine(studio){
 }
 async function commitScene(studio,next,selectedId,upgrade=false){
  const previous=studio.files,code=previous['game.js'],level=previous['game-config.js'],project=studio.projectId,owner=studio.sid?.();
- const game=upgrade||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-'))?await characterEngine(studio):null;
+ const game=upgrade||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio):null;
  if(studio.files!==previous||studio.files['game.js']!==code||studio.files['game-config.js']!==level||studio.projectId!==project||studio.sid?.()!==owner)throw Error('Cambió el proyecto. Repetí la acción en el mundo que estás editando.');
  return set(studio,next,selectedId,game);
 }
@@ -577,6 +577,24 @@ function avatarOptions(select){
  }
 }
 const worldPosition=(x,z)=>[6+(x+10)*4.4,6+(z+12)*88/24];
+function carDesignPanel(source){
+ const design=Studio3D.cleanCarDesign(source.appearance),panel=document.createElement('fieldset');
+ panel.className='k3d-transform-group';panel.dataset.carDesign='';panel.hidden=source.type!=='car';
+ panel.innerHTML='<legend>Diseño del vehículo</legend><div class="ks-fields">'+[
+  ['profile','Carrocería',{sport:'Deportivo',city:'Urbano',rally:'Rally'}],
+  ['finish','Acabado de pintura',{matte:'Mate',satin:'Satinado',gloss:'Lacado'}],
+  ['rims','Llantas',{silver:'Plata',graphite:'Grafito',bronze:'Bronce'}]
+ ].map(([key,label,options])=>'<label>'+label+'<select data-car="'+key+'">'+Object.entries(options).map(([id,name])=>'<option value="'+id+'">'+name+'</option>').join('')+'</select></label>').join('')+
+ '<label><input type="checkbox" data-car="lamps"> Faros encendidos</label></div><small>El color pinta la carrocería. El acabado cambia cómo refleja la luz.</small>';
+ for(const input of panel.querySelectorAll('[data-car]')){
+  const value=design[input.dataset.car];if(input.type==='checkbox')input.checked=value;else input.value=value;
+ }
+ return panel;
+}
+function readCarDesign(panel){
+ if(panel.hidden)return undefined;
+ return Studio3D.cleanCarDesign(Object.fromEntries([...panel.querySelectorAll('[data-car]')].map(input=>[input.dataset.car,input.type==='checkbox'?input.checked:input.value])));
+}
 function pieceEditor(studio,source,{existing=false}={}){
  const app=document.getElementById('krueka-studio'),dock=app?.querySelector('#ks-create');
  if(!dock||studio.busy||!studio.cloudReady||app.querySelector('#k3d-piece-editor'))return;
@@ -608,19 +626,21 @@ function pieceEditor(studio,source,{existing=false}={}){
   try{suggested=freeCharacterSpot(local);}catch(e){suggested={x:3,z:4};}
  }
  for(const [id,[name]] of Object.entries(sceneTypes))fields.type.add(new Option(name,id));
- const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,...suggested};
+ const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,appearance:source.appearance,...suggested};
  avatarOptions(fields.avatarStyle);
  for(const [key,field] of Object.entries(fields))field.value=draft[key];
  const x=q('place-x'),z=q('place-z');x.value=draft.x;z.value=draft.z;
  const transforms=q('piece-xyz');transforms.innerHTML=pieceTransformInputs(draft,{includeXZ:false});
- const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input')];
+ const carDesign=carDesignPanel(draft);transforms.before(carDesign);
+ const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input'),...carDesign.querySelectorAll('[data-car]')];
  const shape=()=>Studio3D.normalise({objects:[{
   ...draft,...readPieceTransform(transforms,draft),type:fields.type.value,label:fields.label.value.trim()||draft.label,
   size:Number.isFinite(fields.size.valueAsNumber)?fields.size.valueAsNumber:draft.size,
   height:Number.isFinite(fields.height.valueAsNumber)?fields.height.valueAsNumber:draft.height,
-  avatarStyle:fields.avatarStyle.value,color:fields.color.value
+  avatarStyle:fields.avatarStyle.value,color:fields.color.value,appearance:readCarDesign(carDesign)
  }]}).objects[0];
  const model=()=>{
+  carDesign.hidden=fields.type.value!=='car';
   const o=shape();
   q('piece-title').textContent=o.label;
   q('piece-style-row').hidden=o.type!=='character';
@@ -807,15 +827,15 @@ function scenePanel(studio,section,cfg){
    el.value=o[name]??(type==='model'?'robot':'');inputs[name]=el;label.append(el);fields.append(label);return label;
   }
   field('label','Nombre','text');field('color','Color','color');field('type','Molde','kind');
-  const avatar=field('avatarStyle','Modelo del personaje','model');
-  avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';};
+  const avatar=field('avatarStyle','Modelo del personaje','model'),carDesign=carDesignPanel(o);
+  avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';carDesign.hidden=inputs.type.value!=='car';};
   field('size','Tamaño base','number',.4,4);field('height','Altura base','number',.5,5);
   const transforms=document.createElement('div');transforms.className='k3d-transform-fields';transforms.innerHTML=pieceTransformInputs(o);
   const actions=document.createElement('div');actions.className='k3d-command';
   actions.append(btn('Aplicar cambios',()=>{
    if(![...Object.values(inputs),...transforms.querySelectorAll('input')].every(input=>input.reportValidity()))return;
    const patch=Object.fromEntries(Object.entries(inputs).map(([key,el])=>[key,el.type==='number'?el.valueAsNumber:el.value]));
-   move({...patch,...readPieceTransform(transforms,o),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
+   move({...patch,...readPieceTransform(transforms,o),appearance:readCarDesign(carDesign),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
   }),btn('Escala uniforme desde X',()=>{
    const x=transforms.querySelector('[data-k3d-transform=sx]');if(!x.reportValidity())return;
    const v=x.valueAsNumber;
@@ -833,7 +853,7 @@ function scenePanel(studio,section,cfg){
   if(['crystal','character','drone'].includes(o.type)){
    const note=document.createElement('small');note.textContent='La altura, rotación y escala cambian cómo se ve. En el juego, la interacción sigue tomando X y Z.';form.append(note);
   }
-  form.append(transforms,actions);
+  form.append(carDesign,transforms,actions);
   form.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();actions.firstElementChild.click();}};
  }
  function move(patch,msg){

@@ -661,7 +661,7 @@ function showOfficialArt(game){
   .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
 }
 function stockPreviewGame(game){
- if(game===transformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
+ if(game===transformGame||game===previousTransformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
  if(game===inspectableGame||game===standardGame||game===previousInspectableGame||game===previousStandardGame)return inspectableGame;
  return null;
 }
@@ -1247,7 +1247,7 @@ function previewFiles(files,official=false){
  if(official===true){
   const cfg=StudioKits.read(files),surveyed=improveWorldFinish(enhanceSurvey(stock));
   const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-')||['house','lamp','tree','pillar'].includes(o.type)||o.type==='character'&&officialCast.has(o.avatarStyle))||cfg?.landscape3d==='riverbank'||officialCast.has(cfg?.avatarStyle);
-  return {...files,'game.js':withWorldHandles(detailed?withPieceTransforms(showOfficialArt(surveyed)):withPieceTransforms(surveyed))};
+  return {...files,'game.js':withCarDesign(withWorldHandles(detailed?withPieceTransforms(showOfficialArt(surveyed)):withPieceTransforms(surveyed)))};
  }
  return game===standardGame||game===previousStandardGame?{...files,'game.js':stock}:files;
 }
@@ -1514,7 +1514,231 @@ function withPieceTransforms(game){
   .replace("const obj=objectPosition(o),p=project([obj.x,o.type==='crystal'?1:o.height/2,obj.z]);","const obj=objectPosition(o),p=project(piecePoint([obj.x,o.type==='crystal'?1:o.height/2,obj.z],obj.x,obj.z,matrixFor(o)));")
   .replace("const p=project([o.x,o.type==='crystal'?1:o.height/2,worldZ(o)]);","const obj=objectPosition(o),p=project(piecePoint([obj.x,o.type==='crystal'?1:o.height/2,obj.z],obj.x,obj.z,matrixFor(o)));");
 }
-const transformGame=withPieceTransforms(directionalGame);
+// Built-in art, no downloads or untrusted meshes. Profiles use identical axis
+// conventions across the editor, standalone game and compatible renderer.
+function cleanCarDesign(raw){
+ const v=raw&&typeof raw==='object'?raw:{};
+ const profile=['sport','rally','city'].includes(v.profile)?v.profile:'sport';
+ const finish=['matte','satin','gloss'].includes(v.finish)?v.finish:'gloss';
+ const rims=['silver','graphite','bronze'].includes(v.rims)?v.rims:'silver';
+ return {profile,finish,rims,lamps:v.lamps!==false};
+}
+function normaliseFinishedScene(raw,base=mapNormalise){
+ return normaliseScene(raw,value=>{
+  const cfg=base(value),counts=new Map();let i=0;
+  for(const source of Array.isArray(value?.objects)?value.objects:[]){
+   const zone=Number.isInteger(source?.zone)&&source.zone>=0&&source.zone<=cfg.zones.length?source.zone:0;
+   const used=counts.get(zone)||0;if(used>=48)continue;counts.set(zone,used+1);
+   const piece=cfg.objects[i++];
+   if(piece?.type==='car'&&source?.appearance)piece.appearance=cleanCarDesign(source.appearance);
+  }
+  return cfg;
+ });
+}
+function sculptCar(o,p){
+ const design=cleanCarDesign(o.appearance),rally=design.profile==='rally',urban=design.profile==='city';
+ const {x,z}=p,s=o.size,h=o.height;
+ const trim='#171e29',rubber='#15171a',glass='#142a3d';
+ const rim={silver:'#bdc9d0',graphite:'#535c70',bronze:'#b9925e'}[design.rims];
+ const body={matte:14,satin:15,gloss:16}[design.finish];
+ const part=(a,b,c)=>[x+a*s,b*h,z+c*s];
+ const blend=(a,b,t)=>{
+  const A=rgb(a),B=rgb(b);
+  return '#'+A.map((v,i)=>Math.round((v*(1-t)+B[i]*t)*255).toString(16).padStart(2,'0')).join('');
+ };
+ const face=(points,color,kind=0,lit=false)=>{
+  const before=material;material=kind;
+  mesh(points.map(v=>part(...v)),[[...points.keys()]],color,lit);
+  material=before;
+ };
+ const block=(a,b,c,w,t,d,color,lit=false)=>box(x+a*s,b*h,z+c*s,w*s,t*h,d*s,color,0,lit);
+ // Each ring moves the shoulder, bonnet and sill independently. The wheel
+ // openings are modelled into the sill rather than painted on the body.
+ const wheelZ=.50,rad=.154,sill=rally?.178:.148,arch=.196;
+ const stations=[-.858,-.832,-.785,-.725,-.68,-.625,-.59,-.545,-.50,-.455,-.41,-.375,-.32,-.22,0,.22,.32,.375,.41,.455,.50,.545,.59,.625,.68,.725,.785,.837,.867];
+ if(isolated&&!o.transform?.y&&!o.transform?.rx&&!o.transform?.rz){
+  for(const [r,c,y] of [[1.03,'#303b47',-.017],[.99,'#2a3541',-.014],[.91,'#252f3a',-.011]]){
+   const ring=Array.from({length:24},(_,i)=>{const a=i*Math.PI/12;return [.55*r*Math.cos(a),y/h,.86*r*Math.sin(a)];});
+   face(ring.reverse(),c,0,true);
+  }
+ }
+ const shape=stations.map(c=>{
+  const nose=Math.max(0,(Math.abs(c)-.68)/.19),fender=Math.max(0,1-Math.abs(Math.abs(c)-wheelZ)/.24);
+  const w=.443+.039*fender-.093*nose;
+  const top=(rally?.527:urban?.480:.445)+(urban?.014:.037)*fender-(urban?.045:.09)*nose+(c<0?.019:0);
+  const d=Math.abs(Math.abs(c)-wheelZ);
+  const y=d<arch?Math.max(sill,.183+Math.sqrt(arch*arch-d*d)*.99):sill;
+  return [[-w*.91,y,c],[-w,y+(top-y)*.45,c],[-w*.98,top-.048,c],[-w*.84,top-.011,c],[-w*.48,top+.016,c],[0,top+.021,c],
+   [w*.48,top+.016,c],[w*.84,top-.011,c],[w*.98,top-.048,c],[w,y+(top-y)*.45,c],[w*.91,y,c]];
+ });
+ for(let k=0;k<shape.length-1;k++){
+  const a=shape[k],b=shape[k+1];
+  for(let j=0;j<a.length-1;j++)face([a[j],b[j],b[j+1],a[j+1]],o.color,body);
+  face([a.at(-1),b.at(-1),b[0],a[0]],trim);
+ }
+ face(shape[0].slice().reverse(),o.color,body);face(shape.at(-1),o.color,body);
+ // Greenhouse: belt line, two rounded roof shoulders, then the roof crown.
+ const windowBase=rally?.527:urban?.475:.459,roof=rally?.835:urban?.846:.710;
+ const canopy=[
+  [urban?-.441:-.596,windowBase,.307],[urban?-.38:-.357,roof-.053,.326],[-.255,roof,.313],
+  [.085,roof+.005,.306],[urban?.226:.172,roof-.027,.309],[.402,windowBase,.365]
+ ].map(([c,b,w])=>[[-w,b,c],[-w*.84,b+.027,c],[0,b+.039,c],[w*.84,b+.027,c],[w,b,c]]);
+ for(let i=0;i<canopy.length-1;i++)for(let j=0;j<4;j++){
+  const a=canopy[i],b=canopy[i+1],center=j===1||j===2;
+  face([a[j],b[j],b[j+1],a[j+1]],center&&i>0&&i<4?o.color:glass,center&&i>0&&i<4?body:17);
+ }
+ for(const side of [-1,1]){
+  const w=side<0?0:4;
+  const a=[...canopy[0][w]],b=[...canopy[5][w]],t1=[...canopy[2][w]],t2=[...canopy[3][w]];
+  // Split side glass into a rear quarter and the driver's window.
+  const belt=[side*.355,windowBase+.006,-.018],post=[side*.321,roof+.006,-.035];
+  const panel=side<0?face:(q,c,k)=>face(q.slice().reverse(),c,k);
+  panel([a,belt,post,t1,canopy[1][w]],glass,17);panel([belt,b,canopy[4][w],t2,post],glass,17);
+  const rail=(q,dark=trim)=>panel(q.map(([a,b,c])=>[a+side*.006,b,c]),dark);
+  rail([a,belt,[belt[0],belt[1]+.028,belt[2]],[a[0],a[1]+.036,a[2]]]);
+  rail([belt,b,[b[0],b[1]+.026,b[2]],[belt[0],belt[1]+.026,belt[2]]]);
+  rail([a,[a[0]-side*.012,a[1]+.031,a[2]+.041],[t1[0],t1[1]+.008,t1[2]+.02],canopy[1][w]]);
+  rail([b,[b[0]-side*.015,b[1]+.017,b[2]-.035],[t2[0],t2[1],t2[2]-.009],canopy[4][w]]);
+  panel([[side*.357,windowBase+.003,-.044],[side*.359,windowBase+.005,.003],[side*.324,roof+.006,-.006],[side*.324,roof+.010,-.062]],trim);
+  block(side*.418,windowBase+.01,.213,.105,.049,.14,trim);
+  block(side*.455,windowBase+.047,.232,.116,.044,.096,o.color);
+  block(side*.437,.251,.02,.018,.019,.51,blend(o.color,trim,.31));
+  block(side*.465,windowBase-.055,-.16,.016,.018,.11,trim);
+  block(side*.47,sill+.016,0,.039,.042,.48,trim);
+  for(const c of [-wheelZ,wheelZ]){
+   // Centerline in Y in units of height; wheel is round in world-space
+   // for normal proportions, with a bounded radius for very flat/tall edits.
+   const count=gl?(isolated||cfg.quality==='high'?24:18):12,ry=.175,center=.176;
+   const rings=[[.368,.91],[.385,1],[.489,1],[.513,.90],[.517,.71],[.523,.61]].map(([a,k])=>
+    Array.from({length:count},(_,i)=>{const angle=i*2*Math.PI/count;return [side*a,center+Math.cos(angle)*ry*k,c+Math.sin(angle)*rad*k];}));
+   const wheelFace=side<0?face:(q,color,mat)=>face(q.slice().reverse(),color,mat);
+   for(let j=0;j<rings.length-1;j++)for(let i=0;i<count;i++){
+    const n=(i+1)%count;
+    wheelFace([rings[j][i],rings[j+1][i],rings[j+1][n],rings[j][n]],j<4?(j===1&&i%2===0?'#20232a':rubber):rim);
+   }
+   wheelFace(rings.at(-1).slice().reverse(),blend(trim,rim,.29));
+   for(let i=0;i<count;i+=3){
+    const polar=(a,b)=>[side*.525,center+Math.cos(a)*ry*b,c+Math.sin(a)*rad*b];
+    const theta=i*2*Math.PI/count;
+    wheelFace([polar(theta-.17,.18),polar(theta-.105,.72),polar(theta+.12,.70),polar(theta+.18,.18)],rim);
+   }
+   wheelFace(Array.from({length:8},(_,i)=>{const a=i*2*Math.PI/8;return [side*.528,center+Math.cos(a)*ry*.23,c+Math.sin(a)*rad*.23];}).reverse(),rim);
+  }
+ }
+ // Front intakes and lights follow the curved tips instead of sitting on
+ // top of the hood. Dark housings prevent the lit strip washing out the shape.
+ block(0,.182,.871,.53,.100,.034,trim);
+ block(0,.187,.895,.46,.012,.009,'#759099');
+ block(0,.159,.899,.58,.018,.035,trim);
+ if(!rally&&!urban)for(const a of [-1,1]){
+  face([[a*.103,.442,.475],[a*.165,.441,.465],[a*.202,.405,.710],[a*.119,.408,.728]],blend(o.color,trim,.31),14);
+ }
+ block(0,.190,-.852,.54,.067,.045,trim);
+ block(0,.25,-.880,.15,.052,.013,'#bfc4c2');
+ for(const a of [-1,1]){
+  face([[a*.158,.291,.884],[a*.345,.302,.85],[a*.355,.361,.838],[a*.158,.34,.884]],trim);
+  face([[a*.175,.310,.89],[a*.328,.325,.862],[a*.337,.347,.855],[a*.178,.335,.89]],design.lamps?'#e6f5ff':'#8198a8',0,design.lamps);
+  face([[a*.145,.283,-.869],[a*.343,.297,-.84],[a*.349,.322,-.831],[a*.145,.311,-.872]],design.lamps?'#f3524b':'#682930',0,design.lamps);
+  if(urban){
+   block(a*.248,.279,.870,.18,.085,.027,trim);
+   block(a*.248,.295,.887,.146,.053,.018,design.lamps?'#ffe8bd':'#758997',design.lamps);
+   block(a*.432,.309,.666,.028,.033,.10,'#eea548');
+  }
+  if(rally)block(a*.22,.51,-.713,.055,.11,.07,trim);
+ }
+ if(rally)block(0,.614,-.71,.81,.039,.205,trim);
+}
+function withCarDesign(game){
+ const shapes=[cleanCarDesign,normaliseFinishedScene].map(fn=>fn.toString()).join('\n');
+ return shapes+'\n'+game
+  .replace('normaliseScene(window.KRUEKA_GAME,normalise)','normaliseFinishedScene(window.KRUEKA_GAME,normalise)')
+  .replace('model=normaliseScene({objects:[e.data.object]},normalise)','model=normaliseFinishedScene({objects:[e.data.object]},normalise)')
+  .replace('  function objectMesh(o,p){const s=o.size;',`  ${sculptCar.toString()}
+  const carMeshes=new WeakMap();
+  function objectMesh(o,p){const s=o.size;
+    if(o.type==='car'){
+      const previous=carMeshes.get(o),gpu=!!gl;
+      if(previous&&previous.gpu===gpu&&previous.layer===drawLayer){
+       for(const tri of previous.list)triangles.push(tri);
+      }else{
+       const start=triangles.length;
+       sculptCar(o,p);const list=triangles.slice(start);
+       if(gpu){
+        const smooth=new Map(),key=(t,v)=>Math.floor(t.surface/4)+':'+v.map(k=>Math.round(k*100000)).join(',');
+        for(const t of list)if(t.normal){
+         for(const v of t.p){
+          const id=key(t,v),s=smooth.get(id)||[0,0,0];
+          for(let j=0;j<3;j++)s[j]+=t.normal[j];
+          smooth.set(id,s);
+         }
+        }
+        for(const t of list)if(t.normal)t.carNormals=t.p.map(v=>unit(smooth.get(key(t,v))));
+       }
+       carMeshes.set(o,{gpu,layer:drawLayer,list});
+      }
+      return;
+    }`)
+  .replace("antialias:cfg.quality==='high'", "antialias:isolated||cfg.quality==='high'")
+  .replace("limit=cfg.quality==='high'?960:720", "limit=isolated&&model?.type==='car'?1180:cfg.quality==='high'?960:720")
+  .replace("let model=null,drawQueued=false;", "let model=null,drawQueued=false,finishEye=[0,9,12],eyeLocation,carNormalLocation,carNormalBuffer;")
+  .replace('    const z=unit(sub(eye,target))','    finishEye=eye;const z=unit(sub(eye,target))')
+  .replace('attribute float aSurface;', 'attribute float aSurface; attribute vec3 aCarNormal; varying vec3 vCarNormal;')
+  .replace('vSurface=aSurface;', 'vSurface=aSurface;vCarNormal=aCarNormal;')
+  .replace('const fs=shader(gl.FRAGMENT_SHADER,`precision mediump float;', `const derivatives=gl.getExtension('OES_standard_derivatives');
+      const fs=shader(gl.FRAGMENT_SHADER,(derivatives?'#extension GL_OES_standard_derivatives : enable\\n#define CAR_REFLECTIONS\\n':'')+`+'`'+`precision mediump float;
+uniform vec3 uFinishEye;varying vec3 vCarNormal;`)
+  .replace("timeLocation=gl.getUniformLocation(program,'uClock');","timeLocation=gl.getUniformLocation(program,'uClock');eyeLocation=gl.getUniformLocation(program,'uFinishEye');carNormalLocation=gl.getAttribLocation(program,'aCarNormal');carNormalBuffer=gl.createBuffer();")
+  .replace('gl.uniform1f(timeLocation,elapsed%100);','gl.uniform1f(timeLocation,elapsed%100);gl.uniform3fv(eyeLocation,finishEye);')
+  .replace('  float fog=clamp((vDepth-28.0)', `#ifdef CAR_REFLECTIONS
+  vec3 N=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+  if(m>=13.5&&m<17.5){
+   if(dot(vCarNormal,vCarNormal)>.1)N=normalize(vCarNormal);
+   vec3 V=normalize(uFinishEye-vWorld);N=faceforward(N,-V,N);
+   vec3 R=reflect(-V,N);
+   float film=pow(1.0-clamp(dot(N,V),0.0,1.0),3.0);
+   float panel=pow(max(0.0,dot(R,normalize(vec3(-.48,.87,.12)))),22.0);
+   float bounce=pow(max(0.0,dot(R,normalize(vec3(.51,.62,-.6)))),11.0)*.54;
+   float line=smoothstep(.59,.65,R.y)*(1.0-smoothstep(.77,.86,R.y));
+   bool glass=m>16.5;
+   float gloss=m<14.5?.12:m<15.5?.51:.96;
+   if(glass){
+    col*=.56;col+=vec3(.38,.57,.78)*(.18*film+.34*panel+.25*bounce+.23*line);
+   }else{
+    col*=.83+.20*smoothstep(-.4,.82,R.y);
+    col+=vec3(1.,.89,.83)*gloss*(.37*panel+.26*bounce+.15*line+.12*film);
+   }
+  }
+#endif
+  float fog=clamp((vDepth-28.0)`)
+  .replace("box(0,-.12,0,4.4,.1,4.4,palette.edge);drawLayer=1;","box(0,-.12,0,4.4,.1,4.4,model.type==='car'?'#3a4653':palette.edge);drawLayer=1;")
+  .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);', `if(carNormalLocation>=0&&triangles.some(t=>t.carNormals)){
+    const normals=new Float32Array(triangles.length*9);
+    for(let i=0;i<triangles.length;i++){
+     const v=triangles[i].carNormals;
+     if(v)for(let j=0;j<3;j++)normals.set(v[j],i*9+j*3);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,carNormalBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER,normals,gl.DYNAMIC_DRAW);
+    gl.enableVertexAttribArray(carNormalLocation);
+    gl.vertexAttribPointer(carNormalLocation,3,gl.FLOAT,false,12,0);
+   }
+   gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);
+   if(carNormalLocation>=0)gl.disableVertexAttribArray(carNormalLocation);`)
+  .replace('triangles.push({p:[a,b,c],color:lit,',`if(material>=14&&material<=17){
+    const glass=material===17,rough=glass?.18:material===14?.86:material===15?.44:.22;
+    const normal=n[1]<-.4?[n[0],-n[1],n[2]]:n;
+    const sky=Math.max(0,normal[1]),stripe=Math.max(0,1-Math.abs(sky-.66)*(1.9+5*(1-rough)));
+    const reflection=(.12*sky+(glass?.34:.24)*stripe)*(1-rough);
+    for(let i=0;i<3;i++)lit[i]=clamp(lit[i]*(.89+.11*sky)+reflection*(i===0?.76:i===1?.90:1),0,1);
+  }
+  triangles.push({p:[a,b,c],color:lit,normal:material>=14&&material<=17?n:null,`)
+  .replace('else col*=mix(1.0,.81+.18*n+.13*sin','else if(m<13.5)col*=mix(1.0,.81+.18*n+.13*sin')
+  .replace('focus=isolated?(model.transform?.y||0)+Math.max(1.25,','focus=isolated&&model.type==="car"?(model.transform?.y||0)+model.height*.38*(model.transform?.sy||1):isolated?(model.transform?.y||0)+Math.max(1.25,')
+  .replace('distance=isolated?Math.max(6,','distance=isolated&&model.type==="car"?Math.max(3.1,model.size*2.72,model.height*1.9,model.size*3.25/(canvas.width/canvas.height))*Math.max(model.transform?.sx||1,model.transform?.sy||1,model.transform?.sz||1):isolated?Math.max(6,')
+  .replace('focus=isolated?((model.transform?.y||0)', 'focus=isolated&&model.type==="car"?(model.transform?.y||0)+model.height*.38*(model.transform?.sy||1):isolated?((model.transform?.y||0)')
+  .replace('distance=isolated?(avatarProfiles()', 'distance=isolated&&model.type==="car"?Math.max(3.1,model.size*2.72,model.height*1.9,model.size*3.25/(canvas.width/canvas.height))*Math.max(model.transform?.sx||1,model.transform?.sy||1,model.transform?.sz||1):isolated?(avatarProfiles()');
+}
+const previousTransformGame=withPieceTransforms(directionalGame),transformGame=withCarDesign(previousTransformGame);
 function canUpgradePieceEngine(game){return !!stockPreviewGame(game);}
 
 const themes={station:'Estación neón',forest:'Bosque de cristales',island:'Isla flotante'},lights={cryo:'Azul frío',alert:'Alerta roja',sunset:'Atardecer',daylight:'Luz de la mañana'},types={crystal:'Cristal',crate:'Bloque',pillar:'Columna',tree:'Árbol',drone:'Dron',beacon:'Baliza',house:'Casa','village-cottage':'Casa de cal y tejas','village-timber':'Casa de entramado','village-market':'Mercado con toldo','village-mill':'Molino de viento','village-keep':'Castillo de la ribera','village-field':'Campo de trigo','village-square':'Plaza de piedra',car:'Auto decorativo',road:'Camino',wall:'Muro',rock:'Roca',lamp:'Farola',arch:'Arco',mountain:'Montaña',airplane:'Avión decorativo',shield:'Escudo de fantasía',staff:'Vara de luz',character:'Personaje de escena'};
@@ -1529,7 +1753,7 @@ function create(legacy=false){
 }
 function piecePreview(official=false){
  const source="window.KRUEKA_GAME={lighting:'daylight'};const avatarProfiles="+avatarProfiles.toString()+";const normalise="+normalise.toString()+";"+villageMesh.toString()+";("+runtime.toString()+")(true);";
- return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+(withPieceTransforms(official===true?showOfficialArt(improveWorldFinish(source,true)):source))+'<\/script></body></html>';
+ return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+(withCarDesign(withPieceTransforms(official===true?showOfficialArt(improveWorldFinish(source,true)):source)))+'<\/script></body></html>';
 }
 
 function renderEditor(studio,el,raw){
@@ -1551,7 +1775,7 @@ function renderEditor(studio,el,raw){
   for(const id of ['ks-object-add','ks-object-copy']){const b=el.querySelector('#'+id);if(b){b.dataset.limitReached=String(objects.length>=48);b.disabled=studio.busy||!studio.cloudReady||objects.length>=48;}}
   el.querySelector('#ks-scene-bases').onclick=()=>studio.showKits();
 }
-window.Studio3D={normalise:normaliseScene,canUpgradePieceEngine,pieceTransformGroups,cleanPieceTransform,pieceMatrix,piecePoint,pieceBounds,layout:worldLayout,cleanRules,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
+window.Studio3D={normalise:normaliseFinishedScene,cleanCarDesign,canUpgradePieceEngine,pieceTransformGroups,cleanPieceTransform,pieceMatrix,piecePoint,pieceBounds,layout:worldLayout,cleanRules,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
 StudioKits.catalog.unshift({id:'explore3d',icon:'🧊',title:'Exploradores 3D',tag:'Mundos, luces y objetos',description:'Construí una escena 3D, explorá y abrí el portal.',challenge:'Compará dos luces, mové un obstáculo y explicá cómo cambia el recorrido.'});
 const originalCreate=StudioKits.create.bind(StudioKits),originalArt=StudioKits.art.bind(StudioKits);
 const originalConfig=StudioKits.configFile.bind(StudioKits);
