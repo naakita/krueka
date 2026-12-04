@@ -21,17 +21,27 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const design=page.locator('#k3d-piece-editor [data-car-design]');
   const model=page.frameLocator('#k3d-piece-model');
   await model.locator('body[data-piece=car]').waitFor();
-  const originalPixels=await model.locator('canvas').screenshot();
+  const modelCanvas=model.locator('canvas');
+  const pixels=async previous=>{
+   // Editing a setting can scroll the iframe off screen. Bring it back
+   // before requesting pixels instead of waiting on a throttled frame clock.
+   await modelCanvas.scrollIntoViewIfNeeded();
+   for(let i=0;i<5;i++){
+    const next=await modelCanvas.screenshot({timeout:5000});
+    if(!previous||!next.equals(previous))return next;
+    await new Promise(resolve=>setTimeout(resolve,120));
+   }
+   return previous;
+  };
+  const originalPixels=await pixels();
   await design.getByLabel('Carrocería').selectOption('rally');
   await design.getByLabel('Llantas').selectOption('bronze');
   await design.getByLabel('Faros encendidos').uncheck();
   await design.getByLabel('Acabado de pintura').selectOption('matte');
-  await model.locator('canvas').evaluate(c=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  const mattePixels=await model.locator('canvas').screenshot();
+  const mattePixels=await pixels(originalPixels);
   assert.notDeepEqual(mattePixels,originalPixels,'Los controles cambian el modelo del visor');
   await design.getByLabel('Acabado de pintura').selectOption('gloss');
-  await model.locator('canvas').evaluate(c=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-  assert.notDeepEqual(await model.locator('canvas').screenshot(),mattePixels,'El acabado solo cambia el render');
+  assert.notDeepEqual(await pixels(mattePixels),mattePixels,'El acabado solo cambia el render');
   if(process.env.STUDIO_CAR_SCREENSHOT)await page.screenshot({path:process.env.STUDIO_CAR_SCREENSHOT});
   await page.locator('#k3d-place-step').click();await page.locator('#k3d-place-x').fill('2');await page.locator('#k3d-place-z').fill('4');await page.locator('#k3d-place-commit').click();
   await page.locator('#k3d-piece-editor').waitFor({state:'detached'});
