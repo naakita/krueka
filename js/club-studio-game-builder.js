@@ -214,49 +214,101 @@ function files(c=starter()){
 function mounted(studio,el,raw){
  const c=clean(raw);
  const identity=(studio.sid?.()||'')+'|'+studio.projectId;
- if(studio.visualIdentity!==identity){studio.visualIdentity=identity;studio.visualTab='scene';studio.visualPick='coin';studio.visualSelected='';studio.visualNotice='';}
+ const oldCanvas=el.querySelector('.kv-canvas');
+ if(studio.visualIdentity!==identity){studio.visualIdentity=identity;studio.visualTab='scene';studio.visualPick='';studio.visualSelected='';studio.visualNotice='';studio.visualZoom=100;studio.visualScroll=[0,0];}
+ else if(oldCanvas)studio.visualScroll=[oldCanvas.scrollLeft,oldCanvas.scrollTop];
  const part=studio.visualTab||'scene';
- el.innerHTML='<section id="kv-world" class="ks-settings"><header><small>CLUB KRUEKA / VIDEOJUEGOS</small><h2>Tu juego visual</h2><p>Armá la escena, elegí qué pasa y jugá para comprobarlo. No necesitás IA. <a href="club-krueka-videojuegos.html" target="_blank" rel="noopener noreferrer">Ver la ruta de clases ↗</a></p></header>'+
-  '<nav class="ks-scene-actions" aria-label="Etapas de creación"><button type="button" class="ks-btn" data-kv-tab="scene">1. Escena</button><button type="button" class="ks-btn" data-kv-tab="rules">2. Reglas</button><button type="button" class="ks-btn" data-kv-tab="test">3. Probar</button><button type="button" class="ks-btn" id="kv-save">Guardar proyecto</button></nav>'+
+ el.innerHTML='<section id="kv-world" class="ks-settings" aria-label="Mesa de videojuegos 2D"><header class="kv-heading"><div><small>KRUEKA STUDIO / VIDEOJUEGOS 2D</small><h2>'+esc(c.title)+'</h2></div><a href="club-krueka-videojuegos.html" target="_blank" rel="noopener noreferrer">Ruta de clases ↗</a></header>'+
+  '<div class="kv-bar"><nav aria-label="Vistas del editor"><button type="button" class="ks-btn" data-kv-tab="scene">Escena</button><button type="button" class="ks-btn" data-kv-tab="rules">Reglas</button><button type="button" class="ks-btn" data-kv-tab="test">Probar</button></nav><div class="kv-actions">'+(part==='play'?'<button type="button" class="ks-btn kv-stop" id="kv-stop">■ Detener y volver</button>':'<button type="button" class="ks-btn primary" id="kv-play">▶ Jugar</button>')+'<button type="button" class="ks-btn" id="kv-save"'+(part==='play'?' disabled data-limit-reached="true"':'')+'>Guardar proyecto</button></div></div>'+
   '<div id="kv-panel"></div><p id="kv-notice" role="status"></p></section>';
  const panel=el.querySelector('#kv-panel'),msg=el.querySelector('#kv-notice');
  msg.textContent=studio.visualNotice||'';
  const tell=t=>{studio.visualNotice=t;msg.textContent=t;};
- const apply=(data,note='Cambio aplicado. Probá o guardá tu proyecto.')=>{
+ const apply=(data,note='Cambio aplicado. Probá o guardá tu proyecto.',focus='')=>{
   if(studio.busy||!studio.cloudReady)return;
   const next=clean(data);
   studio.checkpoint();studio.files=studio.validFiles({...studio.files,'game-config.js':K.configFile(next)});
   studio.title=next.title;studio.visualNotice=note;studio.changed();studio.refreshAll();studio.lock(false);
+  el.querySelector(focus||'#kv-notice')?.focus({preventScroll:true});
  };
- el.querySelector('#kv-save').onclick=async()=>{if(!studio.busy&&studio.cloudReady)tell(await studio.save()?'Proyecto guardado. Buscalo luego en Mis proyectos.':'No se pudo guardar. Revisá tu conexión.');};
+ const view=(next,focus)=>{
+  studio.visualTab=next;mounted(studio,el,c);
+  if(focus)el.querySelector(focus)?.focus();
+ };
+ el.querySelector('#kv-save').onclick=async()=>{if(part!=='play'&&!studio.busy&&studio.cloudReady){const ok=await studio.save();if(studio.visualIdentity===identity&&el.contains(msg))tell(ok?'Proyecto guardado. Buscalo luego en Mis proyectos.':'No se pudo guardar. Revisá tu conexión.');}};
+ el.querySelector('#kv-play')?.addEventListener('click',()=>{studio.visualBack=part;view('play','#kv-stop');});
+ el.querySelector('#kv-stop')?.addEventListener('click',()=>view(studio.visualBack||'scene','#kv-play'));
  el.querySelectorAll('[data-kv-tab]').forEach(b=>{
-  b.setAttribute('aria-pressed',String(b.dataset.kvTab===part));
-  b.onclick=()=>{studio.visualTab=b.dataset.kvTab;mounted(studio,el,c);el.querySelector('[data-kv-tab='+studio.visualTab+']')?.focus();if(studio.visualTab==='test')studio.renderPreview();};
+  b.setAttribute('aria-pressed',String(b.dataset.kvTab===part||(part==='play'&&b.dataset.kvTab==='test')));
+  b.onclick=()=>view(b.dataset.kvTab,'[data-kv-tab='+b.dataset.kvTab+']');
  });
- if(part==='scene'){
+ if(part==='play'){
+  panel.innerHTML='<div class="kv-playing"><strong>Partida de prueba</strong><span>Flechas o botones para moverte. Los puntos y las vidas no se guardan en tu proyecto.</span></div><iframe id="kv-play-frame" sandbox="allow-scripts" title="Partida de prueba del juego"></iframe>';
+  const frame=panel.querySelector('#kv-play-frame');
+  frame.addEventListener('load',()=>{
+   if(frame.isConnected&&document.activeElement===el.querySelector('#kv-stop')){
+    frame.focus();frame.contentWindow?.postMessage({type:'krueka-preview-play'},'*');
+   }
+  },{once:true});
+  frame.srcdoc=studio.buildPreview('index.html',null,true).replace(/<\/head>/i,'<style>main:has(#arena){max-width:min(780px,112vh);margin-inline:auto}</style></head>');
+ }else if(part==='scene'){
   const selected=c.objects.find(o=>o.id===studio.visualSelected);
   const typesHTML=Object.entries(types).map(([k,t])=>'<button type="button" class="ks-btn" draggable="true" data-kv-tool="'+k+'">'+t.icon+' '+t.label+'</button>').join('');
-  panel.innerHTML='<label>Nombre del juego <input id="kv-title" maxlength="60" value="'+esc(c.title)+'"></label><label>Ambiente <select id="kv-theme">'+Object.entries(palette).map(([id,label])=>'<option value="'+id+'" '+(c.theme===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-   '<div class="kv-pal" aria-label="Piezas">'+typesHTML+'</div><p>Arrastrá una pieza al tablero, o elegila y tocá una casilla libre. Para mover una pieza puesta, seleccionala y tocá otro lugar.</p>'+
-   '<div id="kv-grid" role="group" aria-label="Tablero editable"></div>'+
-   '<details><summary>Otras escenas iniciales</summary><p>Estas opciones crean un proyecto separado. El actual no se reemplaza.</p><div class="ks-scene-actions"><button class="ks-btn" id="kv-new-space">Estación espacial</button><button class="ks-btn" id="kv-new-blank">Escena básica</button></div></details>'+
-   '<div id="kv-inspector"></div>';
+  const objects=c.objects.map(o=>'<button type="button" class="ks-btn kv-object" data-kv-object="'+o.id+'" aria-pressed="'+String(o.id===selected?.id)+'"><span aria-hidden="true" style="color:'+o.color+'">'+types[o.type].icon+'</span> <span>'+esc(o.label)+'</span><small>'+(o.x+1)+', '+(o.y+1)+'</small></button>').join('');
+  panel.innerHTML='<div class="kv-desk"><aside class="kv-card kv-outliner"><h3>Objetos de la escena <small>'+c.objects.length+'</small></h3><div class="kv-object-list">'+(objects||'<p>Todavía no hay objetos.</p>')+'</div></aside>'+
+   '<section class="kv-card kv-stage"><div class="kv-stagebar"><h3>Escena</h3><div class="kv-zoom" aria-label="Zoom del mapa"><button class="ks-btn" id="kv-zoom-out" aria-label="Alejar">−</button><button class="ks-btn" id="kv-zoom-reset" aria-label="Restablecer zoom"></button><button class="ks-btn" id="kv-zoom-in" aria-label="Acercar">+</button><button class="ks-btn" id="kv-focus"'+(selected?'':' disabled data-limit-reached="true"')+'>Enfocar <kbd>F</kbd></button></div></div>'+
+   '<p id="kv-hint">'+(selected?'Tocá una casilla libre para mover esta pieza.':studio.visualPick?'Tocá una casilla libre para colocar la pieza.':'Elegí un objeto del mapa o agregá una pieza de Recursos.')+'</p><div class="kv-canvas"><div id="kv-grid" role="group" aria-label="Tablero editable"></div></div></section>'+
+   '<aside class="kv-card kv-properties"><h3>Inspector</h3><div id="kv-inspector"></div><details><summary>Ajustes del nivel</summary><label>Nombre del juego <input id="kv-title" maxlength="60" value="'+esc(c.title)+'"></label><label>Ambiente <select id="kv-theme">'+Object.entries(palette).map(([id,label])=>'<option value="'+id+'" '+(c.theme===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label></details></aside>'+
+   '<section class="kv-card kv-resources"><h3>Recursos</h3><div class="kv-pal" aria-label="Piezas">'+typesHTML+'</div><details><summary>Otras escenas iniciales</summary><p>Crean un proyecto separado. El actual no se reemplaza.</p><div class="ks-scene-actions"><button class="ks-btn" id="kv-new-space">Estación espacial</button><button class="ks-btn" id="kv-new-blank">Escena básica</button></div></details></section></div>';
   const grid=panel.querySelector('#kv-grid');grid.dataset.theme=c.theme;
   const gridCells=new Map(c.objects.map(o=>[o.x+','+o.y,o]));
-  const setSelect=id=>{studio.visualSelected=id;mounted(studio,el,c);};
+  const canvas=panel.querySelector('.kv-canvas');
+  const setSelect=(id,focus)=>{
+   studio.visualSelected=id;mounted(studio,el,c);
+   if(focus)el.querySelector(focus)?.focus({preventScroll:true});
+  };
+  const controls=[panel.querySelector('#kv-zoom-out'),panel.querySelector('#kv-zoom-reset'),panel.querySelector('#kv-zoom-in')];
+  const zoom=(value,center)=>{
+   const previous=grid.clientWidth||1,left=canvas.scrollLeft,top=canvas.scrollTop;
+   studio.visualZoom=Math.max(100,Math.min(250,value||100));
+   grid.style.width=studio.visualZoom+'%';controls[1].textContent=studio.visualZoom+'%';
+   controls[0].dataset.limitReached=String(studio.visualZoom===100);controls[2].dataset.limitReached=String(studio.visualZoom===250);
+   controls[0].disabled=studio.visualZoom===100;controls[2].disabled=studio.visualZoom===250;
+   if(center){const ratio=grid.clientWidth/previous;canvas.scrollLeft=(left+canvas.clientWidth/2)*ratio-canvas.clientWidth/2;canvas.scrollTop=(top+canvas.clientHeight/2)*ratio-canvas.clientHeight/2;}
+  };
+  controls[0].onclick=()=>zoom(studio.visualZoom-25,true);
+  controls[1].onclick=()=>zoom(100,true);
+  controls[2].onclick=()=>zoom(studio.visualZoom+25,true);
+  zoom(studio.visualZoom,false);
+  [canvas.scrollLeft,canvas.scrollTop]=studio.visualScroll||[0,0];
+  function focusPiece(){
+   if(!selected)return;
+   zoom(Math.max(studio.visualZoom,175),false);
+   const tile=grid.querySelector('.kv-selected');
+   if(!tile)return;
+   const a=tile.getBoundingClientRect(),b=canvas.getBoundingClientRect();
+   canvas.scrollLeft+=a.left-b.left+(a.width-canvas.clientWidth)/2;
+   canvas.scrollTop+=a.top-b.top+(a.height-canvas.clientHeight)/2;
+   tile.focus({preventScroll:true});
+  }
+  panel.querySelector('#kv-focus').onclick=focusPiece;
+  panel.querySelectorAll('[data-kv-object]').forEach(b=>b.onclick=()=>setSelect(b.dataset.kvObject,'[data-kv-object="'+b.dataset.kvObject+'"]'));
+  panel.querySelector('.kv-desk').onkeydown=e=>{
+   if(e.key.toLowerCase()==='f'&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.closest('input,select,textarea')&&selected){e.preventDefault();focusPiece();}
+  };
   function place(spec,x,y){
    const current=gridCells.get(x+','+y);
-   if(current){setSelect(current.id);return;}
+   if(current){setSelect(current.id,'[data-cell="'+x+','+y+'"]');return;}
    if(spec.startsWith('id:')){
     const id=spec.slice(3);if(!c.objects.some(o=>o.id===id))return;
-    studio.visualSelected='';apply({...c,objects:c.objects.map(o=>o.id===id?{...o,x,y}:o)});return;
+    studio.visualSelected=id;apply({...c,objects:c.objects.map(o=>o.id===id?{...o,x,y}:o)},'Pieza movida.','[data-cell="'+x+','+y+'"]');return;
    }
    const t=Object.hasOwn(types,spec)?types[spec]:null;if(!t)return;
    if(['hero','exit'].includes(spec)&&c.objects.some(o=>o.type===spec)){tell('Ya existe '+t.label.toLowerCase()+'. Seleccionalo para moverlo.');return;}
    if(c.objects.length>=70){tell('Llegaste al máximo de 70 piezas. Quitá una antes de agregar otra.');return;}
    let n=1;while(c.objects.some(o=>o.id==='pieza-'+n))n++;
    const o={id:'pieza-'+n,type:spec,x,y,label:t.label,color:t.color};
-   studio.visualSelected='';apply({...c,objects:[...c.objects,o]});
+   studio.visualSelected=o.id;apply({...c,objects:[...c.objects,o]},'Pieza agregada.','[data-cell="'+x+','+y+'"]');
   }
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
    const o=gridCells.get(x+','+y),b=document.createElement('button');b.type='button';b.dataset.cell=x+','+y;
@@ -291,8 +343,13 @@ function mounted(studio,el,raw){
   panel.querySelector('#kv-new-blank').onclick=()=>newScene('blank');
   const detail=panel.querySelector('#kv-inspector');
   if(selected){
-   detail.innerHTML='<h3>Pieza seleccionada</h3><label>Nombre <input id="kv-name" maxlength="32" value="'+esc(selected.label)+'"></label><label>Color <input id="kv-color" type="color" value="'+selected.color+'"></label><button type="button" class="ks-btn" id="kv-apply-piece">Aplicar a la pieza</button> <button type="button" class="ks-btn" id="kv-remove">Quitar pieza</button>';
-   detail.querySelector('#kv-apply-piece').onclick=()=>apply({...c,objects:c.objects.map(o=>o.id===selected.id?{...o,label:detail.querySelector('#kv-name').value,color:detail.querySelector('#kv-color').value}:o)});
+   detail.innerHTML='<div class="ks-fields"><label>Columna <input id="kv-x" type="number" min="1" max="'+W+'" value="'+(selected.x+1)+'"></label><label>Fila <input id="kv-y" type="number" min="1" max="'+H+'" value="'+(selected.y+1)+'"></label></div><label>Nombre <input id="kv-name" maxlength="32" value="'+esc(selected.label)+'"></label><label>Color <input id="kv-color" type="color" value="'+selected.color+'"></label><button type="button" class="ks-btn" id="kv-apply-piece">Aplicar a la pieza</button> <button type="button" class="ks-btn" id="kv-remove">Quitar pieza</button>';
+   detail.querySelector('#kv-apply-piece').onclick=()=>{
+    const x=detail.querySelector('#kv-x').valueAsNumber-1,y=detail.querySelector('#kv-y').valueAsNumber-1;
+    if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||x>=W||y<0||y>=H){tell('Elegí una columna de 1 a '+W+' y una fila de 1 a '+H+'.');return;}
+    if(c.objects.some(o=>o.id!==selected.id&&o.x===x&&o.y===y)){tell('Esa casilla está ocupada. Elegí un lugar libre.');return;}
+    apply({...c,objects:c.objects.map(o=>o.id===selected.id?{...o,x,y,label:detail.querySelector('#kv-name').value,color:detail.querySelector('#kv-color').value}:o)},'Propiedades aplicadas a esta pieza.','#kv-apply-piece');
+   };
    detail.querySelector('#kv-remove').onclick=()=>{studio.visualSelected='';apply({...c,objects:c.objects.filter(o=>o.id!==selected.id)});};
   }else detail.textContent='Tocá una pieza del tablero para ver su nombre y color.';
  }else if(part==='rules'){
@@ -301,9 +358,8 @@ function mounted(studio,el,raw){
    '<button type="button" class="ks-btn primary" id="kv-apply-rules">Aplicar reglas</button>';
   panel.querySelector('#kv-apply-rules').onclick=()=>apply({...c,rules:[...panel.querySelectorAll('[data-kv-rule]:checked')].map(n=>({when:n.dataset.kvRule,amount:Number(panel.querySelector('[data-kv-amount='+n.dataset.kvRule+']').value)}))});
  }else{
-  const alerts=inspect(c);panel.innerHTML='<h3>Probá como jugador</h3><p>Verificá las flechas, juntá puntos y llegá al portal. Al perder, probá Reiniciar.</p><ul id="kv-diagnosis"></ul><button type="button" class="ks-btn primary" id="kv-play">▶ Jugar en la vista previa</button>';
+  const alerts=inspect(c);panel.innerHTML='<h3>Revisá antes de jugar</h3><p>Probá el camino de principio a fin. Si aparece un aviso, volvé a Escena o Reglas para corregirlo.</p><ul id="kv-diagnosis"></ul>';
   for(const x of alerts.length?alerts:['No se detectaron problemas de recorrido. Jugá una partida completa igualmente.']){const li=document.createElement('li');li.textContent=x;panel.querySelector('ul').append(li);}
-  panel.querySelector('#kv-play').onclick=()=>studio.playCurrent();
  }
 }
 const create=K.create.bind(K),art=K.art.bind(K);
@@ -312,6 +368,12 @@ K.create=id=>id===ID?files():create(id);
 K.art=id=>id===ID?'🎮':art(id);
 const render=S.renderCreator;
 S.renderCreator=function(){const c=K.read(this.files),el=document.getElementById('ks-create');return c?.kind===ID&&el?mounted(this,el,c):render.apply(this,arguments);};
+const show=S.showTab;
+S.showTab=function(tab){
+ const el=document.getElementById('ks-create');
+ if(tab!=='create'&&el?.querySelector('#kv-play-frame')){this.visualTab='scene';this.renderCreator();}
+ return show.apply(this,arguments);
+};
 const swap=S.switchProject;
 S.switchProject=async function(id){const r=await swap.apply(this,arguments);if(this.projectId===id&&K.read(this.files)?.kind===ID){this.visualTab='scene';this.renderCreator();this.showTab('create');}return r;};
 window.StudioEscenas={ID,clean,starter,inspect,files};

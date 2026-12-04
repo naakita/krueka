@@ -155,3 +155,36 @@
 @media(max-width:600px){.k3d-detail-layout,.k3d-position-layout{grid-template-columns:minmax(0,1fr)}.k3d-detail-preview iframe{height:210px}.k3d-position-fields{display:grid;grid-template-columns:1fr 1fr;gap:7px}.k3d-position-fields p{grid-column:1/-1;margin:0}.k3d-piece-actions{justify-content:flex-start}}
 
 .k3d-add-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
+
+/* Mesa 2D: la misma superficie se usa para editar y jugar. */
+#krueka-studio:has(#ks-create:not([hidden]) #kv-world) .ks-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#krueka-studio:has(#ks-create:not([hidden]) #kv-world) .ks-main>.ks-right{display:none}
+#krueka-studio #kv-world{container-type:inline-size;background:#0c1622;border-color:#33475a;padding:clamp(8px,1.5vw,18px);color:#eaf4ff}
+#krueka-studio #kv-world :is(.kv-heading,.kv-bar,.kv-bar nav,.kv-actions,.kv-stagebar,.kv-zoom){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#krueka-studio #kv-world :is(.kv-heading,.kv-bar,.kv-stagebar){justify-content:space-between}
+#krueka-studio #kv-world .kv-heading a{color:#9be2dc;font-weight:650;font-size:.85rem}
+#krueka-studio #kv-world .kv-bar{padding:9px 0 12px;border-bottom:1px solid #304658;margin-bottom:12px}
+#krueka-studio #kv-world .kv-bar .primary{background:#8ce4c8;color:#112920;border-color:#b4fae4;font-weight:800}
+#krueka-studio #kv-world .kv-stop{background:#5f3941;color:#fff;border-color:#ed9aa4}
+#krueka-studio #kv-world .kv-desk{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "resources" "objects" "inspector";gap:8px;align-items:start}
+#krueka-studio #kv-world .kv-card{border:1px solid #394e63;background:#142334;border-radius:9px;padding:9px;min-width:0}
+#krueka-studio #kv-world .kv-outliner{grid-area:objects}
+#krueka-studio #kv-world .kv-stage{grid-area:stage;background:#101d2a}
+#krueka-studio #kv-world .kv-properties{grid-area:inspector}
+#krueka-studio #kv-world .kv-resources{grid-area:resources}
+#krueka-studio #kv-world .kv-card h3{margin:0;font-size:13px;font-weight:760;letter-spacing:.02em}
+#krueka-studio #kv-world :is(.kv-object-list,#kv-hint){margin:8px 0;color:#c3d4e5}
+#krueka-studio #kv-world .kv-object-list{display:grid;gap:4px;max-height:310px;overflow:auto}
+#krueka-studio #kv-world .kv-object{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;text-align:left;align-items:center;gap:6px}
+#krueka-studio #kv-world .kv-object span:nth-child(2){overflow:hidden;text-overflow:ellipsis}
+#krueka-studio #kv-world .kv-object small{color:#d1ddec}
+#krueka-studio #kv-world .kv-canvas{overflow:auto;overscroll-behavior:contain;max-height:min(55vh,520px);border-radius:8px;background:#0a121c}
+#krueka-studio #kv-world #kv-inspector{border:0;margin:0;padding:8px 0 0}
+#krueka-studio #kv-world #kv-color{height:40px;padding:3px}
+#krueka-studio #kv-world .kv-playing{display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:10px 12px;background:#3f2a35;color:#fff4f7;border-radius:8px 8px 0 0}
+#krueka-studio #kv-world #kv-play-frame{display:block;width:100%;height:clamp(410px,64vh,730px);border:1px solid #4e657c;border-radius:0 0 8px 8px;background:#101929}
+#krueka-studio #kv-world #kv-notice:empty{display:none}
+#krueka-studio #kv-world :focus-visible{outline:2px solid #adefe2;outline-offset:2px}
+@container (min-width:790px){
+ #krueka-studio #kv-world .kv-desk{grid-template-columns:minmax(135px,1fr) minmax(380px,3.1fr) minmax(165px,1.12fr);grid-template-areas:"objects stage inspector" "resources resources resources"}
+}

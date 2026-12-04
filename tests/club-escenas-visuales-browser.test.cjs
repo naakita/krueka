@@ -1,5 +1,5 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),vm=require('node:vm');
-const {chromium}=require('playwright');
+const {chromium}=require('playwright-core');
 const root=path.resolve(__dirname,'..'),fixture=fs.readFileSync(path.join(__dirname,'studio-classroom-browser.test.cjs'),'utf8');
 const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]);
 (async()=>{
@@ -7,7 +7,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
  fs.writeFileSync(file,fs.readFileSync(path.join(root,'club-krueka.html'),'utf8').replace('<head>','<head><base href="file://'+root+'/">'+setup));
  const browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--no-zygote','--disable-dev-shm-usage']});
  try{
-  const page=await browser.newPage({viewport:{width:1280,height:850}});
+  const page=await browser.newPage({viewport:{width:1366,height:768}});
   page.setDefaultTimeout(8500);
   const errors=[],network=[];page.on('pageerror',e=>errors.push(e.message));
   await page.route(/^https?:/,r=>{network.push(r.request().url());return r.abort();});
@@ -16,10 +16,9 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
   await page.locator('[data-creative-path=juegos]').click();
   assert.ok(await page.locator('[data-creative-kit=pabellon-juego]').isVisible());
-  await page.getByRole('button',{name:'Cerrar',exact:true}).last().click();
-  await page.locator('[data-creative-start=escena-visual]').click();
+  await page.locator('[data-creative-kit=escena-visual]').click();
   await page.locator('#kv-world').waitFor();
-  const frame=page.frameLocator('#ks-frame');
+  const frame=page.frameLocator('#kv-play-frame');
   assert.equal(await page.locator('#ks-frame').getAttribute('sandbox'),'allow-scripts');
   const id=await page.evaluate(()=>StudioIA.projectId);
   const tile=(x,y)=>page.locator('[data-cell="'+x+','+y+'"]');
@@ -27,7 +26,22 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await tile(2,5).getByText('●',{exact:true}).waitFor();
   await tile(2,5).click();await tile(2,4).click();
   await tile(2,4).getByText('●',{exact:true}).waitFor();
-  await tile(2,4).click();
+  const peg=page.locator('[data-kv-object]').filter({hasText:'Moneda'}).last();
+  await peg.click();
+  assert.equal(await peg.getAttribute('aria-pressed'),'true');
+  assert.equal(await tile(2,4).evaluate(el=>el.classList.contains('kv-selected')),true);
+  assert.equal(await page.locator('#kv-x').inputValue(),'3');
+  await peg.press('f');
+  assert.equal(await page.locator('#kv-zoom-reset').textContent(),'175%');
+  await page.locator('#kv-zoom-reset').click();
+  assert.equal(await page.locator('#kv-zoom-reset').textContent(),'100%');
+  assert.ok((await page.locator('#kv-grid').boundingBox()).width>420);
+  await page.locator('#kv-x').fill('5');
+  await page.locator('#kv-y').fill('5');
+  await page.locator('#kv-apply-piece').click();
+  await page.getByText('Esa casilla está ocupada.',{exact:false}).waitFor();
+  await page.locator('#kv-x').fill('3');
+  await page.locator('#kv-y').fill('5');
   await page.locator('#kv-name').fill('Moneda extra');
   await page.locator('#kv-color').fill('#d49600');
   await page.locator('#kv-apply-piece').click();
@@ -41,13 +55,26 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.locator('[data-kv-amount=exit]').fill('0');
   await page.locator('#kv-apply-rules').click();
   await page.locator('[data-kv-tab=test]').click();
+  const savedBefore=await page.evaluate(()=>JSON.stringify(StudioIA.files));
   await page.locator('#kv-play').click();
+  assert.equal(await page.locator('#kv-play-frame').getAttribute('sandbox'),'allow-scripts');
+  assert.equal(await page.locator('#kv-grid').count(),0);
+  assert.equal(await page.locator('#kv-save').isEnabled(),false);
   await frame.locator('#score').getByText(/Puntos: 0/).waitFor();
   async function step(direction,n){for(let i=0;i<n;i++)await frame.locator('[data-dir=Arrow'+direction+']').click();}
-  await step('Up',3);await step('Right',9);
+  await page.waitForFunction(()=>document.activeElement?.id==='kv-play-frame');
+  await page.keyboard.press('ArrowUp');
+  await step('Up',2);await step('Right',9);
   await frame.locator('#msg').getByText('¡Ganaste!',{exact:true}).waitFor();
   await frame.locator('#reset').click();
   assert.match(await frame.locator('#score').textContent(),/Puntos: 0/);
+  await page.locator('#kv-stop').click();
+  assert.equal(await page.locator('#kv-play-frame').count(),0);
+  assert.equal(await page.evaluate(()=>JSON.stringify(StudioIA.files)),savedBefore);
+  await page.locator('#kv-play').click();
+  await frame.locator('#score').getByText(/Puntos: 0/).waitFor();
+  await page.locator('[data-kv-tab=scene]').click();
+  assert.equal(await page.locator('#kv-play-frame').count(),0);
   await page.locator('#kv-save').click();
   await page.getByText(/Proyecto guardado. Buscalo/).waitFor();
   await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
@@ -56,9 +83,14 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.locator('#kv-world').waitFor();
   assert.match(await tile(2,4).getAttribute('aria-label'),/Moneda extra/);
   assert.equal(await page.evaluate(()=>StudioKits.read(StudioIA.files).rules.find(r=>r.when==='exit').amount),0);
-  await page.setViewportSize({width:390,height:820});
-  assert.ok(await page.locator('#kv-grid').isVisible());
-  assert.ok(await page.evaluate(()=>document.getElementById('krueka-studio').scrollWidth<=innerWidth+1));
+  for(const width of [390,320]){
+   await page.setViewportSize({width,height:820});
+   assert.ok(await page.locator('#kv-grid').isVisible());
+   assert.ok(await page.evaluate(()=>document.getElementById('krueka-studio').scrollWidth<=innerWidth+1));
+   await page.locator('#kv-play').click();
+   await frame.locator('#score').getByText(/Puntos: 0/).waitFor();
+   await page.locator('#kv-stop').click();
+  }
   await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST02');});
   await page.locator('#ks-projects').click();
   assert.equal(await page.locator('[data-project="'+id+'"]').count(),0);
