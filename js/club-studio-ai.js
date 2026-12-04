@@ -285,7 +285,7 @@ const StudioIA={__loaded:true,
     panel.querySelector('#ks-delete-file').onclick=()=>this.deleteFile();
     panel.querySelector('#ks-device').onclick=e=>{const mobile=panel.classList.toggle('ks-mobile');e.target.textContent=mobile?'💻 Computadora':'📱 Celular'};
     panel.querySelector('#ks-play-space').onclick=e=>{const playing=panel.classList.toggle('ks-play-only');e.target.textContent=playing?'Volver al taller':'Ampliar juego';if(document.getElementById('ks-code').classList.contains('on'))this.toggleCode();};
-    panel.querySelector('#ks-fullscreen').onclick=()=>{const f=panel.querySelector('#ks-frame');if(f.requestFullscreen)f.requestFullscreen().catch(()=>this.say('sys','Este navegador no admite pantalla completa.'))};
+    panel.querySelector('#ks-fullscreen').onclick=()=>{const f=panel.querySelector(panel.classList.contains('kc-world-viewport')?'.ks-right':'#ks-frame');if(f.requestFullscreen)f.requestFullscreen().catch(()=>this.say('sys','Este navegador no admite pantalla completa.'))};
     panel.querySelector('#ks-repair').onclick=()=>{this.setMode('build');this.draft=this.errors.length?'Corregí este error conservando el resto del proyecto: '+this.errors[this.errors.length-1].slice(0,800):'Revisá el juego y corregí problemas de movimiento, controles o puntuación. Explicá qué cambiaste.';panel.querySelector('#ks-prompt').value=this.draft;this.changed()};
     panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>this.showTab(b.dataset.tab));
     panel.querySelector('#ks-editor').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target;const start=t.selectionStart;t.setRangeText('  ',start,t.selectionEnd,'end');t.dispatchEvent(new Event('input'))}});

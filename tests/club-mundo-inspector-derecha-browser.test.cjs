@@ -38,6 +38,10 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.ok(await page.locator('#kc-world-viewer-tools #ks-code-btn').count());
   await page.locator('#kc-world-viewer-tools > summary').click();
   assert.equal(await page.locator('#kc-world-viewer-tools #ks-code-btn').isVisible(),true);
+  await page.locator('#kc-world-viewer-tools #ks-fullscreen').click();
+  await page.waitForFunction(()=>document.fullscreenElement?.classList.contains('ks-right'));
+  assert.ok(await transport.isVisible());
+  await page.evaluate(()=>document.exitFullscreen());
   await page.locator('#kc-world-viewer-tools > summary').click();
 
   for(const width of [1366,1280]){
