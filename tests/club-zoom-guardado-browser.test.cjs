@@ -86,7 +86,7 @@ const fileNames=['first','second'];
   await mobile.getByRole('button',{name:'Acercar zona'}).tap();
   assert.equal(await mobile.locator('#kr-view-level').textContent(),'125%');
   assert.ok(await mobile.locator('.kr-inspect-view').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Controles sin desbordar');
-  await phone.locator('#k3d-play').click();await mobile.getByRole('button',{name:/Editar escena/}).waitFor();
+  await phone.locator('#k3d-play').click();await mobile.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   assert.ok(await mobile.getByRole('button',{name:'Mover vista'}).isDisabled());
   assert.deepEqual(errors,[]);
   console.log('PASS: zoom, pan, reset, keyboard/touch, old engine, failed/retried save, reopen in clean context and separate student.');

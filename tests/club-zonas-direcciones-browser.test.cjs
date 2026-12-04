@@ -48,7 +48,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   // Travel in both senses on every bridge. Raise speed using the same rules
   // code path, and remove obstacles only from a temporary preview, not cloud.
   await page.evaluate(()=>{const c=StudioKits.read(StudioIA.files);StudioIA.files['game-config.js']=StudioKits.configFile({...c,objects:[],speed:9});StudioIA.playCurrent();});
-  await frame.getByRole('button',{name:/Editar escena/}).waitFor();
+  await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   await arena.focus();
   async function move(key,expected){await page.keyboard.down(key);try{await hud.getByText(expected).waitFor({timeout:12000});}finally{await page.keyboard.up(key);}}
   await move('ArrowUp',/Zona 2 \/ 5 · Zona up/);

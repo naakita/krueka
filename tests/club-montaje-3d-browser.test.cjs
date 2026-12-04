@@ -65,7 +65,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.locator('#k3d-apply-part').click();
   await placeStep();
   await dialog.getByRole('button',{name:'Colocar y probar'}).click();
-  await page.frameLocator('#ks-frame').getByRole('button',{name:'Editar escena',exact:false}).waitFor();
+  await page.frameLocator('#ks-frame').locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   await page.getByText(/Explorador del bosque colocado/).waitFor();
   const scene=page.locator('#k3d-scene-panel');
   assert.equal((await objects()).filter(o=>o.type==='character').length,2);
@@ -149,7 +149,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.equal(await config(),beforeCancel,'Escribir no guarda hasta Aplicar');
   await inline.getByLabel('Color',{exact:true}).fill(unchangedColor);
   await page.locator('#k3d-play').click();
-  await page.frameLocator('#ks-frame').getByRole('button',{name:'Editar escena',exact:false}).waitFor();
+  await page.frameLocator('#ks-frame').locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   await page.locator('#k3d-save').click();
   await page.getByText(/Proyecto y piezas guardados/).waitFor();
   await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
@@ -234,7 +234,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await zonePicker.getByRole('option',{name:/Mi segundo ambiente/}).waitFor({state:'attached'});
   await page.locator('#k3d-play').click();
   const game=page.frameLocator('#ks-frame');
-  await game.getByRole('button',{name:'Editar escena',exact:false}).waitFor();
+  await game.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   await game.locator('#arena').focus();
   await page.keyboard.down('ArrowUp');
   await hud.getByText(/Zona 2 \/ 2/).waitFor({timeout:15000});

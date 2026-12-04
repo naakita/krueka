@@ -7,12 +7,93 @@ if(window.StudioIA&&window.StudioIA.__loaded)return;
 // anterior; solo el bridge de la revisión activa confirma que terminó de abrirse.
 let previewTransition=null,previewRevision=0;
 const samePreview=(a,b)=>!!a&&!!b&&a.html===b.html&&a.project===b.project&&a.page===b.page;
+// The same transport buttons drive the sandboxed world; the project is not reloaded.
+function setWorldViewer(frame,active,revision){
+ const panel=frame.closest?.('#krueka-studio'),bar=panel?.querySelector('.ks-previewbar'),legacy=panel?.querySelector('#kc-preview-legacy');
+ const rail=panel?.querySelector('#kc-world-viewer-tools'),transport=panel?.querySelector('#kc-world-transport');
+ if(!bar||!legacy||!rail||!transport)return;
+ panel.classList.toggle('kc-world-viewport',active);
+ rail.hidden=!active;transport.hidden=!active;
+ frame.dataset.worldRevision=active?revision:'';
+ const target=active?rail:bar;
+ if(legacy.parentElement!==target)target.append(legacy);
+ const wide=panel.querySelector('#kc-world-wide'),wideTarget=active?panel.querySelector('#kc-world-wide-dock'):legacy;
+ if(wide&&wideTarget&&wide.parentElement!==wideTarget)wideTarget.append(wide);
+ const consoleDock=panel.querySelector('.ks-console'),consoleTarget=active?rail:bar.parentElement;
+ if(consoleDock&&consoleDock.parentElement!==consoleTarget)consoleTarget.append(consoleDock);
+ if(active)for(const b of transport.querySelectorAll('button'))b.disabled=true;
+}
+function worldPreviewUI(){
+ const bridge=document.currentScript,revision=bridge.getAttribute('data-krueka-preview-revision');
+ if(!revision)return;
+ document.addEventListener('DOMContentLoaded',()=>{
+  const stage=document.querySelector('.stage'),mode=document.getElementById('mode'),pause=document.getElementById('pause'),restart=document.getElementById('restart');
+  const arena=document.getElementById('arena');
+  if(!stage||!arena||![mode,pause,restart].every(b=>b?.tagName==='BUTTON'))return;
+  document.body.classList.add('kr-full-stage');
+  const header=document.querySelector('main>header'),hud=document.querySelector('.toolbar'),camera=document.querySelector('.kr-inspect-view');
+  const buttons={mode,pause,restart};
+  for(const b of Object.values(buttons))b.hidden=true;
+  for(const el of [header,hud,camera,document.querySelector('.kr-view-help'),document.getElementById('kr-world-overview'),document.getElementById('controls'),document.getElementById('status'),document.querySelector('.kr3d-dialogue')]){
+   if(el)stage.append(el);
+  }
+  const rotation=stage.querySelector('.camera');if(camera&&rotation)camera.append(rotation);
+  if(camera){
+   for(const [id,label,icon] of [['kr-view-pan','Mover vista','✥'],['kr-view-reset','Centrar','◎'],['kr-view-overview','Mapa de zonas','▦']]){
+    const b=document.getElementById(id);if(b){b.setAttribute('aria-label',label);b.title=label;b.textContent=icon;}
+   }
+  }
+  let previous='';
+  const sync=()=>{
+   const state={editing:mode.textContent.includes('Jugar'),paused:pause.textContent.includes('Continuar'),pauseDisabled:pause.disabled};
+   document.body.dataset.krEditing=String(state.editing);
+   const value=JSON.stringify(state);if(value===previous)return;previous=value;
+   parent.postMessage({type:'krueka-world-controls',revision,...state},'*');
+  };
+  const observer=new MutationObserver(sync);
+  for(const b of [mode,pause])observer.observe(b,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+  addEventListener('message',e=>{
+   const data=e.data;
+   if(e.source!==parent||data?.type!=='krueka-world-action'||data.revision!==revision||!Object.hasOwn(buttons,data.action))return;
+   buttons[data.action].click();sync();
+   if(data.action!=='restart'&&!mode.textContent.includes('Jugar'))arena.focus();
+  });
+  sync();
+ },{once:true});
+}
+const worldStageStyle=`
+body.kr-full-stage{margin:0;overflow:hidden}
+.kr-full-stage main{max-width:none!important;padding:0!important;margin:0!important}
+.kr-full-stage .stage{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none}
+.kr-full-stage #arena{width:100%;height:100%!important;min-height:0;display:block}
+.kr-full-stage .badge,.kr-full-stage .kr-view-help,.kr-full-stage .kr-inspect-view>b,.kr-full-stage header small{display:none}
+.kr-full-stage [hidden]{display:none!important}
+.kr-full-stage .stage>header,.kr-full-stage .stage>.toolbar{position:absolute;left:10px;top:8px;right:53px;margin:0;pointer-events:none;color:#fff;text-shadow:0 1px 4px #000}
+.kr-full-stage .stage>header h1{font-size:clamp(14px,2.2vw,18px);margin:0;padding:4px 7px;border-radius:7px;background:#101928e8}
+.kr-full-stage .stage>.toolbar{top:39px;justify-content:flex-start;gap:5px}
+.kr-full-stage #hud,.kr-full-stage #renderer{white-space:normal;min-width:0;flex:0 1 auto;background:#101928e8;padding:3px 6px;border-radius:5px}
+.kr-full-stage .toolbar button{pointer-events:auto;padding:3px 6px;min-height:30px}
+.kr-full-stage .kr-inspect-view{position:absolute;top:8px;right:8px;max-height:calc(100% - 16px);overflow:auto;display:flex!important;flex-direction:column;flex-wrap:nowrap!important;align-items:center;gap:4px;margin:0!important;padding:4px 3px;border-radius:8px;background:#0c1528e8;scrollbar-width:thin}
+.kr-full-stage .kr-inspect-view button,.kr-full-stage .camera button{flex:0 0 auto;width:34px;min-width:34px!important;min-height:32px!important;padding:0;font-size:16px;border-radius:7px}
+.kr-full-stage .kr-inspect-view output{flex:none;min-width:0;font-size:10px}
+.kr-full-stage .kr-inspect-view input{flex:none;writing-mode:vertical-lr;direction:rtl;width:22px!important;height:60px!important;margin:0!important}
+.kr-full-stage .camera{position:static;display:flex;flex-direction:column;gap:4px}
+.kr-full-stage #kr-world-overview:not([hidden]){position:absolute;top:8px;right:53px;width:min(330px,calc(100% - 66px));max-height:calc(100% - 16px);overflow:auto;z-index:4}
+.kr-full-stage #controls{position:absolute;left:8px;bottom:24px;max-height:calc(100% - 140px);overflow:auto;flex-direction:column;margin:0;gap:3px;scrollbar-width:thin}
+.kr-full-stage[data-kr-editing=true] #controls{display:none}
+.kr-full-stage #controls button{min-width:32px;min-height:34px;padding:4px 7px}
+.kr-full-stage #status,.kr-full-stage .kr3d-dialogue{position:absolute;left:8px;right:51px;bottom:4px;margin:0!important;min-height:0;font-size:11px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none}
+.kr-full-stage .kr3d-dialogue{bottom:65px;text-align:center;background:#122639e8!important}
+@media(min-width:650px) and (pointer:fine){.kr-full-stage #controls{opacity:.62}.kr-full-stage #controls:hover,.kr-full-stage #controls:focus-within{opacity:1}}
+@media(pointer:coarse){.kr-full-stage .kr-inspect-view button,.kr-full-stage .camera button,.kr-full-stage #controls button{width:44px;min-width:44px!important;min-height:44px!important}.kr-full-stage #kr-world-overview:not([hidden]){right:62px;max-width:calc(100% - 70px)}}
+`;
 function beginPreview(studio,state,request){
   const revision='preview-'+(++previewRevision).toString(36);
   state.active={...request,revision};state.pending=null;
   studio.errors=[];studio.renderErrors();
+  setWorldViewer(state.frame,request.html.includes('data-krueka-world-viewport'),revision);
   if(state.frame.dataset)state.frame.dataset.riberaAssetTarget=request.html.includes('const mountOfficialArt=function mountOfficialArt')?'yes':'no';
-  try{state.frame.srcdoc=request.html.replace('<script data-krueka-preview-bridge>','<script data-krueka-preview-bridge data-krueka-preview-revision="'+revision+'">');}
+  try{state.frame.srcdoc=request.html.replace('<script data-krueka-preview-bridge>','<script data-krueka-preview-bridge data-krueka-preview-revision="'+revision+'">').replace('<script data-krueka-world-viewport>','<script data-krueka-world-viewport data-krueka-preview-revision="'+revision+'">');}
   catch(error){state.active=null;throw error;}
   // Reubicar el iframe al abrir Programación puede cancelar su primer evento.
   // Si no contesta, dejá pasar sólo la última revisión, nunca recargues sin cambios.
@@ -178,8 +259,8 @@ const StudioIA={__loaded:true,
           <div class="ks-work"><section id="ks-create" class="ks-tool" hidden></section><section id="ks-learn" class="ks-tool" hidden></section><section id="ks-ai"><div id="ks-ai-status" class="ks-notice" role="status"></div><div id="ks-usage" class="ks-usage"></div><div class="ks-modes"><button class="ks-btn ks-mode" data-mode="plan" aria-pressed="false">Planear</button><button class="ks-btn ks-mode" data-mode="build" aria-pressed="true">Construir</button><button id="ks-repair" class="ks-btn">Reparar</button><span id="ks-model" class="ks-model"></span></div><div id="ks-chat" class="ks-chat" role="log" aria-label="Conversación de este proyecto" aria-live="polite"></div><form id="ks-form" class="ks-compose"><label for="ks-prompt">Tu idea o el próximo cambio</label><textarea id="ks-prompt" maxlength="1200" placeholder="Agregá enemigos que se muevan. Conservá los controles y las reglas actuales." required></textarea><div class="ks-actions"><span id="ks-compose-tip" class="ks-tip">Un pedido, un cambio, una prueba.</span><button id="ks-send" class="ks-btn primary" type="submit">Enviar →</button></div></form></section></div>
         </section>
         <section class="ks-right">
-          <div class="ks-previewbar"><strong class="ks-preview-label">Tu juego</strong><select id="ks-preview-file" aria-label="Página para probar"></select><button id="ks-refresh" class="ks-btn">↻ Probar</button><button id="ks-code-btn" class="ks-btn">Código</button><button id="ks-device" class="ks-btn">📱 Celular</button><button id="ks-play-space" class="ks-btn">Ampliar juego</button><button id="ks-fullscreen" class="ks-btn" title="Pantalla completa" aria-label="Pantalla completa">⛶</button></div>
-          <div class="ks-preview"><iframe id="ks-frame" sandbox="allow-scripts" title="Vista previa del proyecto"></iframe><div id="ks-code" class="ks-code"><aside><div class="ks-file-actions"><button id="ks-add-file" class="ks-btn" title="Crear archivo">＋</button><button id="ks-delete-file" class="ks-btn" title="Eliminar archivo">−</button></div><div id="ks-files" class="ks-files"></div></aside><textarea id="ks-editor" class="ks-editor" aria-label="Código del archivo seleccionado" spellcheck="false"></textarea></div></div>
+          <div class="ks-previewbar"><div id="kc-preview-legacy"><strong class="ks-preview-label">Tu juego</strong><select id="ks-preview-file" aria-label="Página para probar"></select><button id="ks-refresh" class="ks-btn">↻ Probar</button><button id="ks-code-btn" class="ks-btn">Código</button><button id="ks-device" class="ks-btn">📱 Celular</button><button id="ks-play-space" class="ks-btn">Ampliar juego</button><button id="ks-fullscreen" class="ks-btn" title="Pantalla completa" aria-label="Pantalla completa">⛶</button></div><div id="kc-world-transport" role="group" aria-label="Controles de la partida" hidden><button type="button" class="ks-btn" data-world-action="mode" disabled>▶ Jugar</button><button type="button" class="ks-btn" data-world-action="pause" disabled>Pausar</button><button type="button" class="ks-btn" data-world-action="restart" disabled>Reiniciar</button></div></div>
+          <div class="ks-preview"><div id="kc-world-wide-dock"></div><details id="kc-world-viewer-tools" hidden><summary>Herramientas</summary></details><iframe id="ks-frame" sandbox="allow-scripts" title="Vista previa del proyecto"></iframe><div id="ks-code" class="ks-code"><aside><div class="ks-file-actions"><button id="ks-add-file" class="ks-btn" title="Crear archivo">＋</button><button id="ks-delete-file" class="ks-btn" title="Eliminar archivo">−</button></div><div id="ks-files" class="ks-files"></div></aside><textarea id="ks-editor" class="ks-editor" aria-label="Código del archivo seleccionado" spellcheck="false"></textarea></div></div>
           <details class="ks-console"><summary id="ks-console-title">Consola · sin errores</summary><pre id="ks-errors">Probá tu juego. Los errores aparecerán acá.</pre></details>
         </section>
       </main>`;
@@ -187,6 +268,10 @@ const StudioIA={__loaded:true,
     panel.querySelector('#ks-close').onclick=()=>this.close();
     panel.querySelector('#ks-save-btn').onclick=()=>this.save();
     panel.querySelector('#ks-refresh').onclick=()=>this.playCurrent();
+    panel.querySelectorAll('[data-world-action]').forEach(button=>button.onclick=()=>{
+     const frame=panel.querySelector('#ks-frame'),revision=frame?.dataset.worldRevision;
+     if(revision&&!frame.classList.contains('off'))frame.contentWindow?.postMessage({type:'krueka-world-action',revision,action:button.dataset.worldAction},'*');
+    });
     panel.querySelector('#ks-code-btn').onclick=()=>this.toggleCode();
     panel.querySelector('#ks-projects').onclick=()=>this.showProjects();
     panel.querySelector('#ks-new').onclick=()=>this.showKits();
@@ -200,7 +285,7 @@ const StudioIA={__loaded:true,
     panel.querySelector('#ks-delete-file').onclick=()=>this.deleteFile();
     panel.querySelector('#ks-device').onclick=e=>{const mobile=panel.classList.toggle('ks-mobile');e.target.textContent=mobile?'💻 Computadora':'📱 Celular'};
     panel.querySelector('#ks-play-space').onclick=e=>{const playing=panel.classList.toggle('ks-play-only');e.target.textContent=playing?'Volver al taller':'Ampliar juego';if(document.getElementById('ks-code').classList.contains('on'))this.toggleCode();};
-    panel.querySelector('#ks-fullscreen').onclick=()=>{const f=panel.querySelector('#ks-frame');if(f.requestFullscreen)f.requestFullscreen().catch(()=>this.say('sys','Este navegador no admite pantalla completa.'))};
+    panel.querySelector('#ks-fullscreen').onclick=()=>{const f=panel.querySelector(panel.classList.contains('kc-world-viewport')?'.ks-right':'#ks-frame');if(f.requestFullscreen)f.requestFullscreen().catch(()=>this.say('sys','Este navegador no admite pantalla completa.'))};
     panel.querySelector('#ks-repair').onclick=()=>{this.setMode('build');this.draft=this.errors.length?'Corregí este error conservando el resto del proyecto: '+this.errors[this.errors.length-1].slice(0,800):'Revisá el juego y corregí problemas de movimiento, controles o puntuación. Explicá qué cambiaste.';panel.querySelector('#ks-prompt').value=this.draft;this.changed()};
     panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>this.showTab(b.dataset.tab));
     panel.querySelector('#ks-editor').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target;const start=t.selectionStart;t.setRangeText('  ',start,t.selectionEnd,'end');t.dispatchEvent(new Event('input'))}});
@@ -342,6 +427,7 @@ const StudioIA={__loaded:true,
   buildPreview(path,game=null,officialArt=false){
     let files=path==='index.html'&&window.ClubTalleres?.readingFiles?ClubTalleres.readingFiles(this.files):this.files;
     if(path==='index.html'&&typeof game==='string')files={...files,'game.js':game};
+    const stockWorld=officialArt&&path==='index.html'&&window.Studio3D?.canUpgradePieceEngine?.(files['game.js'])&&window.StudioKits?.read?.(files)?.kind==='explore3d';
     if(path==='index.html'&&window.Studio3D?.previewFiles)files=Studio3D.previewFiles(files,officialArt);
     let html=files[path]||'<h1>Archivo no encontrado</h1>',base=this.dirname(path),self=this;
     html=html.replace(/<link\b([^>]*?)href=["']([^"']+)["']([^>]*)>/gi,(m,a,href,b)=>{
@@ -357,7 +443,8 @@ const StudioIA={__loaded:true,
     const world=officialArt&&path==='index.html'&&window.StudioKits?.read?.(files)?.kind==='explore3d';
     const wideWorld=world?'<style data-krueka-world-stage>main:has(>.stage>#arena){max-width:none;padding:6px 8px}main:has(>.stage>#arena)>header h1{font-size:clamp(16px,2.2vw,22px);margin:0}main:has(>.stage>#arena)>header small{display:none}main:has(>.stage>#arena)>.toolbar{margin:3px 0;min-height:30px}main:has(>.stage>#arena) .toolbar button,main:has(>.stage>#arena)>header button{padding:5px 9px}main:has(>.stage>#arena)>.kr-inspect-view{margin:3px 0}main:has(>.stage>#arena)>#status{margin:5px 0;min-height:0}.stage:has(>#arena){border-radius:8px}.stage>#arena{height:clamp(245px,calc(100vh - 154px),840px)}@media(max-width:580px){.stage>#arena{height:clamp(245px,calc(100vh - 178px),570px)}}<\/style>':'';
     const policy='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; connect-src \'none\'; font-src data:; base-uri \'none\'; form-action \'none\'">';
-    if(wideWorld&&/<\/head>/i.test(html))html=html.replace(/<\/head>/i,m=>wideWorld+m);
+    if(stockWorld&&/<\/head>/i.test(html))html=html.replace(/<\/head>/i,m=>'<style>'+worldStageStyle+'</style><script data-krueka-world-viewport>('+worldPreviewUI.toString()+')();<\/script>'+m);
+    else if(wideWorld&&/<\/head>/i.test(html))html=html.replace(/<\/head>/i,m=>wideWorld+m);
     if(/<head\b[^>]*>/i.test(html))return html.replace(/<head\b[^>]*>/i,m=>m+policy+bridge);
     return policy+bridge+html;
   },
@@ -380,6 +467,17 @@ const StudioIA={__loaded:true,
   onMessage(e){
     if(e.source!==document.getElementById('ks-frame')?.contentWindow||!e.data)return;
     if(e.data.type==='krueka-preview-ready'){previewReady(this,e);return;}
+    if(e.data.type==='krueka-world-controls'){
+     const frame=document.getElementById('ks-frame');
+     if(!frame.dataset.worldRevision||frame.dataset.worldRevision!==e.data.revision)return;
+     const root=document.getElementById('kc-world-transport');if(!root)return;
+     const action=name=>root.querySelector('[data-world-action="'+name+'"]');
+     action('mode').textContent=e.data.editing===true?'▶ Jugar':'✎ Editar escena';
+     action('pause').textContent=e.data.paused===true?'Continuar':'Pausar';
+     action('mode').disabled=false;action('restart').disabled=false;
+     action('pause').disabled=e.data.editing===true||e.data.pauseDisabled===true;
+     return;
+    }
     if(e.data.type==='krueka-resolve-camera-zone'){
       const cfg=StudioKits.read(this.files),zone=e.data.zone;
       if(!this.cloudReady||this.busy||cfg?.kind!=='explore3d'||!Number.isSafeInteger(zone)||zone<0||zone>(cfg.zones?.length??0))return;

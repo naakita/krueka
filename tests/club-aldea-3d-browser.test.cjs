@@ -38,7 +38,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await assertTitle();
   assert.equal((await page.evaluate(placed)).color,'#94abb2');
   await page.locator('#k3d-play').click();
-  await world.getByRole('button',{name:/Editar escena/}).waitFor();
+  await world.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   assert.deepEqual(errors,[]);
   console.log('PASS: reto, vista 3D, personalización, ubicación, guardado privado, reapertura y juego.');
  }finally{await browser.close();fs.rmSync(temp,{recursive:true,force:true});}

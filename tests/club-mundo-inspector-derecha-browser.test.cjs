@@ -17,12 +17,40 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.locator('#krueka-studio.kc-world-stage').waitFor();
   const frame=page.frameLocator('#ks-frame'),canvas=frame.locator('#arena'),level=frame.locator('#kr-view-level');
   await level.waitFor();
+  const bar=page.locator('.ks-previewbar'),transport=bar.locator('#kc-world-transport');
+  const button=id=>transport.locator('[data-world-action="'+id+'"]');
+  await page.waitForFunction(()=>!document.querySelector('[data-world-action=mode]').disabled);
+  assert.deepEqual(await transport.locator('button').allTextContents(),['▶ Jugar','Pausar','Reiniciar']);
+  assert.equal(await button('pause').isDisabled(),true);
+  assert.equal(await frame.locator('#mode').isVisible(),false);
+  const source=await page.locator('#ks-frame').getAttribute('srcdoc');
+  await button('mode').click();await button('mode').getByText('Editar escena',{exact:false}).waitFor();
+  await button('pause').click();await button('pause').getByText('Continuar',{exact:true}).waitFor();
+  await button('pause').click();await button('pause').getByText('Pausar',{exact:true}).waitFor();
+  await page.keyboard.press('ArrowUp');await page.keyboard.press('Space');
+  assert.match(await button('mode').textContent(),/Editar escena/);
+  await button('pause').click();await button('pause').getByText('Continuar',{exact:true}).waitFor();
+  await button('restart').click();await button('mode').getByText('Jugar',{exact:false}).waitFor();
+  assert.equal(await page.locator('#ks-frame').getAttribute('srcdoc'),source);
+  const camera=frame.locator('.stage > .kr-inspect-view');
+  assert.equal(await camera.isVisible(),true);
+  assert.equal(await camera.evaluate(el=>getComputedStyle(el).flexDirection),'column');
+  assert.ok(await page.locator('#kc-world-viewer-tools #ks-code-btn').count());
+  await page.locator('#kc-world-viewer-tools > summary').click();
+  assert.equal(await page.locator('#kc-world-viewer-tools #ks-code-btn').isVisible(),true);
+  await page.locator('#kc-world-viewer-tools #ks-fullscreen').click();
+  await page.waitForFunction(()=>document.fullscreenElement?.classList.contains('ks-right'));
+  assert.ok(await transport.isVisible());
+  await page.evaluate(()=>document.exitFullscreen());
+  await page.locator('#kc-world-viewer-tools > summary').click();
+
   for(const width of [1366,1280]){
    await page.setViewportSize({width,height:624});
    await page.waitForFunction(()=>document.querySelector('#krueka-studio .ks-right').getBoundingClientRect().width>innerWidth*.75);
    const win=await wing.boundingBox(),scene=await preview.boundingBox(),stage=await canvas.boundingBox();
    assert.ok(scene.x+scene.width<win.x,'El inspector está a la derecha y no tapa el lienzo');
    assert.ok(stage.width>=width*.74&&stage.height>=300,'El lienzo consume la mayor parte del espacio');
+   const host=await page.locator('#ks-frame').boundingBox();assert.ok(stage.height>=host.height-3,'El campo ocupa todo el alto del visor');
   }
   await page.setViewportSize({width:1366,height:624});
   const checksum=()=>page.evaluate(()=>JSON.stringify(StudioIA.files));
@@ -60,6 +88,16 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.getByRole('button',{name:'Volver al inspector',exact:true}).click();
   assert.equal(await wing.isVisible(),true);
   assert.deepEqual(errors,[]);
+  const phone=await browser.newPage({viewport:{width:390,height:812},hasTouch:true,isMobile:true});
+  await phone.route(/^https?:/,r=>r.abort());await phone.goto('file://'+entry);
+  await phone.waitForFunction(()=>window.KruekaStudioAccess?.ready);
+  await phone.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+  await phone.locator('[data-creative-path=juegos]').click();await phone.locator('#kc-game-new-world').click();
+  const mobileFrame=phone.frameLocator('#ks-frame'),zoomIn=mobileFrame.getByRole('button',{name:'Acercar zona'});
+  await zoomIn.waitFor();const touch=await zoomIn.boundingBox();assert.ok(touch.width>=44&&touch.height>=44);
+  await zoomIn.tap();assert.equal(await mobileFrame.locator('#kr-view-level').textContent(),'125%');
+  assert.ok(await mobileFrame.locator('body').evaluate(e=>e.scrollWidth<=innerWidth+1));
+  await phone.close();
   console.log('PASS: ancho horizontal y vertical en dos tamaños; ida/vuelta sin reinicio; inspector derecho con juego visible; agregar vehículo; móvil.');
  }finally{if(browser)await browser.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

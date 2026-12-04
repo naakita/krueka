@@ -51,7 +51,7 @@ const server=http.createServer((req,res)=>{
    const pix=await view.screenshot();drawn.add(crypto.createHash('sha256').update(pix).digest('hex'));
    if(process.env.WORLD_SHOTS)fs.writeFileSync(path.join(process.env.WORLD_SHOTS,k+'.png'),pix);
    await world.getByRole('button',{name:/Jugar/,exact:false}).click();
-   await world.getByRole('button',{name:/Editar escena/}).waitFor({timeout:12000}).catch(async e=>{console.error(k,await p.evaluate(()=>StudioIA.errors),errors);throw e;});
+   await world.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached',timeout:12000}).catch(async e=>{console.error(k,await p.evaluate(()=>StudioIA.errors),errors);throw e;});
   }
   await p.locator('#k3d-zone-template').selectOption('gemtrail');await p.locator('#k3d-zone-add').click();
   await world.locator('#arena[data-kr-world-theme=mine]').waitFor();

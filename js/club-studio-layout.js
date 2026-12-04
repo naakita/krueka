@@ -158,7 +158,7 @@
     if(previewbar){
      const wide=document.createElement('button');wide.type='button';wide.id='kc-world-wide';wide.className='ks-btn';wide.textContent='Vista ancha';wide.hidden=true;
      wide.onclick=()=>update(surface,{focus:surface.focus==='preview'?'split':'preview'},false);
-     previewbar.append(wide);surface.wide=wide;
+     ((panel.classList.contains('kc-world-viewport')?preview.querySelector('#kc-world-wide-dock'):preview.querySelector('#kc-preview-legacy'))||previewbar).append(wide);surface.wide=wide;
     }
    }
    separator.addEventListener('pointerdown',event=>{

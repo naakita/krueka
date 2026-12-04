@@ -52,7 +52,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.ok(await page.locator('#k3d-zone-map').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   // Use the saved 102-zone runtime and move from the origin; no altered geometry.
   await page.setViewportSize({width:1200,height:850});await page.locator('#k3d-play').click();
-  await frame.getByRole('button',{name:/Editar escena/}).waitFor();
+  await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   await canvas.focus();await page.keyboard.down('ArrowUp');
   try{await hud.getByText(/Zona 6 \/ 102/).waitFor({timeout:30000});}finally{await page.keyboard.up('ArrowUp');}
   assert.deepEqual(errors,[]);
