@@ -18,12 +18,40 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const axis=(name)=>handles.locator('[data-axis="'+name+'"]');
   await page.locator('#k3d-quick-add').click();await page.locator('#k3d-new-kind').selectOption('car');await page.locator('#k3d-quick-put').click();
   await page.locator('#k3d-piece-name').fill('Auto de prueba XYZ');
+  const design=page.locator('#k3d-piece-editor [data-car-design]');
+  const model=page.frameLocator('#k3d-piece-model');
+  await model.locator('body[data-piece=car]').waitFor();
+  const modelCanvas=model.locator('canvas'),capture=!!process.env.STUDIO_CAR_SCREENSHOT;
+  const pixels=async previous=>{
+   // Editing a setting can scroll the iframe off screen. Bring it back
+   // before requesting pixels instead of waiting on a throttled frame clock.
+   await modelCanvas.scrollIntoViewIfNeeded();
+   for(let i=0;i<5;i++){
+    const next=await modelCanvas.screenshot({timeout:5000});
+    if(!previous||!next.equals(previous))return next;
+    await new Promise(resolve=>setTimeout(resolve,120));
+   }
+   return previous;
+  };
+  const originalPixels=capture?await pixels():null;
+  await design.getByLabel('Carrocería').selectOption('rally');
+  await design.getByLabel('Llantas').selectOption('bronze');
+  await design.getByLabel('Faros encendidos').uncheck();
+  await design.getByLabel('Acabado de pintura').selectOption('matte');
+  const mattePixels=capture?await pixels(originalPixels):null;
+  if(capture)assert.notDeepEqual(mattePixels,originalPixels,'Los controles cambian el modelo del visor');
+  await design.getByLabel('Acabado de pintura').selectOption('gloss');
+  if(capture){
+   assert.notDeepEqual(await pixels(mattePixels),mattePixels,'El acabado solo cambia el render');
+   await page.screenshot({path:process.env.STUDIO_CAR_SCREENSHOT});
+  }
   await page.locator('#k3d-place-step').click();await page.locator('#k3d-place-x').fill('2');await page.locator('#k3d-place-z').fill('4');await page.locator('#k3d-place-commit').click();
   await page.locator('#k3d-piece-editor').waitFor({state:'detached'});
   await handles.waitFor();await axis('x').waitFor();
   const o=()=>page.evaluate(()=>StudioKits.read(StudioIA.files).objects.find(x=>x.label==='Auto de prueba XYZ'));
   const digest=()=>page.evaluate(()=>StudioIA.files['game-config.js']);
   const stable=await digest(),before=await o();
+  assert.deepEqual(before.appearance,{profile:'rally',finish:'gloss',rims:'bronze',lamps:false});
   const x=await axis('x').boundingBox(),origin=await handles.locator('.kr-handle-axes').boundingBox();
   const dx=x.x+x.width/2-origin.x,dy=x.y+x.height/2-origin.y;
   assert.ok(Math.hypot(dx,dy)>30);
@@ -52,8 +80,13 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
   await page.locator('#ks-projects').click();await page.locator('[data-project="'+ownerProject+'"]').click();
   await page.waitForFunction(()=>StudioKits.read(StudioIA.files)?.objects.some(o=>o.label==='Auto de prueba XYZ'&&o.transform?.sz===1.4));
-  const placed=await o();assert.equal(placed.transform.ry,20);assert.equal(placed.transform.sz,1.4);assert.equal(placed.x,before.x);
+  const placed=await o();assert.equal(placed.transform.ry,20);assert.equal(placed.transform.sz,1.4);assert.equal(placed.x,before.x);assert.deepEqual(placed.appearance,before.appearance);
   await page.locator('#k3d-scene-list [data-k3d-id="'+placed.id+'"]').click();
+  const currentDesign=page.locator('#k3d-inspector [data-car-design]');
+  await currentDesign.getByLabel('Carrocería').selectOption('city');
+  await currentDesign.getByLabel('Acabado de pintura').selectOption('satin');
+  await page.getByRole('button',{name:'Aplicar cambios',exact:true}).click();
+  await page.waitForFunction(()=>StudioKits.read(StudioIA.files)?.objects.some(o=>o.appearance?.profile==='city'&&o.appearance?.finish==='satin'));
   await page.locator('[data-k3d-transform=sx]').fill('1.25');
   await page.getByRole('button',{name:'Escala uniforme desde X'}).click();
   await page.waitForFunction(()=>StudioKits.read(StudioIA.files)?.objects.some(o=>o.label==='Auto de prueba XYZ'&&o.transform?.sx===1.25&&o.transform?.sy===1.25&&o.transform?.sz===1.25));
@@ -63,6 +96,6 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await page.locator('#kc-world-transport [data-world-action=mode]').getByText('Editar escena',{exact:false}).waitFor();
   await handles.waitFor({state:'hidden'});
   assert.deepEqual(errors,[]);
-  console.log('PASS · Drag X, cancel, exact single undo, rotate and scale by axis, save/reopen, reset and play mode.');
+  console.log('PASS · Drag X, cancel, exact single undo, rotate and scale by axis, save/reopen, reset, render presets, persistence and play mode.');
  }finally{if(browser)await browser.close();fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
