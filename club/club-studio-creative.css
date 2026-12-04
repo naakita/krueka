@@ -188,4 +188,7 @@
 #krueka-studio #kv-world :focus-visible{outline:2px solid #adefe2;outline-offset:2px}
 @container (min-width:790px){
  #krueka-studio #kv-world .kv-desk{grid-template-columns:minmax(135px,1fr) minmax(380px,3.1fr) minmax(165px,1.12fr);grid-template-areas:"objects stage inspector" "resources resources resources"}
+ #krueka-studio #kv-world #kv-grid button{aspect-ratio:1.42}
+ #krueka-studio #kv-world .kv-resources{display:flex;align-items:center;gap:8px 15px;flex-wrap:wrap}
+ #krueka-studio #kv-world .kv-resources :is(.kv-pal,details){margin:0}
 }

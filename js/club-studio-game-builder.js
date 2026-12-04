@@ -250,7 +250,7 @@ function mounted(studio,el,raw){
     frame.focus();frame.contentWindow?.postMessage({type:'krueka-preview-play'},'*');
    }
   },{once:true});
-  frame.srcdoc=studio.buildPreview('index.html',null,true).replace(/<\/head>/i,'<style>main:has(#arena){max-width:min(780px,112vh);margin-inline:auto}</style></head>');
+  frame.srcdoc=studio.buildPreview('index.html',null,true).replace(/<\/head>/i,'<style>main:has(#arena){max-width:min(780px,90vh);margin-inline:auto}</style></head>');
  }else if(part==='scene'){
   const selected=c.objects.find(o=>o.id===studio.visualSelected);
   const typesHTML=Object.entries(types).map(([k,t])=>'<button type="button" class="ks-btn" draggable="true" data-kv-tool="'+k+'">'+t.icon+' '+t.label+'</button>').join('');
