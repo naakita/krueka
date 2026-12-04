@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es-PY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Ruta de videojuegos · Club Krueka</title>
+<link rel="stylesheet" href="club/club-videojuegos-ruta.css?v=1">
+</head>
+<body>
+<a class="skip" href="#clases">Ir a las clases</a>
+<header class="top shell"><a href="club-krueka.html#talleres">← Club Krueka</a><a href="#docentes">Guía docente</a></header>
+<main class="shell">
+<section class="hero" aria-labelledby="titulo">
+  <div><p class="kicker">CUADERNO DE TALLER / 01—07</p>
+  <h1 id="titulo">De una regla<br>a tu videojuego.</h1>
+  <p>Un proyecto 2D, siete clases. Diseñá, probá y cambiá una cosa por vez. No hace falta escribir código ni usar IA.</p>
+  <a class="primary" href="#clase-1">Empezar por el portal</a>
+  <a class="plain" href="#clases">Ver las clases ↓</a></div>
+  <figure class="map" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="hero-tile">◆</i><i class="coin-tile">●</i><i class="coin-tile">●</i><i></i><i class="door-tile">◉</i><i></i><i></i><i></i><i></i><i class="coin-tile">●</i><i></i><i></i><i></i><figcaption>ESCENA 01 <span>REGLAS → PRUEBA</span></figcaption></figure>
+</section>
+<nav class="timing" aria-label="Distribución de cada clase">
+<span><b>10</b> min mirar</span><span><b>35</b> min construir</span><span><b>10</b> min probar</span><span><b>5</b> min guardar y explicar</span>
+</nav>
+<section id="clases" aria-labelledby="clases-titulo">
+  <div class="section-head"><h2 id="clases-titulo">Elegí la clase de hoy</h2><p>La guía y el primer laboratorio no piden cuenta. Desde la clase 2 usá tu código de Krueka para guardar en «Mis proyectos».</p></div>
+  <div class="lesson-list">
+  <details class="lesson" id="clase-1" name="ruta" open>
+    <summary><span class="num">01</span><span><small>BÁSICO · REGLA</small><strong>Inventá la regla del portal</strong></span></summary>
+    <div class="inside">
+    <p><b>Herramienta:</b> Laboratorio del portal. El mapa está listo; la regla empieza vacía.</p>
+    <ol><li>Dibujá un portal bloqueado y otro listo. Escribí un aviso para cada caso.</li><li>Antes de abrir el laboratorio escribí: «Cuando ___, si ___, entonces ___; si no, ___». Armá la regla con tu pareja.</li><li>Jugá tres casos: dos monedas y portal; tres monedas fuera; tres monedas y portal. Guardá la regla y los resultados en tu ficha; el laboratorio no los guarda.</li></ol>
+    <p class="proof"><b>Listo cuando:</b> solo ganás en el tercer caso y podés explicar qué activa la regla.</p>
+    <div class="actions"><a class="primary" href="club-krueka-lab-portal.html">Abrir laboratorio</a><a href="assets/club/ficha-portal.pdf" download>Ficha de pareja (PDF)</a></div>
+    </div>
+  </details>
+  <details class="lesson" id="clase-2" name="ruta">
+    <summary><span class="num">02</span><span><small>BÁSICO · MAPA</small><strong>Diseñá un camino que funcione</strong></span></summary>
+    <div class="inside">
+    <p><b>Herramienta:</b> Mis talleres → Videojuegos → Videojuego visual 2D. Si ya estás en el editor, volvé a su pestaña.</p>
+    <ol><li>Creá el proyecto del bosque. Entrá a «Reglas» y reconstruí la regla de la ficha: moneda suma 1 punto; portal gana con 3. Tocá «Aplicar reglas».</li><li>En «Escena», dibujá en papel una ruta; seleccioná el portal que ya existe y movelo a una sola casilla libre.</li><li>Entrá a «Probar». Recorré el camino, juntá las tres monedas y verificá que se pueda ganar. Si no llegás, mové solo una pieza y repetí. Guardá y reabrí.</li></ol>
+    <p class="proof"><b>Listo cuando:</b> el nuevo camino se puede jugar y el portal sigue en su lugar al reabrir.</p>
+    </div>
+  </details>
+  <details class="lesson" id="clase-3" name="ruta">
+    <summary><span class="num">03</span><span><small>BÁSICO · DISEÑO VISUAL</small><strong>Hacé un juego que se entienda</strong></span></summary>
+    <div class="inside">
+    <p><b>Herramienta:</b> Escena → Ambiente, Nombre y Color. ArteLab es opcional para dibujar el cartel; no hace falta importar nada.</p>
+    <ol><li>Abrí tu proyecto. Dibujá una señal de portal y una de peligro: además del color, usá formas o palabras diferentes.</li><li>Usá hasta 15 minutos para editar el arte. En «Escena» elegí un ambiente. Seleccioná el portal y cambiá su color con «Aplicar a la pieza», sin moverlo.</li><li>Mostrá la vista previa a otro jugador. Sin explicarle, pedile que encuentre meta, personaje y monedas. Ajustá un color si no se distingue.</li></ol>
+    <p class="proof"><b>Listo cuando:</b> el compañero distingue el camino y la meta, y las reglas siguen funcionando.</p>
+    </div>
+  </details>
+  <details class="lesson" id="clase-4" name="ruta">
+    <summary><span class="num">04</span><span><small>INTERMEDIO · VARIABLES</small><strong>Convertí monedas en puntos</strong></span></summary>
+    <div class="inside">
+    <p><b>Herramienta:</b> Reglas → «El personaje toca una moneda» y «El personaje entra al portal»; después, «Probar» → «Reiniciar».</p>
+    <ol><li>Anotá la predicción: si cada moneda vale 2, ¿cuántos puntos dan dos y tres monedas?</li><li>Activá la suma de 2 puntos por moneda y fijá la meta en 6. Aplicá las reglas.</li><li>Probá 4 puntos en el portal, 6 puntos en el portal y luego reiniciar. Registrá los puntos antes de guardar.</li></ol>
+    <p class="proof"><b>Listo cuando:</b> 4 no alcanza, 6 gana y reiniciar vuelve a 0.</p>
+    </div>
+  </details>
+  <details class="lesson" id="clase-5" name="ruta">
+    <summary><span class="num">05</span><span><small>INTERMEDIO · DIFICULTAD</small><strong>Un peligro que se puede evitar</strong></span></summary>
+    <div class="inside">
+    <p><b>Herramienta:</b> Escena → Peligro; Reglas → «El personaje toca un peligro».</p>
+    <ol><li>Señalá dónde podría ir un peligro sin bloquear la única ruta a las monedas.</li><li>Mové el peligro que ya viene en el bosque (si no hay, agregá uno). Activá o verificá la regla de restar 1 vida y volver al inicio.</li><li>Probá tocar el peligro y después rodearlo. Si obliga a perder una vida, cambialo de lugar. Guardá la versión jugable.</li></ol>
+    <p class="proof"><b>Listo cuando:</b> el peligro resta una vida y todavía se puede ganar evitándolo.</p>
+    </div>
+  </details>
+  <details class="lesson" id="clase-6" name="ruta">
+    <summary><span class="num">06</span><span><small>AVANZADO · NIVELES</small><strong>Construí un segundo nivel</strong></span></summary>
+    <div class="inside">
+    <p><b>Herramienta:</b> Escena → Otras escenas iniciales → Escena básica. Crea un proyecto distinto; el editor no conecta los niveles automáticamente.</p>
+    <ol><li>Guardá el nivel 1. Usalo como boceto: conservá una parte de su camino y cambiá una decisión. Dibujá el nivel 2 con inicio, portal, dos monedas y un camino alternativo.</li><li>En la escena básica, colocá o mové las piezas del boceto. Configurá +1 punto por moneda y meta 2. Nombralo «Nivel 2».</li><li>Jugá ambos niveles y anotá qué hace al segundo un poco más desafiante. Mostralos por separado desde «Mis proyectos».</li></ol>
+    <p class="proof"><b>Listo cuando:</b> ambos se pueden terminar y podés explicar una decisión de dificultad.</p>
+    </div>
+  </details>
+  <details class="lesson" id="clase-7" name="ruta">
+    <summary><span class="num">07</span><span><small>AVANZADO · PRUEBA Y ENTREGA</small><strong>Que otro lo juegue de verdad</strong></span></summary>
+    <div class="inside">
+    <p><b>Herramienta:</b> Probar, Mis proyectos y la ficha de pareja. El compañero juega en tu pantalla; nunca le prestes tu código.</p>
+    <ol><li>Dejá que otro juegue sin indicarle el camino. Anotá un paso que entendió y otro donde se trabó.</li><li>Corregí una cosa y repetí la misma prueba. Guardá y reabrí; comprobá que el cambio quedó.</li><li>Presentale al profe el juego, la regla y la prueba que hiciste. Escribí una instrucción que use la meta de tu versión y diga que hay que entrar al portal.</li></ol>
+    <p class="proof"><b>Listo cuando:</b> podés mostrar qué cambiaste y cómo comprobaste que mejoró. No hay publicación pública automática.</p>
+    </div>
+  </details>
+  </div>
+</section>
+<details id="docentes" class="teachers">
+<summary>Guía docente · qué mostrar y qué observar</summary>
+<p>Usá el mismo proyecto hasta la clase 5; en la clase 6 abrí un segundo proyecto sin borrar el primero. Comenzá cada clase mostrando una sola acción. Después, que las parejas dibujen o escriban qué esperan antes de probar. Cambien de roles a mitad de la práctica.</p>
+<p><b>Para corregir sin dar la respuesta:</b> «¿Qué esperabas? ¿Qué pasó? ¿Qué vas a cambiar?». Pedí que prueben el caso que falla y uno que ya funcionaba. Antes de avanzar, cada pareja hace una demostración breve sin que le digas qué botón tocar. Si algo falla, vuelven a su última versión jugable y cambian una sola cosa.</p>
+<p><b>Equipos modestos:</b> comenzá en 2D, sin instalación. Antes de clase, abrí el laboratorio y hacé un guardado y reapertura con un perfil de prueba. Si falla internet, imprimí la ficha: durante el taller, una persona mueve la ficha y otra aplica las reglas. El sonido, 3D y otros motores quedan como extensión, no como requisito.</p>
+<p><b>Referencia docente:</b> <a href="https://www.coursera.org/learn/videojuegos-capstone#modules" target="_blank" rel="noopener noreferrer">proyecto final de videojuegos de la UAB</a>. Tomamos su enfoque de modificar, probar y presentar un proyecto base. Las actividades de esta ruta son originales; los alumnos no necesitan abrir ni inscribirse en Coursera.</p>
+</details>
+</main>
+<footer class="shell foot"><a href="club-krueka.html#talleres">Volver al Club</a><span>Una clase, una decisión que podés explicar.</span></footer>
+<script>
+'use strict';
+function openLesson(){const id=location.hash.slice(1);if(/^clase-[1-7]$/.test(id)){const d=document.getElementById(id);if(d){d.open=true;d.scrollIntoView({block:'start'});}}}
+addEventListener('hashchange',openLesson);openLesson();
+</script>
+</body>
+</html>

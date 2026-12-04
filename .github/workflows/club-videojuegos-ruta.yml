@@ -1,0 +1,30 @@
+name: Club · Ruta de videojuegos
+on:
+  pull_request:
+    paths:
+      - 'club-krueka-videojuegos.html'
+      - 'club-krueka-lab-portal.html'
+      - 'club/club-videojuegos-ruta.css'
+      - 'assets/club/ficha-portal.pdf'
+      - 'club-krueka.html'
+      - 'js/club-studio-creative.js'
+      - 'js/club-studio-game-builder.js'
+      - 'tests/club-videojuegos-ruta*.test.cjs'
+      - 'tests/club-lab-portal.test.cjs'
+      - '.github/workflows/club-videojuegos-ruta.yml'
+permissions:
+  contents: read
+jobs:
+  ruta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test tests/club-lab-portal.test.cjs tests/club-videojuegos-ruta.test.cjs
+      - run: npm install --prefix "$RUNNER_TEMP/club-browser" --ignore-scripts playwright-core@1.56.1
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-videojuegos-ruta-browser.test.cjs

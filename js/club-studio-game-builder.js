@@ -216,7 +216,7 @@ function mounted(studio,el,raw){
  const identity=(studio.sid?.()||'')+'|'+studio.projectId;
  if(studio.visualIdentity!==identity){studio.visualIdentity=identity;studio.visualTab='scene';studio.visualPick='coin';studio.visualSelected='';studio.visualNotice='';}
  const part=studio.visualTab||'scene';
- el.innerHTML='<section id="kv-world" class="ks-settings"><header><small>CLUB KRUEKA / VIDEOJUEGOS</small><h2>Tu juego visual</h2><p>Armá la escena, elegí qué pasa y jugá para comprobarlo. No necesitás IA.</p></header>'+
+ el.innerHTML='<section id="kv-world" class="ks-settings"><header><small>CLUB KRUEKA / VIDEOJUEGOS</small><h2>Tu juego visual</h2><p>Armá la escena, elegí qué pasa y jugá para comprobarlo. No necesitás IA. <a href="club-krueka-videojuegos.html" target="_blank" rel="noopener noreferrer">Ver la ruta de clases ↗</a></p></header>'+
   '<nav class="ks-scene-actions" aria-label="Etapas de creación"><button type="button" class="ks-btn" data-kv-tab="scene">1. Escena</button><button type="button" class="ks-btn" data-kv-tab="rules">2. Reglas</button><button type="button" class="ks-btn" data-kv-tab="test">3. Probar</button><button type="button" class="ks-btn" id="kv-save">Guardar proyecto</button></nav>'+
   '<div id="kv-panel"></div><p id="kv-notice" role="status"></p></section>';
  const panel=el.querySelector('#kv-panel'),msg=el.querySelector('#kv-notice');
