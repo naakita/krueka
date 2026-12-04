@@ -11,6 +11,9 @@ on:
       - 'js/club-studio-game-builder.js'
       - 'tests/club-videojuegos-ruta*.test.cjs'
       - 'tests/club-lab-portal.test.cjs'
+      - 'tests/club-web-sin-instalar.test.cjs'
+      - 'ejemplos/ruta-trigo.html'
+      - 'ejemplos/ruta-trigo/juego.css'
       - '.github/workflows/club-videojuegos-ruta.yml'
 permissions:
   contents: read
@@ -25,6 +28,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: node --test tests/club-lab-portal.test.cjs tests/club-videojuegos-ruta.test.cjs
+      - run: node --test tests/club-lab-portal.test.cjs tests/club-videojuegos-ruta.test.cjs tests/club-web-sin-instalar.test.cjs
       - run: npm install --prefix "$RUNNER_TEMP/club-browser" --ignore-scripts playwright-core@1.56.1
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-videojuegos-ruta-browser.test.cjs
