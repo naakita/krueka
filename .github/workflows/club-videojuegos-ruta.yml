@@ -11,6 +11,8 @@ on:
       - 'js/club-studio-game-builder.js'
       - 'tests/club-videojuegos-ruta*.test.cjs'
       - 'tests/club-lab-portal.test.cjs'
+      - 'tests/club-escenas-visuales-browser.test.cjs'
+      - 'club/club-studio-creative.css'
       - 'tests/club-web-sin-instalar.test.cjs'
       - 'ejemplos/ruta-trigo.html'
       - 'ejemplos/ruta-trigo/juego.css'
@@ -31,3 +33,4 @@ jobs:
       - run: node --test tests/club-lab-portal.test.cjs tests/club-videojuegos-ruta.test.cjs tests/club-web-sin-instalar.test.cjs
       - run: npm install --prefix "$RUNNER_TEMP/club-browser" --ignore-scripts playwright-core@1.56.1
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-videojuegos-ruta-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-escenas-visuales-browser.test.cjs
