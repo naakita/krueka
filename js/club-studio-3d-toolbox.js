@@ -816,6 +816,15 @@ function scenePanel(studio,section,cfg){
    if(![...Object.values(inputs),...transforms.querySelectorAll('input')].every(input=>input.reportValidity()))return;
    const patch=Object.fromEntries(Object.entries(inputs).map(([key,el])=>[key,el.type==='number'?el.valueAsNumber:el.value]));
    move({...patch,...readPieceTransform(transforms,o),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
+  }),btn('Escala uniforme desde X',()=>{
+   const x=transforms.querySelector('[data-k3d-transform=sx]');if(!x.reportValidity())return;
+   const v=x.valueAsNumber;
+   move({transform:Studio3D.cleanPieceTransform({...o.transform,sx:v,sy:v,sz:v})},'✓ Escala uniforme aplicada.');
+  }),btn('Altura Y a cero',()=>{
+   move({transform:Studio3D.cleanPieceTransform({...o.transform,y:0})},'✓ Altura Y restablecida.');
+  }),btn('Restablecer giro y escala',()=>{
+   const transform=Studio3D.cleanPieceTransform({y:o.transform?.y});
+   move({transform},'✓ Giro y escala restablecidos. Se conservó la posición.');
   }),btn('Duplicar',()=>add(o,true)),btn('Quitar',()=>{
    ui.props=false;update({...cfg,objects:cfg.objects.filter(other=>other.id!==o.id)},null,'✓ Objeto quitado. Podés deshacer.');
   }));
@@ -1194,6 +1203,15 @@ function focusPieceInspector(studio,id){
  if(props){props.open=true;props.scrollIntoView({block:'nearest'});}
  else document.getElementById('k3d-scene-panel')?.scrollIntoView({block:'nearest'});
 }
-window.Krueka3DToolbox={editSelection:focusPieceInspector,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
+async function applyAxis(studio,id,key,value){
+ const cfg=read({},studio),o=cfg.objects.find(piece=>piece.id===id);
+ const field=Studio3D.pieceTransformGroups.flatMap(([,fields])=>fields).find(([name])=>name===key);
+ if(!o||!field||typeof value!=='number'||!Number.isFinite(value)||value<field[2]||value>field[3]){
+  throw Error('El eje o el valor no es válido para esta pieza.');
+ }
+ const patch=key==='x'||key==='z'?{[key]:value}:{transform:Studio3D.cleanPieceTransform({...o.transform,[key]:value})};
+ await commitScene(studio,{...cfg,objects:cfg.objects.map(piece=>piece.id===id?{...piece,...patch}:piece)},id);
+}
+window.Krueka3DToolbox={editSelection:focusPieceInspector,applyAxis,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
 install();
 })();
