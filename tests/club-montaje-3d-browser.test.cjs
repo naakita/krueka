@@ -141,11 +141,14 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.equal(live.files['index.html'],start.files['index.html']);
   if(process.env.STUDIO_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.STUDIO_SCREENSHOT_DIR,'montaje-3d.png')});
   await page.locator('#k3d-edit').click();
-  assert.ok(await dialog.locator('#k3d-piece-color').isVisible());
+  const inline=page.locator('#k3d-inspector');
+  assert.ok(await inline.getByLabel('Color',{exact:true}).isVisible());
+  assert.equal(await dialog.count(),0,'La edición existente no cubre el mundo');
   const beforeCancel=await config();
-  await dialog.locator('#k3d-piece-color').fill('#00cc99');
-  await closeDialog();
-  assert.equal(await config(),beforeCancel,'Cancelar descarta la edición');
+  const unchangedColor=await inline.getByLabel('Color',{exact:true}).inputValue();
+  await inline.getByLabel('Color',{exact:true}).fill('#00cc99');
+  assert.equal(await config(),beforeCancel,'Escribir no guarda hasta Aplicar');
+  await inline.getByLabel('Color',{exact:true}).fill(unchangedColor);
   await page.locator('#k3d-play').click();
   await page.frameLocator('#ks-frame').getByRole('button',{name:'Editar escena',exact:false}).waitFor();
   await page.locator('#k3d-save').click();

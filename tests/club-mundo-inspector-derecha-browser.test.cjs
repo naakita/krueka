@@ -1,0 +1,65 @@
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),vm=require('node:vm');
+const {chromium}=require('playwright-core');
+const root=path.resolve(__dirname,'..'),fixture=fs.readFileSync(path.join(__dirname,'studio-classroom-browser.test.cjs'),'utf8');
+const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]);
+(async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'kr-mundo-viewport-')),entry=path.join(dir,'club.html');
+ fs.writeFileSync(entry,fs.readFileSync(path.join(root,'club-krueka.html'),'utf8').replace('<head>','<head><base href="file://'+root+'/">'+setup));
+ let browser;
+ try{
+  browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--no-zygote','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:1366,height:624}}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route(/^https?:/,r=>r.abort());await page.goto('file://'+entry);
+  await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+  await page.locator('[data-creative-path=juegos]').click();await page.locator('#kc-game-new-world').click();
+  const app=page.locator('#krueka-studio'),wing=app.locator('.ks-left'),preview=app.locator('.ks-right');
+  await page.locator('#krueka-studio.kc-world-stage').waitFor();
+  const frame=page.frameLocator('#ks-frame'),canvas=frame.locator('#arena'),level=frame.locator('#kr-view-level');
+  await level.waitFor();
+  for(const width of [1366,1280]){
+   await page.setViewportSize({width,height:624});
+   await page.waitForFunction(()=>document.querySelector('#krueka-studio .ks-right').getBoundingClientRect().width>innerWidth*.75);
+   const win=await wing.boundingBox(),scene=await preview.boundingBox(),stage=await canvas.boundingBox();
+   assert.ok(scene.x+scene.width<win.x,'El inspector está a la derecha y no tapa el lienzo');
+   assert.ok(stage.width>=width*.74&&stage.height>=300,'El lienzo consume la mayor parte del espacio');
+  }
+  await page.setViewportSize({width:1366,height:624});
+  const checksum=()=>page.evaluate(()=>JSON.stringify(StudioIA.files));
+  const before=await checksum(),frameHandle=await frame.locator('body').elementHandle();
+  await frame.getByRole('button',{name:'Acercar zona'}).click();
+  const zoom=await level.textContent();
+  await page.getByRole('button',{name:'Vista ancha',exact:true}).click();
+  assert.equal(await wing.isVisible(),false);
+  assert.ok((await preview.boundingBox()).width>=1360);
+  assert.equal(await level.textContent(),zoom);
+  await page.getByRole('button',{name:'Volver al inspector',exact:true}).click();
+  assert.equal(await wing.isVisible(),true);
+  assert.equal(await level.textContent(),zoom);
+  assert.ok(await frameHandle.evaluate(e=>e.isConnected),'La vista ancho completo usa el mismo iframe');
+  assert.equal(await checksum(),before);
+  await page.locator('#k3d-quick-add').click();await page.locator('#k3d-new-kind').selectOption('car');await page.locator('#k3d-quick-put').click();
+  const dock=page.locator('#k3d-piece-editor'),details=page.locator('#k3d-piece-name');
+  await details.waitFor();
+  const draftRect=await dock.boundingBox(),cameraRect=await canvas.boundingBox();
+  assert.ok(draftRect.x>cameraRect.x+cameraRect.width,'Editar una pieza no tapa la escena');
+  assert.equal(await page.locator('dialog:modal').count(),0);
+  assert.ok(await preview.isVisible());
+  assert.ok(await dock.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  const sizes=await details.evaluate(e=>[parseFloat(getComputedStyle(e.parentElement).fontSize),parseFloat(getComputedStyle(e).fontSize)]);
+  assert.ok(sizes[0]<=12&&sizes[1]>=13,'Etiquetas compactas, valores legibles');
+  await details.fill('Auto de prueba');
+  await page.locator('#k3d-place-step').click();await page.locator('#k3d-place-x').fill('5');await page.locator('#k3d-place-z').fill('3');await page.locator('#k3d-place-commit').click();
+  await dock.waitFor({state:'detached'}); assert.ok(await page.evaluate(()=>StudioKits.read(StudioIA.files).objects.some(o=>o.label==='Auto de prueba')));
+  await page.setViewportSize({width:390,height:812});
+  await page.getByRole('button',{name:'Vista ancha',exact:true}).waitFor();
+  assert.equal(await page.locator('[data-kc-axis=rows].ks-main').count(),1);
+  assert.ok(await app.evaluate(e=>e.scrollWidth<=innerWidth+1));
+  await page.getByRole('button',{name:'Vista ancha',exact:true}).click();
+  assert.equal(await wing.isVisible(),false);
+  await page.getByRole('button',{name:'Volver al inspector',exact:true}).click();
+  assert.equal(await wing.isVisible(),true);
+  assert.deepEqual(errors,[]);
+  console.log('PASS: ancho horizontal y vertical en dos tamaños; ida/vuelta sin reinicio; inspector derecho con juego visible; agregar vehículo; móvil.');
+ }finally{if(browser)await browser.close();fs.rmSync(dir,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1;});

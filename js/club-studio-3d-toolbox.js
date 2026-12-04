@@ -278,8 +278,8 @@ function validate(raw){
  const cfg=Studio3D.normalise(raw),map=Studio3D.layout(cfg),objs=cfg.objects;
  const positions=new Map(objs.map(o=>[o.id,map.point(o)]));
  const obstacles=objs.filter(o=>['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type)||o.type.startsWith('village-')&&!['village-field','village-square'].includes(o.type))
-  .map(o=>({...positions.get(o.id),radius:(o.type==='tree'?o.size*.25:o.size*.5)+.3}));
- const blocks=(x,z)=>obstacles.some(o=>Math.abs(x-o.x)<o.radius&&Math.abs(z-o.z)<o.radius);
+  .map(o=>Studio3D.pieceBounds(o,positions.get(o.id))).filter(o=>o.top>.1&&o.bottom<1.35);
+ const blocks=(x,z)=>obstacles.some(o=>Math.abs(x-o.x)<o.hx+.3&&Math.abs(z-o.z)<o.hz+.3);
  if(map.zones.length>16){
   // Los mapas grandes se revisan por partes para no congelar las PC del aula.
   const warnings=['Mapa grande: probá las conexiones jugando. La ruta completa no se verifica automáticamente.'];
@@ -325,18 +325,19 @@ function download(data,name){
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 function exportObj(raw){
- const scene=window.Studio3D.normalise(raw),out=['# Krueka · geometria 3D low-poly · exportacion OBJ (sin animaciones ni texturas)','o Escenario_Krueka'];let index=1;
+ const scene=window.Studio3D.normalise(raw),out=['# Krueka · geometria 3D low-poly · exportacion OBJ (sin animaciones ni texturas)','o Escenario_Krueka'];let index=1,pivot=null;
+ const vertex=p=>{const v=pivot?Studio3D.piecePoint(p,pivot.x,pivot.z,pivot.matrix):p;out.push('v '+v.map(n=>Number(n.toFixed(4))).join(' '));};
  const box=(name,x,y,z,w,h,d)=>{
   out.push('o '+name.replace(/[^a-zA-Z0-9_-]/g,'_'));const v=[
    [x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2],
    [x-w/2,y+h,z-d/2],[x+w/2,y+h,z-d/2],[x+w/2,y+h,z+d/2],[x-w/2,y+h,z+d/2]];
-  for(const p of v)out.push('v '+p.map(n=>Number(n.toFixed(4))).join(' '));
+  for(const p of v)vertex(p);
   for(const f of [[1,2,3,4],[5,8,7,6],[1,5,6,2],[2,6,7,3],[3,7,8,4],[4,8,5,1]])out.push('f '+f.map(i=>i+index-1).join(' '));
   index+=8;
  };
  const pyramid=(name,x,y,z,s,h)=>{
   out.push('o '+name.replace(/[^a-zA-Z0-9_-]/g,'_'));
-  for(const p of [[x-s,y,z-s],[x+s,y,z-s],[x+s,y,z+s],[x-s,y,z+s],[x,y+h,z]])out.push('v '+p.map(n=>Number(n.toFixed(4))).join(' '));
+  for(const p of [[x-s,y,z-s],[x+s,y,z-s],[x+s,y,z+s],[x-s,y,z+s],[x,y+h,z]])vertex(p);
   for(const f of [[1,2,3,4],[1,5,2],[2,5,3],[3,5,4],[4,5,1]])out.push('f '+f.map(i=>i+index-1).join(' '));
   index+=5;
  };
@@ -344,13 +345,14 @@ function exportObj(raw){
  layout.zones.forEach((zone,index)=>box(index?'suelo_zona_'+(index+1):'suelo',zone.x,-.65,zone.z,layout.width,.6,layout.depth));
  for(const o of scene.objects){
   const n=o.id,{x,z}=layout.point(o),s=o.size,h=o.height;
+  pivot=o.transform?{x,z,matrix:Studio3D.pieceMatrix(o.transform)}:null;
   if(o.type==='crystal'){box(n+'_base',x,0,z,s,.15,s);pyramid(n+'_gema',x,.4,z,s*.35,s*.95);}
   else if(o.type==='tree'){box(n+'_tronco',x,0,z,s*.24,h*.45,s*.24);pyramid(n+'_copa',x,h*.2,z,s*.65,h*.9);}
   else if(o.type.startsWith('village-')){
    let part=0;
    const writeMesh=(vertices,faces)=>{
     out.push('o '+n+'_pieza_'+(++part));
-    for(const p of vertices)out.push('v '+p.map(a=>Number(a.toFixed(4))).join(' '));
+    for(const p of vertices)vertex(p);
     for(const face of faces)out.push('f '+face.map(i=>i+index).join(' '));
     index+=vertices.length;
    };
@@ -380,7 +382,7 @@ function exportObj(raw){
 }
 async function characterEngine(studio){
  const candidate=studio.files['game.js'],latest=Studio3D.create()['game.js'];
- if(candidate===latest)return latest;
+ if(candidate===latest||Studio3D.canUpgradePieceEngine(candidate))return latest;
  if(typeof candidate!=='string'||!globalThis.crypto?.subtle)throw Error('Este juego usa un motor distinto. Creá un Mundo 3D nuevo para usar esta herramienta sin cambiar tu código.');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate));
  const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
@@ -389,7 +391,7 @@ async function characterEngine(studio){
 }
 async function commitScene(studio,next,selectedId,upgrade=false){
  const previous=studio.files,code=previous['game.js'],level=previous['game-config.js'],project=studio.projectId,owner=studio.sid?.();
- const game=upgrade||next.zones?.length||next.objects.some(o=>o.type==='character'||o.type.startsWith('village-'))?await characterEngine(studio):null;
+ const game=upgrade||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-'))?await characterEngine(studio):null;
  if(studio.files!==previous||studio.files['game.js']!==code||studio.files['game-config.js']!==level||studio.projectId!==project||studio.sid?.()!==owner)throw Error('Cambió el proyecto. Repetí la acción en el mundo que estás editando.');
  return set(studio,next,selectedId,game);
 }
@@ -576,23 +578,26 @@ function avatarOptions(select){
 }
 const worldPosition=(x,z)=>[6+(x+10)*4.4,6+(z+12)*88/24];
 function pieceEditor(studio,source,{existing=false}={}){
- const app=document.getElementById('krueka-studio');
- if(!app||studio.busy||!studio.cloudReady||app.querySelector('#k3d-piece-editor'))return;
+ const app=document.getElementById('krueka-studio'),dock=app?.querySelector('#ks-create');
+ if(!dock||studio.busy||!studio.cloudReady||app.querySelector('#k3d-piece-editor'))return;
+ const priorFocus=document.activeElement;
+ if(dock.hidden)studio.showTab('create');
+ const wide=app.querySelector('#kc-world-wide[aria-pressed="true"]');if(wide)wide.click();
  const openingProject=studio.projectId,ownership=studio.sid?.(),openingConfig=studio.files['game-config.js'];
- const cfg=read({},studio),dialog=document.createElement('dialog');
+ const cfg=read({},studio),dialog=document.createElement('section');
  const zone=existing?zoneOf(source):activeZone(studio,cfg),local=atZone(cfg,zone);
  if(!existing&&local.length>=MAX){window.alert('Esta zona ya tiene '+MAX+' objetos. Elegí otra zona o quitá uno.');return;}
- dialog.id='k3d-piece-editor';dialog.setAttribute('aria-labelledby','k3d-piece-title');dialog.className='ks-settings';
+ dialog.id='k3d-piece-editor';dialog.setAttribute('aria-labelledby','k3d-piece-title');dialog.className='ks-settings k3d-docked-piece';dialog.setAttribute('role','region');
  dialog.innerHTML='<header><div><div class="ks-section-label" id="k3d-step">1 DE 2 · EDITÁ LA PIEZA</div><h2 id="k3d-piece-title">Editar pieza</h2></div><button type="button" id="k3d-piece-close" class="ks-btn">Cancelar</button></header>'+
   '<section id="k3d-detail-step"><div class="k3d-detail-layout"><div class="k3d-detail-preview"><iframe id="k3d-piece-model" title="Vista 3D de la pieza, independiente del mundo" sandbox="allow-scripts"></iframe><p>Girá la pieza con el mouse, el dedo o los botones.</p></div>'+
   '<div id="k3d-detail-fields"><label>Nombre<input id="k3d-piece-name" maxlength="32" required></label><label>Molde<select id="k3d-piece-type"></select></label><label id="k3d-piece-style-row">Forma del personaje<select id="k3d-piece-style"></select></label>'+
-  '<div class="ks-fields"><label>Color<input id="k3d-piece-color" type="color"></label><label>Tamaño<input id="k3d-piece-size" type="number" min="0.4" max="4" step="any" required></label><label id="k3d-piece-height-row">Altura<input id="k3d-piece-height" type="number" min="0.5" max="5" step="any" required></label></div><small id="k3d-piece-art-note" hidden>Este molde conserva sus colores originales. El color elegido se usa en el modelo liviano. <a href="assets/club/ribera-personajes-1/CREDITOS.txt" target="_blank" rel="noopener">Créditos de los personajes</a>.</small></div></div>'+
+  '<div class="ks-fields"><label>Color<input id="k3d-piece-color" type="color"></label><label>Tamaño base<input id="k3d-piece-size" type="number" min="0.4" max="4" step="any" required></label><label id="k3d-piece-height-row">Altura base<input id="k3d-piece-height" type="number" min="0.5" max="5" step="any" required></label></div><div id="k3d-piece-xyz" class="k3d-transform-fields"></div><small id="k3d-piece-art-note" hidden>Este molde conserva sus colores originales. El color elegido se usa en el modelo liviano. <a href="assets/club/ribera-personajes-1/CREDITOS.txt" target="_blank" rel="noopener">Créditos de los personajes</a>.</small></div></div>'+
   '<div class="k3d-piece-actions"><button type="button" class="ks-btn primary" id="k3d-place-step">Elegir dónde colocar →</button></div></section>'+
   '<section id="k3d-position-step" hidden><p>Tocá el plano para elegir un lugar o ajustá las coordenadas. Nada cambia hasta confirmar.</p>'+
   '<div class="k3d-position-layout"><div id="k3d-placement-map" aria-label="Plano de colocación"></div><div class="k3d-position-fields"><label>Posición X · izquierda/derecha<input id="k3d-place-x" type="number" min="-10" max="10" step="any" required></label><label>Posición Z · adelante/atrás<input id="k3d-place-z" type="number" min="-12" max="12" step="any" required></label><p id="k3d-placement-note" role="status"></p></div></div>'+
   '<div class="k3d-piece-actions"><button type="button" class="ks-btn" id="k3d-piece-edit-back">← Volver a editar</button><button type="button" class="ks-btn" id="k3d-place-commit">Colocar en el mundo</button><button type="button" class="ks-btn primary" id="k3d-place-play">Colocar y probar</button></div></section>'+
   '<p id="k3d-piece-status" role="status"></p>';
- app.append(dialog);
+ dock.prepend(dialog);dock.scrollTop=0;
  const q=name=>dialog.querySelector('#k3d-'+name),frame=q('piece-model'),status=q('piece-status');
  const detail=q('detail-step'),position=q('position-step'),map=q('placement-map');
  const fields={'label':q('piece-name'),'type':q('piece-type'),'avatarStyle':q('piece-style'),'color':q('piece-color'),'size':q('piece-size'),'height':q('piece-height')};
@@ -603,12 +608,14 @@ function pieceEditor(studio,source,{existing=false}={}){
   try{suggested=freeCharacterSpot(local);}catch(e){suggested={x:3,z:4};}
  }
  for(const [id,[name]] of Object.entries(sceneTypes))fields.type.add(new Option(name,id));
- const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),...suggested};
+ const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,...suggested};
  avatarOptions(fields.avatarStyle);
  for(const [key,field] of Object.entries(fields))field.value=draft[key];
  const x=q('place-x'),z=q('place-z');x.value=draft.x;z.value=draft.z;
+ const transforms=q('piece-xyz');transforms.innerHTML=pieceTransformInputs(draft,{includeXZ:false});
+ const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input')];
  const shape=()=>Studio3D.normalise({objects:[{
-  ...draft,type:fields.type.value,label:fields.label.value.trim()||draft.label,
+  ...draft,...readPieceTransform(transforms,draft),type:fields.type.value,label:fields.label.value.trim()||draft.label,
   size:Number.isFinite(fields.size.valueAsNumber)?fields.size.valueAsNumber:draft.size,
   height:Number.isFinite(fields.height.valueAsNumber)?fields.height.valueAsNumber:draft.height,
   avatarStyle:fields.avatarStyle.value,color:fields.color.value
@@ -621,7 +628,7 @@ function pieceEditor(studio,source,{existing=false}={}){
   q('piece-height-row').hidden=['road','crystal','drone'].includes(o.type);
   frame.contentWindow?.postMessage({type:'krueka-piece-model',object:o},'*');
  };
- for(const field of Object.values(fields)){field.addEventListener('input',model);field.addEventListener('change',model);}
+ for(const field of draftInputs){field.addEventListener('input',model);field.addEventListener('change',model);}
  fields.type.onchange=()=>{if(!existing&&fields.label.value===draft.label){draft.label=sceneTypes[fields.type.value][0];fields.label.value=draft.label;model();}};
  frame.dataset.riberaAssetTarget='yes';frame.onload=model;frame.srcdoc=Studio3D.piecePreview(true);
  function mark(text,x,z,tag,color){
@@ -652,13 +659,18 @@ function pieceEditor(studio,source,{existing=false}={}){
   q('step').textContent=placing?'2 DE 2 · UBICÁ LA PIEZA':'1 DE 2 · EDITÁ LA PIEZA';
   if(placing){coords();x.focus();}else{fields.label.focus();model();}
  }
- q('place-step').onclick=()=>{if(Object.values(fields).every(el=>el.closest('[hidden]')||el.reportValidity())&&fields.label.value.trim())go(true);else status.textContent='Revisá el nombre y las medidas de la pieza.';};
+ q('place-step').onclick=()=>{if(draftInputs.every(el=>el.closest('[hidden]')||el.reportValidity())&&fields.label.value.trim())go(true);else status.textContent='Revisá el nombre y las medidas de la pieza.';};
  q('piece-edit-back').onclick=()=>go(false);
- function dismiss(){if(!committing)dialog.close();}
+ function close(restore=false){
+  dialog.remove();
+  if(restore&&priorFocus?.isConnected)priorFocus.focus({preventScroll:true});
+ }
+ function dismiss(){if(!committing)close(true);}
  q('piece-close').onclick=dismiss;
- dialog.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey)e.stopPropagation();});
- dialog.addEventListener('cancel',e=>{if(committing)e.preventDefault();});
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey)e.stopPropagation();
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss();}
+ });
  async function place(play){
   if(committing||!placing||!x.reportValidity()||!z.reportValidity())return;
   if(studio.projectId!==openingProject||studio.sid?.()!==ownership||studio.files['game-config.js']!==openingConfig){status.textContent='El proyecto cambió. Cerrá esta ficha y volvé a abrir la pieza.';return;}
@@ -676,14 +688,29 @@ function pieceEditor(studio,source,{existing=false}={}){
   try{
    studio.builderNotice='✓ '+o.label+' '+(existing?'actualizado.':'colocado en el mundo.');
    await commitScene(studio,next,o.id,newTypes.includes(o.type));
-   dialog.close();if(play)studio.playCurrent();
+   close();if(play)studio.playCurrent();
   }catch(e){studio.builderNotice='';status.textContent=e.message;}
   finally{committing=false;for(const button of dialog.querySelectorAll('button'))button.disabled=false;}
  }
  q('place-commit').onclick=()=>place(false);q('place-play').onclick=()=>place(true);
- dialog.showModal();fields.label.focus({preventScroll:true});
+ fields.label.focus({preventScroll:true});
 }
 
+function pieceTransformInputs(source,{includeXZ=true}={}){
+ return Studio3D.pieceTransformGroups.map(([group,axes])=>'<fieldset class="k3d-transform-group"><legend>'+group+'</legend><div class="k3d-transform-axis">'+axes.filter(([key])=>includeXZ||!['x','z'].includes(key)).map(([key,axis,min,max,initial])=>{
+  const stored=['x','z'].includes(key)?source[key]:source.transform?.[key],value=Number.isFinite(stored)?stored:initial;
+  return '<label><span>'+axis+'</span><input type="number" step="any" min="'+min+'" max="'+max+'" required aria-label="'+group+' '+axis+'" data-k3d-transform="'+key+'" value="'+value+'"></label>';
+ }).join('')+'</div></fieldset>').join('');
+}
+function readPieceTransform(root,source){
+ const transform={...source.transform},position={x:source.x,z:source.z};
+ for(const el of root.querySelectorAll('[data-k3d-transform]')){
+  const key=el.dataset.k3dTransform,value=el.valueAsNumber;
+  if(!Number.isFinite(value)||!el.validity.valid)continue;
+  if(key==='x'||key==='z')position[key]=value;else transform[key]=value;
+ }
+ return {...position,transform:Studio3D.cleanPieceTransform(transform)};
+}
 function scenePanel(studio,section,cfg){
  const id=(studio.sid?.()||'')+'|'+studio.projectId;
  if(id!==panelOwner){panelOwner=id;panelState={group:'all',search:'',grid:true,zoom:1,pane:'3d',moving:false};}
@@ -695,12 +722,12 @@ function scenePanel(studio,section,cfg){
   '<button type="button" class="ks-btn" data-view="map">Plano 2D</button><button type="button" class="ks-btn" data-view="3d">Vista 3D</button>'+
   '<button type="button" class="ks-btn" id="k3d-undo" data-suite-undo>↶ Deshacer</button><button type="button" class="ks-btn" id="k3d-redo" data-suite-redo>↷ Rehacer</button></div>'+
   '<div id="k3d-quick-fields" class="k3d-quick" hidden><label>Objeto nuevo<select id="k3d-new-kind"></select></label><button type="button" class="ks-btn primary" id="k3d-quick-put">Editar pieza</button></div>'+
+  '<details id="k3d-properties"><summary>Propiedades del objeto · XYZ</summary><div id="k3d-inspector"></div></details><p id="k3d-scene-feedback" class="ks-class-note" role="status"></p>'+
   '<div class="ks-fields k3d-filters"><label>Buscar objetos<input type="search" id="k3d-search" placeholder="Ej.: robot"></label><label>Mostrar<select id="k3d-group"><option value="all">Todos los objetos</option></select></label></div>'+
   '<div id="k3d-map-controls" class="k3d-command" hidden><button type="button" id="k3d-grid" class="ks-btn">Cuadrícula</button><button type="button" id="k3d-zoom-out" class="ks-btn" aria-label="Alejar plano">−</button><button type="button" id="k3d-zoom-in" class="ks-btn" aria-label="Acercar plano">＋</button><button type="button" id="k3d-move" class="ks-btn">Mover en el plano</button></div>'+
   '<p id="k3d-map-help" hidden>Marcá un objeto. Para cambiarlo de lugar, activá «Mover en el plano» y tocá una posición. También podés usar X y Z en Propiedades.</p>'+
   '<div id="k3d-map-scroll" hidden><div id="k3d-map" aria-label="Plano del mundo visto desde arriba"></div></div>'+
-  '<div id="k3d-scene-list" class="ks-scene-list" aria-label="Objetos de escena"></div>'+
-  '<details id="k3d-properties"><summary>Propiedades del objeto</summary><div id="k3d-inspector"></div></details><p id="k3d-scene-feedback" class="ks-class-note" role="status"></p>';
+  '<div id="k3d-scene-list" class="ks-scene-list" aria-label="Objetos de escena"></div>';
  section.append(article);
  const q=name=>article.querySelector('#k3d-'+name),map=q('map'),status=q('scene-feedback');
  const btn=(text,onClick)=>{const b=document.createElement('button');b.type='button';b.className='ks-btn';b.textContent=text;b.onclick=onClick;return b;};
@@ -748,7 +775,7 @@ function scenePanel(studio,section,cfg){
   document.getElementById('ks-frame')?.contentWindow?.postMessage({type:'krueka-scene-highlight',id:o.id},'*');
   paint();inspector();
   (fromMap?map:article).querySelector('[data-k3d-id="'+o.id+'"]')?.focus();
-  if(!fromMap)pieceEditor(studio,o,{existing:true});
+  if(!fromMap)q('properties').scrollIntoView({block:'nearest'});
  }
  const place=(node,x,z)=>{node.style.left=((x+10)/20*88+6)+'%';node.style.top=((z+12)/24*88+6)+'%';};
  function paint(){
@@ -773,24 +800,32 @@ function scenePanel(studio,section,cfg){
   const o=selected,fields=document.createElement('div');fields.className='ks-fields';const inputs={};
   function field(name,title,type,min,max){
    const label=document.createElement('label');label.textContent=title;
-   const el=document.createElement(type==='model'?'select':'input');
+   const el=document.createElement(type==='model'||type==='kind'?'select':'input');
    if(type==='model')avatarOptions(el);
+   else if(type==='kind')for(const [key,[name]] of Object.entries(sceneTypes))el.add(new Option(name,key));
    else{el.type=type;if(type==='text'){el.maxLength=32;el.required=true;}if(type==='number'){el.min=min;el.max=max;el.step='any';el.required=true;}}
-   el.value=o[name];inputs[name]=el;label.append(el);fields.append(label);
+   el.value=o[name]??(type==='model'?'robot':'');inputs[name]=el;label.append(el);fields.append(label);return label;
   }
-  field('label','Nombre','text');field('color','Color','color');
-  if(o.type==='character')field('avatarStyle','Modelo del personaje','model');
-  field('x','Posición X','number',-10,10);field('z','Posición Z','number',-12,12);
-  field('size','Tamaño','number',.4,4);field('height','Altura','number',.5,5);
+  field('label','Nombre','text');field('color','Color','color');field('type','Molde','kind');
+  const avatar=field('avatarStyle','Modelo del personaje','model');
+  avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';};
+  field('size','Tamaño base','number',.4,4);field('height','Altura base','number',.5,5);
+  const transforms=document.createElement('div');transforms.className='k3d-transform-fields';transforms.innerHTML=pieceTransformInputs(o);
   const actions=document.createElement('div');actions.className='k3d-command';
   actions.append(btn('Aplicar cambios',()=>{
-   if(!Object.values(inputs).every(input=>input.reportValidity()))return;
+   if(![...Object.values(inputs),...transforms.querySelectorAll('input')].every(input=>input.reportValidity()))return;
    const patch=Object.fromEntries(Object.entries(inputs).map(([key,el])=>[key,el.type==='number'?el.valueAsNumber:el.value]));
-   move({...patch,label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
+   move({...patch,...readPieceTransform(transforms,o),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
   }),btn('Duplicar',()=>add(o,true)),btn('Quitar',()=>{
    ui.props=false;update({...cfg,objects:cfg.objects.filter(other=>other.id!==o.id)},null,'✓ Objeto quitado. Podés deshacer.');
   }));
-  form.append(fields,actions);
+  form.append(fields);
+  if(o.type==='character'&&avatars[o.avatarStyle]?.art){const note=document.createElement('small');note.textContent='Este personaje conserva los colores del molde en WebGL.';form.append(note);}
+  if(['crystal','character','drone'].includes(o.type)){
+   const note=document.createElement('small');note.textContent='La altura, rotación y escala cambian cómo se ve. En el juego, la interacción sigue tomando X y Z.';form.append(note);
+  }
+  form.append(transforms,actions);
+  form.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();actions.firstElementChild.click();}};
  }
  function move(patch,msg){
   if(!selected)return;
@@ -1064,7 +1099,7 @@ function builder(studio,el,cfg){
    studio.playFromZone(zone,game);
   }catch(e){say(e.message);}
  };
- query('edit').onclick=()=>{const o=cfg.objects.find(item=>item.id===studio.selectedSceneObject);if(o)pieceEditor(studio,o,{existing:true});else el.querySelector('#k3d-scene-panel')?.scrollIntoView({block:'nearest'});};
+ query('edit').onclick=()=>focusPieceInspector();
  query('copy-code').onclick=async()=>{
   paste.value=draftCode=JSON.stringify(selected(),null,2);draftOpen=pastePanel.open=true;
   try{await navigator.clipboard.writeText(paste.value);say('Plantilla copiada. Podés editarla o pegarla en otro mundo 3D compatible.');}
@@ -1151,6 +1186,14 @@ function install(){
  }
  window.Studio3D.__toolboxReady=true;return true;
 }
-window.Krueka3DToolbox={editSelection(studio,id){const object=read({},studio).objects.find(o=>o.id===id);if(object)pieceEditor(studio,object,{existing:true});},MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
+function focusPieceInspector(studio,id){
+ if(studio&&id&&studio.selectedSceneObject!==id){
+  const choice=Array.from(document.querySelectorAll('#k3d-scene-list [data-k3d-id]')).find(button=>button.dataset.k3dId===id);if(choice){choice.click();return;}
+ }
+ const props=document.getElementById('k3d-properties');
+ if(props){props.open=true;props.scrollIntoView({block:'nearest'});}
+ else document.getElementById('k3d-scene-panel')?.scrollIntoView({block:'nearest'});
+}
+window.Krueka3DToolbox={editSelection:focusPieceInspector,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
 install();
 })();

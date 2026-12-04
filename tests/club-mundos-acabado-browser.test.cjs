@@ -39,11 +39,9 @@ const server=http.createServer((req,res)=>{
     await meshes.waitFor();
     const pane=await p.evaluate(()=>StudioKits.read(StudioIA.files).objects.find(o=>o.type==='village-market').id);
     await p.evaluate(id=>Krueka3DToolbox.editSelection(StudioIA,id),pane);
-    await p.frameLocator('#k3d-piece-model').locator('#arena[data-ribera-village-draws="mercado"]').waitFor();
-    const dialog=p.locator('#k3d-piece-editor');
-    await dialog.getByLabel('Altura',{exact:true}).fill('2.8');
-    await dialog.getByRole('button',{name:/Elegir dónde colocar/}).click();
-    await dialog.getByRole('button',{name:'Colocar en el mundo'}).click();
+    const inspector=p.locator('#k3d-inspector');
+    await inspector.getByLabel('Altura base',{exact:true}).fill('2.8');
+    await inspector.getByRole('button',{name:'Aplicar cambios'}).click();
     await meshes.waitFor();
     assert.equal(await p.evaluate(id=>StudioKits.read(StudioIA.files).objects.find(o=>o.id===id).height,pane),2.8);
    }

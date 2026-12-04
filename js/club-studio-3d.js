@@ -539,6 +539,7 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
  const hasCity=isolated||cfg.objects.some(o=>o.type==='house'||o.type==='lamp');
  const hasMedieval=isolated||cfg.objects.some(o=>o.type==='pillar'||['village-market','village-keep','village-square'].includes(o.type));
  if(!hasScenery&&!hasCity&&!hasMedieval&&!cast.has(cfg.avatarStyle)&&!cfg.objects.some(o=>o.type==='character'&&cast.has(o.avatarStyle)))return null;
+ const pieceUniform=gl.getUniformLocation(program,'uPieceMatrix'),identityPiece=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
  const transform=gl.getUniformLocation(program,'uAssetTransform'),offset=gl.getUniformLocation(program,'uAssetOffset'),tint=gl.getUniformLocation(program,'uAssetTint'),pose=gl.getUniformLocation(program,'uAssetPose');
  const limit=cfg.quality==='high'?26:18;
  const shade=cfg.lighting==='cryo'?[.76,.87,1]:cfg.lighting==='alert'?[1,.67,.60]:cfg.lighting==='sunset'?[1,.82,.64]:[1,1,1];
@@ -586,6 +587,7 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
  }
  function reset(){
   pending.length=0;castCount=sceneryCount=0;
+  gl.uniformMatrix4fv(pieceUniform,false,identityPiece);
   gl.uniform2f(transform,1,1);gl.uniform2f(offset,0,0);gl.uniform3f(tint,1,1,1);gl.uniform3f(pose,1,0,0);
  }
  function add(kind,p,size,height,color,near,biome){
@@ -599,11 +601,11 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
   const model=models.get(key);if(!model||sceneryCount>=limit)return false;
   sceneryCount++;pending.push({key,model,p,size,height,color});return true;
  }
- function character(key,x,y,z,size,height,angle){
+ function character(key,x,y,z,size,height,angle,matrix){
   if(!cast.has(key)||castCount>=castLimit)return false;
   request(key);
   const model=models.get(key);if(!model)return false;
-  castCount++;pending.push({key,model,p:{x,y,z},size,height,angle});return true;
+  castCount++;pending.push({key,model,p:{x,y,z,matrix},size,height,angle});return true;
  }
  function draw(){
   gl.canvas.dataset.riberaCastDraws=String(castCount);
@@ -616,6 +618,7 @@ function mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocat
    const multiplier=!figure&&color&&/^#[0-9a-f]{6}$/i.test(color)?shade.map((s,i)=>s*(.83+.25*parseInt(color.slice(1+i*2,3+i*2),16)/255)):shade;
    gl.uniform2f(transform,span,vertical);gl.uniform2f(offset,p.x,p.z);gl.uniform3fv(tint,multiplier);
    gl.uniform3f(pose,Math.cos(angle),Math.sin(angle),p.y||0);
+   gl.uniformMatrix4fv(pieceUniform,false,p.matrix||identityPiece);
    gl.bindBuffer(gl.ARRAY_BUFFER,model.v);gl.vertexAttribPointer(positionLocation,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(colorLocation,3,gl.FLOAT,false,24,12);
    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,model.idx);gl.drawElements(gl.TRIANGLES,model.m,gl.UNSIGNED_SHORT,0);
   }
@@ -646,19 +649,19 @@ if(typeof window.addEventListener==='function')window.addEventListener('message'
 });
 function showOfficialArt(game){
  return 'const mountOfficialArt='+mountOfficialArt.toString()+';\n'+game
-  .replace('focus=isolated?Math.max(1.25,model.height*.58):0,','focus=isolated?(avatarProfiles()[model.avatarStyle]?.art?model.height*.52:Math.max(1.25,model.height*.58)):0,')
-  .replace('distance=isolated?Math.max(6,model.height*1.9,model.size*1.8,5.7/(canvas.width/canvas.height)):follow?', 'distance=isolated?(avatarProfiles()[model.avatarStyle]?.art?Math.max(2.9,model.height*1.53,model.height*model.size*1.28/(canvas.width/canvas.height)):Math.max(6,model.height*1.9,model.size*1.8,5.7/(canvas.width/canvas.height))):follow?')
-  .replace('uniform mat4 uVP;', 'uniform vec2 uAssetTransform; uniform vec2 uAssetOffset; uniform vec3 uAssetTint; uniform vec3 uAssetPose; uniform mat4 uVP;')
-  .replace('gl_Position=uVP*vec4(aPosition,1.0);vColor=aColor;vWorld=aPosition;', 'vec3 pos=vec3((aPosition.x*uAssetPose.x+aPosition.z*uAssetPose.y)*uAssetTransform.x+uAssetOffset.x,aPosition.y*uAssetTransform.y+uAssetPose.z,(aPosition.z*uAssetPose.x-aPosition.x*uAssetPose.y)*uAssetTransform.x+uAssetOffset.y);gl_Position=uVP*vec4(pos,1.0);vColor=aColor*uAssetTint;vWorld=pos;')
+  .replace('focus=isolated?Math.max(1.25,model.height*.58):0,','focus=isolated?((model.transform?.y||0)+(avatarProfiles()[model.avatarStyle]?.art?model.height*(model.transform?.sy||1)*.52:Math.max(1.25,model.height*(model.transform?.sy||1)*.58))):0,')
+  .replace('distance=isolated?Math.max(6,model.height*1.9,model.size*1.8,5.7/(canvas.width/canvas.height)):follow?', 'distance=isolated?(avatarProfiles()[model.avatarStyle]?.art?Math.max(2.9,model.height*1.53,model.height*model.size*1.28/(canvas.width/canvas.height))*Math.max(model.transform?.sx||1,model.transform?.sy||1,model.transform?.sz||1):Math.max(6,model.height*1.9,model.size*1.8,5.7/(canvas.width/canvas.height))*Math.max(model.transform?.sx||1,model.transform?.sy||1,model.transform?.sz||1)):follow?')
+  .replace('uniform mat4 uVP;', 'uniform vec2 uAssetTransform; uniform vec2 uAssetOffset; uniform vec3 uAssetTint; uniform vec3 uAssetPose; uniform mat4 uPieceMatrix; uniform mat4 uVP;')
+  .replace('gl_Position=uVP*vec4(aPosition,1.0);vColor=aColor;vWorld=aPosition;', 'vec3 local=vec3((aPosition.x*uAssetPose.x+aPosition.z*uAssetPose.y)*uAssetTransform.x,aPosition.y*uAssetTransform.y,(aPosition.z*uAssetPose.x-aPosition.x*uAssetPose.y)*uAssetTransform.x);vec3 pos=(uPieceMatrix*vec4(local,1.0)).xyz+vec3(uAssetOffset.x,uAssetPose.z,uAssetOffset.y);gl_Position=uVP*vec4(pos,1.0);vColor=aColor*uAssetTint;vWorld=pos;')
   .replace('}else if(m>5.5){','}else if(m>5.5&&m<7.5){')
   .replace('  function matrixMultiply','  const art=mountOfficialArt(gl,program,positionLocation,colorLocation,surfaceLocation,cfg,isolated);\n  if(isolated&&art)canvas.addEventListener("krueka-art-loaded",queueDraw);\n  function matrixMultiply')
   .replace('function objectMesh(o,p){const s=o.size;', "function objectMesh(o,p){const s=o.size;\n      if(gl&&art?.add(o.type,p,s,o.height,o.color,isolated||(editing?(o.zone||0)===viewZone:(o.zone||0)===playerZone),typeof finish==='object'?finish.biome():null))return;")
-  .replace('    style=profiles[style]?.fallback||style;', '    if(profiles[style]?.art&&art?.character(style,x,y,z,s,h*2*profiles[style].scale,angle))return;\n    style=profiles[style]?.fallback||style;')
-  .replace('camera();geometry();', 'camera();if(gl){gl.useProgram(program);const t=gl.getUniformLocation(program,"uAssetTransform"),o=gl.getUniformLocation(program,"uAssetOffset"),c=gl.getUniformLocation(program,"uAssetTint");gl.uniform2f(t,1,1);gl.uniform2f(o,0,0);gl.uniform3f(c,1,1,1);gl.uniform3f(gl.getUniformLocation(program,"uAssetPose"),1,0,0);art?.reset();}geometry();')
+  .replace('    style=profiles[style]?.fallback||style;', '    if(profiles[style]?.art&&art?.character(style,x,y,z,s,h*2*profiles[style].scale,angle,currentPiece?.matrix))return;\n    style=profiles[style]?.fallback||style;')
+  .replace('camera();geometry();', 'camera();if(gl){gl.useProgram(program);const t=gl.getUniformLocation(program,"uAssetTransform"),o=gl.getUniformLocation(program,"uAssetOffset"),c=gl.getUniformLocation(program,"uAssetTint");gl.uniform2f(t,1,1);gl.uniform2f(o,0,0);gl.uniform3f(c,1,1,1);gl.uniform3f(gl.getUniformLocation(program,"uAssetPose"),1,0,0);gl.uniformMatrix4fv(gl.getUniformLocation(program,"uPieceMatrix"),false,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);art?.reset();}geometry();')
   .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
 }
 function stockPreviewGame(game){
- if(game===directionalGame||game===previousDirectionalGame)return directionalGame;
+ if(game===transformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
  if(game===inspectableGame||game===standardGame||game===previousInspectableGame||game===previousStandardGame)return inspectableGame;
  return null;
 }
@@ -1117,7 +1120,7 @@ function previewFiles(files,official=false){
  if(official===true){
   const cfg=StudioKits.read(files),surveyed=improveWorldFinish(enhanceSurvey(stock));
   const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-')||['house','lamp','tree','pillar'].includes(o.type)||o.type==='character'&&officialCast.has(o.avatarStyle))||cfg?.landscape3d==='riverbank'||officialCast.has(cfg?.avatarStyle);
-  return {...files,'game.js':detailed?showOfficialArt(surveyed):surveyed};
+  return {...files,'game.js':detailed?withPieceTransforms(showOfficialArt(surveyed)):withPieceTransforms(surveyed)};
  }
  return game===standardGame||game===previousStandardGame?{...files,'game.js':stock}:files;
 }
@@ -1307,6 +1310,86 @@ function runtimeGrid(base){
   .replace('  reset();(function mountInspectionCamera()', '  mountDialogue();reset();(function mountInspectionCamera()');
 }
 const directionalGame=runtimeGrid(inspectableGame),previousDirectionalGame=runtimeGrid(previousInspectableGame);
+const pieceTransformGroups=[
+ ['Posición',[['x','X',-10,10,0],['y','Y',-5,12,0],['z','Z',-12,12,0]]],
+ ['Rotación (°)',[['rx','X',-360,360,0],['ry','Y',-360,360,0],['rz','Z',-360,360,0]]],
+ ['Escala (×)',[['sx','X',.1,4,1],['sy','Y',.1,4,1],['sz','Z',.1,4,1]]]
+];
+function cleanPieceTransform(raw){
+ const input=raw&&typeof raw==='object'?raw:{},out={};
+ for(const [key,min,max,def] of [['y',-5,12,0],['rx',-360,360,0],['ry',-360,360,0],['rz',-360,360,0],['sx',.1,4,1],['sy',.1,4,1],['sz',.1,4,1]]){
+  if(typeof input[key]!=='number'||!Number.isFinite(input[key]))continue;
+  let value=Math.round(Math.max(min,Math.min(max,input[key]))*1000)/1000;
+  if(key[0]==='r')value%=360;
+  if(value!==def)out[key]=value;
+ }
+ return Object.keys(out).length?out:undefined;
+}
+function normaliseScene(raw,base=mapNormalise){
+ const cfg=base(raw),counts=new Map();let index=0;
+ for(const source of Array.isArray(raw?.objects)?raw.objects:[]){
+  const zone=Number.isInteger(source?.zone)&&source.zone>=0&&source.zone<=cfg.zones.length?source.zone:0;
+  const count=counts.get(zone)||0;if(count>=48)continue;counts.set(zone,count+1);
+  const o=cfg.objects[index++],transform=cleanPieceTransform(source?.transform);
+  if(o&&transform)o.transform=transform;
+ }
+ return cfg;
+}
+function pieceMatrix(t){
+ if(!t)return null;
+ const {y=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1}=t,rad=Math.PI/180;
+ const a=Math.cos(rx*rad),b=Math.sin(rx*rad),c=Math.cos(ry*rad),d=Math.sin(ry*rad),e=Math.cos(rz*rad),f=Math.sin(rz*rad);
+ return [c*e*sx,c*f*sx,-d*sx,0,(b*d*e-a*f)*sy,(b*d*f+a*e)*sy,b*c*sy,0,(a*d*e+b*f)*sz,(a*d*f-b*e)*sz,a*c*sz,0,0,y,0,1];
+}
+function piecePoint(point,x,z,m){
+ if(!m)return point;
+ const a=point[0]-x,b=point[1],c=point[2]-z;
+ return [x+m[0]*a+m[4]*b+m[8]*c,m[1]*a+m[5]*b+m[9]*c+m[13],z+m[2]*a+m[6]*b+m[10]*c];
+}
+function pieceBounds(o,p,m=pieceMatrix(o.transform)){
+ const r=o.size*(o.type==='tree'?.25:.5);
+ if(!m)return {x:p.x,z:p.z,hx:r,hz:r,bottom:0,top:o.height};
+ // Rotate the old simple collision box, not the individual model triangles.
+ const halfHeight=o.height/2,center=piecePoint([p.x,halfHeight,p.z],p.x,p.z,m);
+ const ext=(i)=>Math.abs(m[i])*r+Math.abs(m[i+4])*halfHeight+Math.abs(m[i+8])*r;
+ const ey=ext(1);
+ return {x:center[0],z:center[2],hx:ext(0),hz:ext(2),bottom:center[1]-ey,top:center[1]+ey};
+}
+function withPieceTransforms(game){
+ if(game.includes('function cleanPieceTransform('))return game;
+ const grid=game.includes('const nearbyObjects=');
+ const helpers=[cleanPieceTransform,normaliseScene,pieceMatrix,piecePoint,pieceBounds].map(fn=>fn.toString()).join('\n');
+ return helpers+'\n'+game
+  .replace('normalise(window.KRUEKA_GAME)','normaliseScene(window.KRUEKA_GAME,normalise)')
+  .replace('model=normalise({objects:[e.data.object]}).objects[0]','model=normaliseScene({objects:[e.data.object]},normalise).objects[0]')
+  .replace('  function triangle(a,b,c,color,glow){',`  const objectMatrices=new WeakMap(),collisionBoxes=new WeakMap();
+  let currentPiece=null;
+  function matrixFor(o){
+   if(!o.transform)return null;
+   let m=objectMatrices.get(o);if(!m){m=pieceMatrix(o.transform);objectMatrices.set(o,m);}return m;
+  }
+  function drawPiece(o,p){
+   const matrix=matrixFor(o);if(!matrix){objectMesh(o,p);return;}
+   currentPiece={x:p.x,z:p.z,matrix};
+   try{objectMesh(o,{...p,matrix});}finally{currentPiece=null;}
+  }
+  function triangle(a,b,c,color,glow){
+   if(currentPiece){const {x,z,matrix}=currentPiece;a=piecePoint(a,x,z,matrix);b=piecePoint(b,x,z,matrix);c=piecePoint(c,x,z,matrix);}`)
+  .replace('objectMesh(model,{x:0,z:0});','drawPiece(model,{x:0,z:0});')
+  .replace('}objectMesh(o,p);','}drawPiece(o,p);')
+  .replace('focus=isolated?Math.max(1.25,model.height*.58):0,','focus=isolated?(model.transform?.y||0)+Math.max(1.25,model.height*(model.transform?.sy||1)*.58):0,')
+  .replace('distance=isolated?Math.max(6,model.height*1.9,model.size*1.8,5.7/(canvas.width/canvas.height)):follow?', 'distance=isolated?Math.max(6,model.height*Math.max(model.transform?.sx||1,model.transform?.sy||1,model.transform?.sz||1)*1.9,model.size*Math.max(model.transform?.sx||1,model.transform?.sz||1)*1.8,5.7/(canvas.width/canvas.height)):follow?')
+  .replace(/function blocked\(x,z\)\{[^\n]+/,`function blocked(x,z){return ${grid?'nearbyObjects[playerZone]':'cfg.objects'}.some(o=>{
+    if(!(['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type)||o.type.startsWith('village-')&&!['village-field','village-square'].includes(o.type)))return false;
+    let b=collisionBoxes.get(o);if(!b){b=pieceBounds(o,${grid?'map.point(o)':'{x:o.x,z:worldZ(o)}'},matrixFor(o));collisionBoxes.set(o,b);}
+    return player.y<b.top-.1&&(!o.transform||player.y+1.35>b.bottom)&&Math.abs(x-b.x)<b.hx+.3&&Math.abs(z-b.z)<b.hz+.3;
+  });}`)
+  .replace("const obj=objectPosition(o),p=project([obj.x,o.type==='crystal'?1:o.height/2,obj.z]);","const obj=objectPosition(o),p=project(piecePoint([obj.x,o.type==='crystal'?1:o.height/2,obj.z],obj.x,obj.z,matrixFor(o)));")
+  .replace("const p=project([o.x,o.type==='crystal'?1:o.height/2,worldZ(o)]);","const obj=objectPosition(o),p=project(piecePoint([obj.x,o.type==='crystal'?1:o.height/2,obj.z],obj.x,obj.z,matrixFor(o)));");
+}
+const transformGame=withPieceTransforms(directionalGame);
+function canUpgradePieceEngine(game){return !!stockPreviewGame(game);}
+
 const themes={station:'Estación neón',forest:'Bosque de cristales',island:'Isla flotante'},lights={cryo:'Azul frío',alert:'Alerta roja',sunset:'Atardecer',daylight:'Luz de la mañana'},types={crystal:'Cristal',crate:'Bloque',pillar:'Columna',tree:'Árbol',drone:'Dron',beacon:'Baliza',house:'Casa','village-cottage':'Casa de cal y tejas','village-timber':'Casa de entramado','village-market':'Mercado con toldo','village-mill':'Molino de viento','village-keep':'Castillo de la ribera','village-field':'Campo de trigo','village-square':'Plaza de piedra',car:'Auto decorativo',road:'Camino',wall:'Muro',rock:'Roca',lamp:'Farola',arch:'Arco',mountain:'Montaña',airplane:'Avión decorativo',shield:'Escudo de fantasía',staff:'Vara de luz',character:'Personaje de escena'};
 function create(legacy=false){
   const objects=[[-7,8],[7,7],[-5,2],[6,1],[-7,-5],[7,-8],[0,-7]].map(([x,z],i)=>({id:'crystal-'+i,type:'crystal',label:'Cristal '+(i+1),x,z,size:1,height:1.5,color:'#67e8f9'}));
@@ -1314,20 +1397,20 @@ function create(legacy=false){
   const cfg=mapNormalise({title:'Exploradores 3D',objects});
   return {'index.html':'<!doctype html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exploradores 3D</title><link rel="stylesheet" href="style.css"></head><body><main><header><div><small>KRUEKA · MI MUNDO 3D</small><h1 id="game-title"></h1></div><button id="mode">▶ Jugar</button></header><div class="toolbar"><span id="hud" role="status"></span><span id="renderer"></span><button id="pause">Pausar</button><button id="restart">Reiniciar</button></div><div class="stage"><canvas id="arena" tabindex="0" aria-label="Mundo 3D: arrastrá para girar la vista"></canvas><div class="camera"><button id="rotate-left" aria-label="Girar cámara a la izquierda">↶</button><button id="rotate-right" aria-label="Girar cámara a la derecha">↷</button></div><div class="badge">CREÁ TU PROPIO RECORRIDO</div></div><div id="controls"><button data-key="ArrowLeft" aria-label="Izquierda">←</button><button data-key="ArrowUp" aria-label="Avanzar">↑</button><button data-key="ArrowDown" aria-label="Retroceder">↓</button><button data-key="ArrowRight" aria-label="Derecha">→</button><button data-key="jump">Saltar</button></div><p id="status" role="status"></p></main><script src="game-config.js"><\/script><script src="game.js"><\/script></body></html>',
     'style.css':'*{box-sizing:border-box}body{margin:0;background:#081329;color:#eef6ff;font-family:system-ui,sans-serif;--accent:#67e8f9}main{max-width:1100px;margin:auto;padding:14px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:clamp(22px,3vw,32px);margin:5px 0}small{font-size:10px;letter-spacing:.18em;color:var(--accent)}button{border:1px solid #ffffff30;background:#172338;color:#e9f5ff;border-radius:10px;font:inherit;font-size:12px;padding:10px 13px;cursor:pointer;touch-action:none}#mode{background:var(--accent);color:#102238;font-weight:800;white-space:nowrap}.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;margin:10px 0}#hud{font-weight:750;flex:1;min-width:170px}#renderer{color:#9ab0cd;font-size:10px}.stage{position:relative;border:1px solid #5a7caa66;border-radius:16px;overflow:hidden;box-shadow:0 16px 60px #0004}canvas{display:block;width:100%;height:clamp(300px,56vh,600px);touch-action:none;outline:0}.camera{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}.badge{position:absolute;left:14px;top:14px;pointer-events:none;color:#abc7e1;font-size:9px;letter-spacing:.12em}#controls{display:flex;justify-content:center;gap:6px;margin:12px 0}#controls button{min-width:42px;min-height:42px}#status{font-size:12px;text-align:center;line-height:1.5;color:#a8bdd7;min-height:36px}@media(max-width:480px){main{padding:9px}#renderer{display:none}canvas{height:340px}#controls button{padding:9px 11px}.toolbar button{padding:8px}}',
-    'game-config.js':StudioKits.configFile(cfg),'game.js':legacy===true?inspectableGame:directionalGame,
-    'LEEME.md':'# Exploradores 3D\n\nTema: Escenarios 3D y reglas de un videojuego.\nCapacidad: Construir y probar un recorrido, modificando objetos y ambientación.\nIndicadores: ubico objetos; comparo dos luces; pruebo colisiones y controles; explico una mejora.\n\n1. Elegí Bases y reglas: cambiá luces, escenario y personaje.\n2. Seleccioná un objeto en la escena o en la lista; cambiá X y Z, tamaño y altura.\n3. Probá con Jugar: juntá cristales y llegá al arco del fondo.\n4. Si es difícil, mové un obstáculo o aumentá el tiempo.\n5. Escribí acá qué cambiaste y qué mejoró. Enviá al profe.\n\nLos controles visuales no consultan IA. El Chat puede guardar ideas pendientes de conexión.\n'};
+    'game-config.js':StudioKits.configFile(cfg),'game.js':legacy===true?inspectableGame:transformGame,
+    'LEEME.md':'# Exploradores 3D\n\nTema: Escenarios 3D y reglas de un videojuego.\nCapacidad: Construir y probar un recorrido, modificando objetos y ambientación.\nIndicadores: ubico objetos; comparo dos luces; pruebo colisiones y controles; explico una mejora.\n\n1. Elegí Bases y reglas: cambiá luces, escenario y personaje.\n2. Seleccioná un objeto en la escena o en la lista; cambiá la posición, rotación y escala en X, Y y Z.\n3. Probá con Jugar: juntá cristales y llegá al arco del fondo.\n4. Si es difícil, mové un obstáculo o aumentá el tiempo.\n5. Escribí acá qué cambiaste y qué mejoró. Enviá al profe.\n\nLos controles visuales no consultan IA. El Chat puede guardar ideas pendientes de conexión.\n'};
 }
 function piecePreview(official=false){
  const source="window.KRUEKA_GAME={lighting:'daylight'};const avatarProfiles="+avatarProfiles.toString()+";const normalise="+normalise.toString()+";"+villageMesh.toString()+";("+runtime.toString()+")(true);";
- return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+(official===true?showOfficialArt(improveWorldFinish(source,true)):source)+'<\/script></body></html>';
+ return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+(withPieceTransforms(official===true?showOfficialArt(improveWorldFinish(source,true)):source))+'<\/script></body></html>';
 }
 
 function renderEditor(studio,el,raw){
-  const cfg=mapNormalise(raw),zone=Math.max(0,Math.min(cfg.zones.length,studio.expansionZone||0)),objects=cfg.objects.filter(o=>(o.zone||0)===zone),selected=objects.find(o=>o.id===studio.selectedSceneObject)||objects[0];studio.selectedSceneObject=selected?.id||null;
+  const cfg=normaliseScene(raw),zone=Math.max(0,Math.min(cfg.zones.length,studio.expansionZone||0)),objects=cfg.objects.filter(o=>(o.zone||0)===zone),selected=objects.find(o=>o.id===studio.selectedSceneObject)||objects[0];studio.selectedSceneObject=selected?.id||null;
   const compatibleTypes=studio.files?.['game.js']===create()['game.js']?types:Object.fromEntries(Object.entries(types).filter(([key])=>(key!=='character'&&!['mountain','airplane','shield','staff'].includes(key))||key===selected?.type));
   const options=(entries,value)=>Object.entries(entries).map(([id,label])=>'<option value="'+id+'" '+(id===value?'selected':'')+'>'+esc(label)+'</option>').join('');
   el.innerHTML='<div class="ks-section-label">CONSTRUÍ · ILUMINÁ · JUGÁ</div><h2>Tu mundo 3D</h2><p>Mové objetos, elegí las luces y probá tu recorrido. Estos controles funcionan sin IA.</p><div class="ks-light-grid">'+Object.entries(lights).map(([id,label])=>'<button class="ks-btn ks-light '+id+'" data-light="'+id+'" aria-pressed="'+(id===cfg.lighting)+'"><span></span>'+label+'</button>').join('')+'</div><section class="ks-settings"><h3>Ambientación y reglas</h3><label>Nombre en el juego<input data-scene="title" maxlength="60" value="'+esc(cfg.title)+'"></label><div class="ks-fields"><label>Mundo<select data-scene="theme">'+options(themes,cfg.zones[zone-1]?.theme||cfg.theme)+'</select></label><label>Color del explorador<input data-scene="avatarColor" type="color" value="'+cfg.avatarColor+'"></label><label>Velocidad<input data-scene="speed" type="number" min="2" max="9" step=".5" value="'+cfg.speed+'"></label><label>Vidas<input data-scene="lives" type="number" min="1" max="9" value="'+cfg.lives+'"></label><label>Tiempo (segundos)<input data-scene="seconds" type="number" min="30" max="300" value="'+cfg.seconds+'"></label><label>Cámara<select data-scene="camera">'+options({follow:'Seguir al personaje',orbit:'Vista general'},cfg.camera)+'</select></label><label>Calidad<select data-scene="quality">'+options({low:'Liviana',high:'Más nitidez'},cfg.quality)+'</select></label></div><button id="ks-scene-apply" class="ks-btn primary">Aplicar y probar</button></section><section class="ks-settings" id="ks-scene-objects"><h3>Objetos del mundo · '+objects.length+' / 48</h3><p>Tocá un objeto en la vista de edición o elegilo aquí. X mueve a los lados; Z, adelante y atrás.</p><div class="ks-scene-list">'+objects.map(o=>'<button class="ks-btn" data-object="'+o.id+'" aria-pressed="'+(o.id===selected?.id)+'">'+esc(o.label)+'<small>'+esc(types[o.type])+'</small></button>').join('')+'</div>'+ (selected?'<label>Nombre del objeto<input data-object-field="label" maxlength="32" value="'+esc(selected.label)+'"></label><div class="ks-fields"><label>Tipo<select data-object-field="type">'+options(compatibleTypes,selected.type)+'</select></label>'+[['x','Posición X',-10,10],['z','Posición Z',-12,12],['size','Tamaño',.4,4],['height','Altura',.5,5]].map(([id,label,min,max])=>'<label>'+label+'<input data-object-field="'+id+'" type="number" min="'+min+'" max="'+max+'" step=".5" value="'+selected[id]+'"></label>').join('')+'<label>Color<input data-object-field="color" type="color" value="'+selected.color+'"></label></div><div class="ks-scene-actions"><button id="ks-object-apply" class="ks-btn primary">Guardar objeto</button><button id="ks-object-copy" class="ks-btn">Duplicar</button><button id="ks-object-remove" class="ks-btn">Quitar</button></div>':'<p>Agregá objetos para construir tu recorrido.</p>')+'<div class="ks-scene-add"><select id="ks-object-type" aria-label="Tipo de objeto nuevo">'+options(Object.fromEntries(Object.entries(compatibleTypes).filter(([key])=>key!=='character')),'crystal')+'</select><button id="ks-object-add" class="ks-btn">＋ Agregar objeto</button></div></section><button id="ks-scene-bases" class="ks-btn">Cambiar base de juego</button><p class="ks-tip">Tus cambios se guardan en game-config.js y se pueden deshacer. Aplicar reinicia la vista del juego.</p>';
-  const apply=next=>{if(studio.busy||!studio.cloudReady)return;try{const files=studio.validFiles({...studio.files,'game-config.js':StudioKits.configFile(mapNormalise(next))});studio.checkpoint();studio.files=files;}catch(e){const note=document.getElementById('k3d-zone-message');if(note)note.textContent='No se pudo aplicar: '+e.message;return;}studio.changed();studio.refreshAll();studio.lock(false);};
+  const apply=next=>{if(studio.busy||!studio.cloudReady)return;try{const files=studio.validFiles({...studio.files,'game-config.js':StudioKits.configFile(normaliseScene(next))});studio.checkpoint();studio.files=files;}catch(e){const note=document.getElementById('k3d-zone-message');if(note)note.textContent='No se pudo aplicar: '+e.message;return;}studio.changed();studio.refreshAll();studio.lock(false);};
   el.querySelectorAll('[data-light]').forEach(b=>b.onclick=()=>apply({...cfg,lighting:b.dataset.light}));
   el.querySelector('#ks-scene-apply').onclick=()=>{const next={...cfg};el.querySelectorAll('[data-scene]').forEach(x=>next[x.dataset.scene]=x.type==='number'?Number(x.value):x.value);if(zone){next.zones=cfg.zones.map((item,i)=>i===zone-1?{...item,theme:next.theme}:item);next.theme=cfg.theme;}apply(next);};
   el.querySelectorAll('[data-object]').forEach(b=>b.onclick=()=>{studio.selectedSceneObject=b.dataset.object;window.Studio3D.renderEditor(studio,el,cfg);if(el.querySelector('#k3d-manual'))el.querySelector('#k3d-manual').open=true;document.getElementById('ks-frame')?.contentWindow?.postMessage({type:'krueka-scene-highlight',id:b.dataset.object},'*');});
@@ -1341,7 +1424,7 @@ function renderEditor(studio,el,raw){
   for(const id of ['ks-object-add','ks-object-copy']){const b=el.querySelector('#'+id);if(b){b.dataset.limitReached=String(objects.length>=48);b.disabled=studio.busy||!studio.cloudReady||objects.length>=48;}}
   el.querySelector('#ks-scene-bases').onclick=()=>studio.showKits();
 }
-window.Studio3D={normalise:mapNormalise,layout:worldLayout,cleanRules,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
+window.Studio3D={normalise:normaliseScene,canUpgradePieceEngine,pieceTransformGroups,cleanPieceTransform,pieceMatrix,piecePoint,pieceBounds,layout:worldLayout,cleanRules,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
 StudioKits.catalog.unshift({id:'explore3d',icon:'🧊',title:'Exploradores 3D',tag:'Mundos, luces y objetos',description:'Construí una escena 3D, explorá y abrí el portal.',challenge:'Compará dos luces, mové un obstáculo y explicá cómo cambia el recorrido.'});
 const originalCreate=StudioKits.create.bind(StudioKits),originalArt=StudioKits.art.bind(StudioKits);
 const originalConfig=StudioKits.configFile.bind(StudioKits);
