@@ -1114,13 +1114,137 @@ function improveWorldFinish(game,piece=false){
   float fog=clamp((vDepth-28.0)`);
  return next;
 }
+// Runs in the stock world preview, not in exported games.
+function mountWorldHandles(){
+ const stage=canvas.closest('.stage'),bridge=document.querySelector('script[data-krueka-world-viewport]');
+ if(!stage||!bridge)return null;
+ const revision=bridge.getAttribute('data-krueka-preview-revision');
+ if(!revision)return null;
+ const limits={x:[-10,10,0],y:[-5,12,0],z:[-12,12,0],rx:[-360,360,0],ry:[-360,360,0],rz:[-360,360,0],sx:[.1,4,1],sy:[.1,4,1],sz:[.1,4,1]};
+ const tools={move:['Mover',''],rotate:['Girar','r'],scale:['Escalar','s']};
+ const colors={x:'#fd8484',y:'#a9ed91',z:'#9dc8ff'};
+ const root=document.createElement('div');
+ root.className='kr-world-handles';root.hidden=true;
+ const menu=document.createElement('div');menu.className='kr-handle-modes';menu.setAttribute('role','group');menu.setAttribute('aria-label','Transformar el objeto');
+ const axes=document.createElement('div');axes.className='kr-handle-axes';axes.setAttribute('role','group');axes.setAttribute('aria-label','Ejes del objeto seleccionado');
+ const msg=document.createElement('span');msg.className='kr-handle-note';msg.setAttribute('role','status');msg.setAttribute('aria-live','polite');
+ root.append(menu,axes,msg);stage.append(root);
+ const buttons={},modeButtons={},vectors={},lines={};let active='move',drag=null,waiting=false;
+ const send=(type,value={})=>parent.postMessage({type,revision,...value},'*');
+ const selected=()=>cfg.objects.find(o=>o.id===picked);
+ const current=(o,key)=>key==='x'||key==='z'?o[key]:o.transform?.[key]??limits[key][2];
+ const setMode=(mode,silent=false)=>{
+  if(!Object.hasOwn(tools,mode))return;
+  active=mode;for(const [id,b] of Object.entries(modeButtons))b.setAttribute('aria-pressed',String(id===mode));
+  for(const [axis,b] of Object.entries(buttons)){
+   b.setAttribute('aria-label',tools[mode][0]+' eje '+axis.toUpperCase());
+   b.title=tools[mode][0]+' '+axis.toUpperCase()+' · arrastrá o usá flechas';
+  }
+  if(!silent)send('krueka-gizmo-mode',{mode});
+ };
+ for(const [id,[label]] of Object.entries(tools)){
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.tool=id;
+  b.onclick=()=>{if(!waiting)setMode(id);};menu.append(b);modeButtons[id]=b;
+ }
+ function put(o,key,value){
+  const [low,high]=limits[key],n=Math.round(clamp(value,low,high)*1000)/1000;
+  const obj={...o};
+  if(key==='x'||key==='z')obj[key]=n;else obj.transform=cleanPieceTransform({...o.transform,[key]:n});
+  return {key,value:n,obj};
+ }
+ function finish(cancel=false){
+  if(!drag||waiting)return;
+  const {preview,o,key}=drag;
+  if(cancel||!editing||!preview||Math.abs(preview.value-current(o,key))<.0005){drag=null;msg.textContent=cancel?'Cambio cancelado.':'';return;}
+  waiting=true;
+  send('krueka-gizmo-commit',{id:o.id,key,value:preview.value,view:{x:inspectionX,z:inspectionZ,zoom:inspectionZoom,yaw}});
+ }
+ function axisButton(axis){
+  const b=document.createElement('button');b.type='button';b.textContent=axis.toUpperCase();b.style.setProperty('--kr-axis',colors[axis]);b.dataset.axis=axis;
+  b.onpointerdown=e=>{
+   const o=selected(),v=vectors[axis];if(!editing||waiting||!o||!v||e.button!==0)return;
+   e.preventDefault();e.stopPropagation();b.focus({preventScroll:true});b.setPointerCapture(e.pointerId);
+   const key=tools[active][1]+axis;drag={id:e.pointerId,x:e.clientX,y:e.clientY,o,key,v,tool:active};
+  };
+  b.onpointermove=e=>{
+   if(waiting||drag?.id!==e.pointerId)return;
+   e.preventDefault();
+   const {x,y,v,o,key,tool}=drag,projection=(e.clientX-x)*v.x+(e.clientY-y)*v.y;
+   const amount=tool==='move'?projection/Math.max(v.unit,6):tool==='rotate'?projection:projection*.015;
+   drag.preview=put(o,key,current(o,key)+amount);
+   msg.textContent=tools[tool][0]+' '+axis.toUpperCase()+': '+drag.preview.value;
+  };
+  b.onpointerup=e=>{if(drag?.id===e.pointerId)finish();};
+  b.onpointercancel=e=>{if(drag?.id===e.pointerId)finish(true);};
+  b.onlostpointercapture=e=>{if(drag?.id===e.pointerId&&!waiting)finish(true);};
+  b.onkeydown=e=>{
+   const o=selected(),sign={ArrowLeft:-1,ArrowDown:-1,ArrowUp:1,ArrowRight:1}[e.key];
+   if(e.key==='Escape'&&drag&&!waiting){e.stopPropagation();finish(true);return;}
+   if(!o||!sign||waiting||!editing)return;
+   e.preventDefault();e.stopPropagation();
+   const key=tools[active][1]+axis,step=active==='rotate'?5:active==='scale'?.1:.25;
+   drag={o,key,preview:put(o,key,current(o,key)+sign*step*(e.shiftKey?4:1))};finish();
+  };
+  return b;
+ }
+ for(const axis of ['x','y','z']){
+  const line=document.createElement('span');line.className='kr-handle-line';line.style.background=colors[axis];line.setAttribute('aria-hidden','true');
+  axes.append(line);lines[axis]=line;
+ }
+ for(const axis of ['x','y','z']){const b=axisButton(axis);axes.append(b);buttons[axis]=b;}
+ setMode(active,true);
+ const screen=(point,r)=>{const p=project(point);return p&&{x:p.x*r.width/canvas.width,y:p.y*r.height/canvas.height};};
+ function refresh(){
+  const o=selected();root.hidden=!editing||!o||viewZone!==(o.zone||0);
+  if(root.hidden){if(!waiting)drag=null;return;}
+  if(drag?.id!=null)return;
+  const r=canvas.getBoundingClientRect(),p=map.point(o),base=[p.x,(o.transform?.y||0)+Math.max(.3,o.height*.68*(o.transform?.sy||1)),p.z];
+  const start=screen(base,r);
+  axes.hidden=!start||start.x<22||start.x>r.width-22||start.y<22||start.y>r.height-22;
+  if(axes.hidden)return;
+  axes.style.transform='translate('+Math.round(start.x)+'px,'+Math.round(start.y)+'px)';
+  for(const [i,axis] of ['x','y','z'].entries()){
+   const target=[...base];target[i]+=1;
+   const end=screen(target,r),dx=(end?.x??start.x)-start.x,dy=(end?.y??start.y)-start.y,unit=Math.hypot(dx,dy);
+   const v=unit>=2?{x:dx/unit,y:dy/unit,unit}:{x:i===0?1:i===1?0:-1,y:i===1?-1:0,unit:8};
+   vectors[axis]=v;
+   const reach=r.width<550?50:62;
+   const x=clamp(start.x+v.x*reach,22,r.width-22)-start.x,y=clamp(start.y+v.y*reach,22,r.height-22)-start.y;
+   lines[axis].style.width=Math.hypot(x,y)+'px';lines[axis].style.transform='rotate('+Math.atan2(y,x)+'rad)';
+   buttons[axis].style.transform='translate('+Math.round(x-17)+'px,'+Math.round(y-17)+'px)';
+  }
+ }
+ addEventListener('message',e=>{
+  const d=e.data;
+  if(e.source!==parent||d?.revision!==revision)return;
+  if(d.type==='krueka-gizmo-sync'){
+   setMode(d.mode,true);
+   if(cfg.objects.some(o=>o.id===d.id)){picked=d.id;viewZone=selected()?.zone||0;}
+   if(d.view&&editing){
+    inspectionX=clamp(d.view.x,-14,14);inspectionZ=clamp(d.view.z,-16,16);
+    inspectionZoom=clamp(d.view.zoom,.25,6);yaw=d.view.yaw;inspectionRefresh();
+   }
+  }else if(d.type==='krueka-gizmo-rejected'){
+   drag=null;waiting=false;msg.textContent='No se pudo aplicar. Volvé a seleccionar la pieza.';
+  }
+ });
+ send('krueka-gizmo-ready');
+ return {refresh,preview(o,p){const draft=drag?.preview?.obj;if(editing&&draft?.id===o.id)return [draft,{x:p.x+draft.x-o.x,z:p.z+draft.z-o.z}];return [o,p];}};
+}
+function withWorldHandles(game){
+ if(!game.includes('const nearbyObjects=')||!game.includes('function drawPiece(o,p)'))return game;
+ return game
+  .replace('  let currentPiece=null;','  let currentPiece=null,editorHandles;\n'+mountWorldHandles.toString())
+  .replace('  function drawPiece(o,p){','  function drawPiece(o,p){\n   if(editorHandles)[o,p]=editorHandles.preview(o,p);')
+  .replace('    if(!isolated){const i=editing?viewZone:playerZone;', '    if(!isolated){if(editorHandles===undefined)editorHandles=mountWorldHandles();editorHandles?.refresh();const i=editing?viewZone:playerZone;');
+}
 function previewFiles(files,official=false){
  const game=files?.['game.js'],stock=stockPreviewGame(game);
  if(!stock)return files;
  if(official===true){
   const cfg=StudioKits.read(files),surveyed=improveWorldFinish(enhanceSurvey(stock));
   const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-')||['house','lamp','tree','pillar'].includes(o.type)||o.type==='character'&&officialCast.has(o.avatarStyle))||cfg?.landscape3d==='riverbank'||officialCast.has(cfg?.avatarStyle);
-  return {...files,'game.js':detailed?withPieceTransforms(showOfficialArt(surveyed)):withPieceTransforms(surveyed)};
+  return {...files,'game.js':withWorldHandles(detailed?withPieceTransforms(showOfficialArt(surveyed)):withPieceTransforms(surveyed))};
  }
  return game===standardGame||game===previousStandardGame?{...files,'game.js':stock}:files;
 }

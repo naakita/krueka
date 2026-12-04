@@ -66,6 +66,18 @@ body.kr-full-stage{margin:0;overflow:hidden}
 .kr-full-stage main{max-width:none!important;padding:0!important;margin:0!important}
 .kr-full-stage .stage{width:100%;height:100dvh;max-height:none;border:0;border-radius:0;box-shadow:none}
 .kr-full-stage #arena{width:100%;height:100%!important;min-height:0;display:block}
+.kr-world-handles{position:absolute;inset:0;pointer-events:none;z-index:3}
+.kr-handle-modes{position:absolute;right:54px;top:8px;display:flex;flex-direction:column;gap:3px;padding:4px;background:#101928ed;border-radius:7px;pointer-events:auto}
+.kr-handle-modes button{font-size:11px;min-height:30px;padding:4px 7px}
+.kr-handle-modes [aria-pressed=true]{background:#f7cf54;color:#14243a;font-weight:800}
+.kr-handle-axes{position:absolute;left:0;top:0}
+.kr-handle-line{position:absolute;left:0;top:0;height:2px;transform-origin:left center;border-radius:2px;box-shadow:0 1px 2px #000c}
+.kr-handle-axes button{position:absolute;left:0;top:0;width:34px;height:34px;padding:0;min-width:0;border-radius:50%;pointer-events:auto;touch-action:none;background:#112239;color:var(--kr-axis);border:2px solid var(--kr-axis);font-weight:850;cursor:grab;box-shadow:0 2px 7px #0007}
+.kr-handle-axes button:active{cursor:grabbing}
+.kr-world-handles button:focus-visible{outline:2px solid white;outline-offset:2px}
+.kr-handle-note{position:absolute;right:78px;bottom:29px;background:#112239;color:#fbf6e7;padding:4px 8px;border-radius:8px;font-size:12px}
+.kr-handle-note:empty{display:none}
+@media(pointer:coarse){.kr-handle-modes{right:64px}.kr-handle-axes button{width:42px;height:42px;margin:-4px}}
 .kr-full-stage .badge,.kr-full-stage .kr-view-help,.kr-full-stage .kr-inspect-view>b,.kr-full-stage header small{display:none}
 .kr-full-stage [hidden]{display:none!important}
 .kr-full-stage .stage>header,.kr-full-stage .stage>.toolbar{position:absolute;left:10px;top:8px;right:53px;margin:0;pointer-events:none;color:#fff;text-shadow:0 1px 4px #000}
@@ -476,6 +488,29 @@ const StudioIA={__loaded:true,
      action('pause').textContent=e.data.paused===true?'Continuar':'Pausar';
      action('mode').disabled=false;action('restart').disabled=false;
      action('pause').disabled=e.data.editing===true||e.data.pauseDisabled===true;
+     return;
+    }
+    if(['krueka-gizmo-ready','krueka-gizmo-mode','krueka-gizmo-commit'].includes(e.data.type)){
+     const d=e.data,frame=document.getElementById('ks-frame'),revision=frame?.dataset.worldRevision;
+     if(!revision||d.revision!==revision||StudioKits.read(this.files)?.kind!=='explore3d')return;
+     if(d.type==='krueka-gizmo-mode'){
+      if(['move','rotate','scale'].includes(d.mode))this.gizmoMode=d.mode;
+      return;
+     }
+     if(d.type==='krueka-gizmo-ready'){
+      const view=this.gizmoView?.project===this.projectId?this.gizmoView.view:undefined;
+      this.gizmoView=null;
+      frame.contentWindow.postMessage({type:'krueka-gizmo-sync',revision,id:this.selectedSceneObject,mode:this.gizmoMode,view},'*');
+      return;
+     }
+     const reject=()=>frame.isConnected&&frame.dataset.worldRevision===revision&&frame.contentWindow.postMessage({type:'krueka-gizmo-rejected',revision},'*');
+     if(this.tab!=='create'||this.busy||!this.cloudReady||this.selectedSceneObject!==d.id||!window.Krueka3DToolbox?.applyAxis){reject();return;}
+     if(d.view&&['x','z','yaw','zoom'].every(k=>typeof d.view[k]==='number'&&Number.isFinite(d.view[k])&&Math.abs(d.view[k])<=100)){
+      this.gizmoView={project:this.projectId,view:{x:d.view.x,z:d.view.z,yaw:d.view.yaw,zoom:d.view.zoom}};
+     }
+     void window.Krueka3DToolbox.applyAxis(this,d.id,d.key,d.value).catch(error=>{
+      this.gizmoView=null;reject();const note=document.getElementById('k3d-scene-feedback');if(note)note.textContent=error.message;
+     });
      return;
     }
     if(e.data.type==='krueka-resolve-camera-zone'){
