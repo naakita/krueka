@@ -3,21 +3,21 @@
  'use strict';
  if(window.ClubWorkspaceLayout||!window.StudioIA)return;
  const KEY='krueka.workspace.layout.v1';
- const defaults={main:44,program:50,blocks:62,live:50};
+ const defaults={main:44,world:21,program:50,blocks:62,live:50};
  let controller=null;
 
- function normalise(value,fallback=44){
+ function normalise(value,fallback=44,reverse=false){
   const number=Number(value?.ratio);
-  return {ratio:Number.isFinite(number)?Math.max(20,Math.min(80,number)):fallback,reverse:value?.reverse===true};
+  return {ratio:Number.isFinite(number)?Math.max(20,Math.min(80,number)):fallback,reverse:typeof value?.reverse==='boolean'?value.reverse:reverse};
  }
  function readPreferences(){
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(_e){}
-  return Object.fromEntries(Object.entries(defaults).map(([key,ratio])=>[key,normalise(saved[key],ratio)]));
+  return Object.fromEntries(Object.entries(defaults).map(([key,ratio])=>[key,normalise(saved[key],ratio,key==='world')]));
  }
  function savePreferences(preferences){
   // Solamente porcentajes y orden visual. Nunca contenido, sesiones ni identificadores de alumnos.
-  const safe=Object.fromEntries(Object.entries(defaults).map(([key,ratio])=>[key,normalise(preferences[key],ratio)]));
+  const safe=Object.fromEntries(Object.entries(defaults).map(([key,ratio])=>[key,normalise(preferences[key],ratio,key==='world')]));
   try{localStorage.setItem(KEY,JSON.stringify(safe));}catch(_e){}
  }
  function pointerRatio(position,start,size,reverse){
@@ -32,6 +32,7 @@
   const preferences=readPreferences(),surfaces=new Map();
   let resizing=null;
   const small=()=>window.innerWidth<=780;
+  const isWorld=()=>Boolean(panel.querySelector('#ks-create:not([hidden]) #k3d-builder'));
   const isNormal=()=>!['ck-studio-home','kc-home-active','ks-chat-focus','ck-club-gallery-open','kp-program-mode','kb-mode','ks-play-only'].some(name=>panel.classList.contains(name));
 
   function eligible(surface){
@@ -51,12 +52,26 @@
   function actualRatio(surface){
    const rect=surface.node.getBoundingClientRect(),span=(small()?rect.height:rect.width)-14;
    if(span<=0)return surface.preference.ratio;
-   const minimum=small()?145:surface.key==='blocks'?380:230;
+   const minimum=small()?145:surface.key==='blocks'?380:surface.profile==='world'?260:230;
    const low=Math.min(42,Math.max(20,minimum/span*100));
    const high=100-Math.min(40,Math.max(20,(small()?145:230)/span*100));
    return Math.max(low,Math.min(high,surface.preference.ratio));
   }
   function apply(surface){
+   const profile=surface.key==='main'&&isWorld()?'world':surface.key;
+   if(surface.profile!==profile){
+    surface.profile=profile;surface.preference=preferences[profile];surface.focus='split';
+   }
+   const world=profile==='world';
+   if(surface.key==='main'){
+    panel.classList.toggle('kc-world-stage',world);
+    if(surface.wide){
+     const wide=world&&surface.focus==='preview';
+     surface.wide.hidden=!world||panel.classList.contains('ks-play-only');
+     surface.wide.setAttribute('aria-pressed',String(wide));
+     surface.wide.textContent=wide?'Volver al inspector':'Vista ancha';
+    }
+   }
    const enabled=eligible(surface),axis=small()?'rows':'columns',ratio=actualRatio(surface),reverse=surface.preference.reverse;
    surface.node.classList.toggle('kc-split-enabled',enabled);
    surface.node.dataset.kcAxis=axis;surface.node.dataset.kcFocus=surface.focus;surface.node.dataset.kcReversed=String(reverse);
@@ -110,7 +125,7 @@
    for(const [mode,text] of [['editor','Ampliar edición'],['preview','Ampliar vista previa'],['split','Mostrar ambos']]){
     const b=button(text,()=>update(surface,{focus:mode},false));b.dataset.kcFocus=mode;
    }
-   button('Restablecer distribución',()=>update(surface,{ratio:defaults[surface.key],reverse:false,focus:'split'}));
+   button('Restablecer distribución',()=>update(surface,{ratio:defaults[surface.profile],reverse:surface.profile==='world',focus:'split'}));
    menu.append(hint);details.append(summary,menu);
    const restore=document.createElement('button');restore.type='button';restore.className='kc-layout-restore';restore.textContent='Restaurar';restore.title='Mostrar edición y vista previa';restore.setAttribute('aria-label','Mostrar edición y vista previa');restore.hidden=true;restore.onclick=()=>update(surface,{focus:'split'},false);
    tools.append(details,restore);header.insertBefore(tools,before||null);
@@ -138,6 +153,14 @@
    const grip=document.createElement('span');grip.setAttribute('aria-hidden','true');separator.append(grip);node.append(separator);surface.separator=separator;
    surfaces.set(key,surface);
    if(header)makeTools(surface,header,before);
+   if(key==='main'){
+    const previewbar=preview.querySelector('.ks-previewbar');
+    if(previewbar){
+     const wide=document.createElement('button');wide.type='button';wide.id='kc-world-wide';wide.className='ks-btn';wide.textContent='Vista ancha';wide.hidden=true;
+     wide.onclick=()=>update(surface,{focus:surface.focus==='preview'?'split':'preview'},false);
+     previewbar.append(wide);surface.wide=wide;
+    }
+   }
    separator.addEventListener('pointerdown',event=>{
     if(event.button!==0||resizing)return;
     event.preventDefault();separator.focus();
@@ -156,7 +179,7 @@
    });
    separator.addEventListener('pointercancel',cancelDrag);
    separator.addEventListener('lostpointercapture',()=>{if(resizing?.surface===surface)cancelDrag();});
-   separator.addEventListener('dblclick',()=>update(surface,{ratio:50,focus:'split'}));
+   separator.addEventListener('dblclick',()=>update(surface,{ratio:surface.profile==='world'?defaults.world:50,focus:'split'}));
    separator.addEventListener('keydown',event=>{
     if(event.key==='Escape'){if(resizing)cancelDrag();else update(surface,{focus:'split'},false);return;}
     let ratio=actualRatio(surface),step=event.shiftKey?10:2,sign=surface.preference.reverse?-1:1;

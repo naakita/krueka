@@ -30,7 +30,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   await dialog.getByLabel('Nombre',{exact:true}).fill('Mi guardián');
   await dialog.getByLabel('Forma del personaje').selectOption('guardian');
   await dialog.getByLabel('Color',{exact:true}).fill('#1fb097');
-  await dialog.getByLabel('Tamaño',{exact:true}).fill('1.5');
+  await dialog.locator('#k3d-piece-size').fill('1.5');
   if(process.env.STUDIO_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.STUDIO_SCREENSHOT_DIR,'guardian-bloques.png')});
   await dialog.getByRole('button',{name:/Elegir dónde colocar/}).click();
   await dialog.getByRole('button',{name:'Colocar en el mundo'}).click();
