@@ -93,7 +93,7 @@ const server=http.createServer((req,res)=>{
    await waitScene();await pick();
    for(const [axis,value] of Object.entries(values))assert.equal(Number(await controls(axis).inputValue()),value);
    assert.ok(await page.evaluate(()=>StudioIA.files['game.js'].length<120000));
-   await page.locator('#k3d-play').click();await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor();
+   await page.locator('#k3d-play').click();await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
    if(!useCanvas){
     // Play rebuilds the iframe. The runtime starts before the public GL model loads.
     await waitScene();

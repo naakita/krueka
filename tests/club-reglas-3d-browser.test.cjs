@@ -30,7 +30,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.equal(await rules.locator('[data-rule]').count(),3);
   await page.locator('#k3d-play').click();
   const frame=page.frameLocator('#ks-frame'),status=frame.locator('#status'),arena=frame.locator('#arena');
-  await frame.getByRole('button',{name:/Editar escena/}).waitFor();await arena.focus();await page.keyboard.press('e');
+  await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});await arena.focus();await page.keyboard.press('e');
   await frame.locator('.kr3d-dialogue').getByText(/El cristal activa la puerta/).waitFor();
   assert.doesNotMatch(await status.textContent(),/Abriste el portal/,'Hablar solo no cumple la condición de cristales');
   await page.keyboard.down('ArrowUp');
@@ -40,10 +40,10 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const before=await page.evaluate(()=>JSON.stringify(StudioIA.files));
   await page.locator('#k3d-test-zone').click();
   await hud.getByText(/Zona 2 \/ 2.*Prueba de zona/).waitFor();
-  await frame.getByRole('button',{name:/Editar escena/}).waitFor();
+  await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   assert.equal(await page.evaluate(()=>JSON.stringify(StudioIA.files)),before);
   await page.locator('#k3d-play').click();
-  await frame.getByRole('button',{name:/Editar escena/}).waitFor();
+  await frame.locator('#mode').getByText('Editar escena',{exact:false}).waitFor({state:'attached'});
   await hud.getByText(/Zona 1 \/ 2/).waitFor();assert.doesNotMatch(await hud.textContent(),/Prueba de zona/);
   assert.deepEqual(errors,[]);
   console.log('PASS: no-code rules, validation, restart-safe persistence, dialogue, portal requirements, and non-mutating zone play.');

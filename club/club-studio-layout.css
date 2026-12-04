@@ -240,3 +240,24 @@
  #krueka-studio.kc-world-stage>.ks-top .ks-tabs{gap:3px}
  #krueka-studio.kc-world-stage>.ks-top #ks-new{font-size:13px}
 }
+
+/* A black transport strip and a full-bleed 3D world, with non-game tools in the viewer. */
+#krueka-studio #kc-preview-legacy{display:contents}
+#krueka-studio.kc-world-viewport .ks-previewbar>:not(#kc-world-transport){display:none!important}
+#krueka-studio.kc-world-viewport .ks-previewbar{background:#0d111b;min-height:40px;justify-content:center}
+#krueka-studio #kc-world-transport{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+#krueka-studio #kc-world-transport .ks-btn{padding:4px 10px;min-height:30px}
+#krueka-studio #kc-world-transport [data-world-action="mode"]{background:#f5c444;color:#172132;border-color:#f5cf62;font-weight:800}
+#krueka-studio #kc-world-viewer-tools{position:absolute;top:70px;left:8px;z-index:6;max-height:calc(100% - 80px);max-width:calc(100% - 68px);overflow:auto;box-sizing:border-box;color:#ecf6ff;background:#101b2ced;border:1px solid #56728f;border-radius:7px}
+#krueka-studio #kc-world-viewer-tools>summary{cursor:pointer;padding:5px 8px;font-size:11px;line-height:1.35}
+#krueka-studio #kc-world-viewer-tools[open] #kc-preview-legacy{display:grid;gap:4px;padding:4px 7px 7px}
+#krueka-studio #kc-world-viewer-tools :is(.ks-btn,select){width:100%;min-height:30px;font-size:11px;padding:4px 6px}
+#krueka-studio #kc-world-viewer-tools :is(.ks-preview-label,#ks-refresh){display:none}
+#krueka-studio.kc-world-viewport .ks-right{grid-template-rows:auto minmax(0,1fr) auto}
+#krueka-studio #kc-world-viewer-tools .ks-console{max-width:230px;width:max-content}
+@media(max-height:460px){
+ #krueka-studio #kc-world-viewer-tools{top:51px;max-height:calc(100% - 58px)}
+}
+#krueka-studio #kc-world-wide-dock{position:absolute;top:70px;left:8px;z-index:6}
+#krueka-studio #kc-world-wide-dock>.ks-btn{min-height:29px;font-size:11px;padding:4px 8px}
+#krueka-studio #kc-world-viewer-tools{top:104px;max-height:calc(100% - 112px)}
