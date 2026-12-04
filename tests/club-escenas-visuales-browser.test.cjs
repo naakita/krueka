@@ -35,7 +35,11 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   assert.equal(await page.locator('#kv-zoom-reset').textContent(),'175%');
   await page.locator('#kv-zoom-reset').click();
   assert.equal(await page.locator('#kv-zoom-reset').textContent(),'100%');
-  assert.ok((await page.locator('#kv-grid').boundingBox()).width>420);
+  assert.ok((await page.locator('#kv-grid').boundingBox()).width>600);
+  const [list,scene,inspector,resources]=await Promise.all(['.kv-outliner','.kv-stage','.kv-properties','.kv-resources'].map(sel=>page.locator(sel).boundingBox()));
+  assert.ok(list.x+list.width<=scene.x&&scene.x+scene.width<=inspector.x,'Tres paneles visibles en escritorio');
+  assert.ok(resources.y>=scene.y+scene.height,'Recursos debajo');
+  assert.equal(await page.locator('.ks-main > .kc-splitter').isVisible(),false);
   await page.locator('#kv-x').fill('5');
   await page.locator('#kv-y').fill('5');
   await page.locator('#kv-apply-piece').click();

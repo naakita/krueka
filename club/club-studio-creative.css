@@ -157,8 +157,9 @@
 .k3d-add-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}
 
 /* Mesa 2D: la misma superficie se usa para editar y jugar. */
-#krueka-studio:has(#ks-create:not([hidden]) #kv-world) .ks-main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-#krueka-studio:has(#ks-create:not([hidden]) #kv-world) .ks-main>.ks-right{display:none}
+#krueka-studio:has(#ks-create:not([hidden]) #kv-world) .ks-main{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important}
+#krueka-studio:has(#ks-create:not([hidden]) #kv-world) .ks-main>.ks-left{display:grid!important;grid-area:1/1/2/2!important;max-width:none}
+#krueka-studio:has(#ks-create:not([hidden]) #kv-world) :is(.ks-main>.ks-right,.ks-main>.kc-splitter,.kc-layout-tools){display:none!important}
 #krueka-studio #kv-world{container-type:inline-size;background:#0c1622;border-color:#33475a;padding:clamp(8px,1.5vw,18px);color:#eaf4ff}
 #krueka-studio #kv-world :is(.kv-heading,.kv-bar,.kv-bar nav,.kv-actions,.kv-stagebar,.kv-zoom){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #krueka-studio #kv-world :is(.kv-heading,.kv-bar,.kv-stagebar){justify-content:space-between}
