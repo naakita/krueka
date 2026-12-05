@@ -13,18 +13,18 @@ function kind(studio){return StudioKits.read(studio.files)?.kind;}
 function isMedia(studio){return ['animation','video-edit'].includes(kind(studio));}
 const families=[
  {label:'Escribir',ids:['libros','cuentos','dramas','blogs']},
- {label:'Diseñar',ids:['dibujos','historietas','flyers']},
+ {label:'Diseñar',ids:['dibujos','diseno-3d','historietas','flyers']},
  {label:'Programar',ids:['juegos','bloques','paginas','aplicaciones']},
  {label:'Animar y filmar',ids:['animes','animaciones','videos']}
 ];
 let activeFamily='Todos';
 function homeMarkup(studio){
- const cards=paths.map(entry=>{
+ const cards=paths.filter(path=>path.id!=='diseno-3d'||window.StudioDisenoModelos).map(entry=>{
   const p=entry.id==='juegos'&&window.StudioEscenas?{...entry,first:StudioEscenas.ID,text:'Armá una escena, elegí las reglas y probá tu videojuego.',kits:[StudioEscenas.ID,...entry.kits]}:entry;
   const family=families.find(f=>f.ids.includes(p.id))?.label||'Otros';
-  const games=p.id==='juegos';
+  const games=p.id==='juegos',design=p.id==='diseno-3d';
   const more=!games&&p.kits.length>1?'<button class="kc-variants" data-creative-path="'+p.id+'">Otras plantillas</button>':'';
-  return '<article class="kc-path" data-family="'+family+'"><button class="kc-start" data-creative-start="'+p.first+'"'+(games?' data-creative-path="juegos" aria-haspopup="dialog"':'')+'><span class="kc-icon" aria-hidden="true">'+p.icon+'</span><span><strong>'+p.title+'</strong><small>'+(games?'Creá un mundo 3D, elegí un reto o empezá con una plantilla.':p.text)+'</small></span><b aria-hidden="true">↗</b></button>'+more+'</article>';
+  return '<article class="kc-path" data-family="'+family+'"><button class="kc-start" data-creative-start="'+p.first+'"'+(games||design?' data-creative-path="'+p.id+'" aria-haspopup="dialog"':'')+'><span class="kc-icon" aria-hidden="true">'+p.icon+'</span><span><strong>'+p.title+'</strong><small>'+(games?'Creá un mundo 3D, elegí un reto o empezá con una plantilla.':p.text)+'</small></span><b aria-hidden="true">↗</b></button>'+more+'</article>';
  }).join('');
  const filters=['Todos',...families.filter(f=>paths.some(p=>f.ids.includes(p.id))).map(f=>f.label)];
  return '<header class="kc-desk-head"><div><h2>Mis talleres</h2><p>Elegí qué querés crear.</p></div><button class="kc-continue" id="kc-resume"><small>Seguir trabajando →</small><strong>'+esc(studio.title||'Mi proyecto')+'</strong></button></header>'+
@@ -45,12 +45,13 @@ function renderHome(studio){
  home.querySelectorAll('[data-kc-page]').forEach(b=>b.onclick=()=>studio.showTab(b.dataset.kcPage));
  home.querySelector('#ck-open-gallery').onclick=()=>studio.showTab('club-gallery');
  home.querySelector('#kc-resume').onclick=()=>{
-  const tab=window.ClubKrueka?.isCreative(studio)?'club-work':window.StudioBloques?.isBlocks(studio)?'bloques':StudioKits.read(studio.files)?'create':'programacion';
+  const tab=window.StudioDisenoModelos?.isDesign(studio)?'create':window.ClubKrueka?.isCreative(studio)?'club-work':window.StudioBloques?.isBlocks(studio)?'bloques':StudioKits.read(studio.files)?'create':'programacion';
   studio.showTab(tab);
  };
  filterHome(activeFamily);
 }
 function showOptions(studio,path){
+ if(path==='diseno-3d'&&window.StudioDisenoModelos)return StudioDisenoModelos.choose(studio);
  const selected=paths.find(p=>p.id===path),ids=selected?(path==='juegos'&&window.StudioEscenas?[StudioEscenas.ID,...selected.kits]:selected.kits):StudioKits.catalog.map(k=>k.id),kits=ids.map(id=>StudioKits.catalog.find(k=>k.id===id)).filter(Boolean);
  const toolbox=path==='juegos'?window.Krueka3DToolbox:null;
  const actions=toolbox?'<button type="button" class="ks-kit" id="kc-game-new-world"><span aria-hidden="true">＋</span><b>Nuevo mundo 3D</b><small>Empezá desde cero y armá tu escenario pieza por pieza.</small></button><button type="button" class="ks-kit" id="kc-starters-3d"><span aria-hidden="true">◈</span><b>Retos 3D listos</b><small>Elegí un mundo con una misión, probalo y cambialo a tu gusto.</small></button>':'';
@@ -73,11 +74,11 @@ function decorateEditor(studio){
 }
 function sync(studio){
  if(!mounted?.isConnected)return;
- const media=isMedia(studio),work=window.ClubKrueka?.isCreative(studio);
+ const media=isMedia(studio),design=window.StudioDisenoModelos?.isDesign(studio),work=window.ClubKrueka?.isCreative(studio);
  const label=mounted.querySelector('.ks-preview-label');
- if(label)label.textContent=work?'Tu obra':media?'Tu creación':'Tu juego';
+ if(label)label.textContent=design?'Tu modelo 3D':work?'Tu obra':media?'Tu creación':'Tu juego';
  const enlarge=mounted.querySelector('#ks-play-space');
- if(enlarge)enlarge.textContent=mounted.classList.contains('ks-play-only')?'Volver al taller':work?'Ampliar obra':media?'Ampliar creación':'Ampliar juego';
+ if(enlarge)enlarge.textContent=mounted.classList.contains('ks-play-only')?'Volver al taller':design?'Ampliar modelo':work?'Ampliar obra':media?'Ampliar creación':'Ampliar juego';
  const localMedia=media&&(!studio.aiReady||mounted.querySelector('#ks-help-mode')?.value==='local');
  if(localMedia){
   const status=mounted.querySelector('#ks-ai-status'),select=mounted.querySelector('#ks-help-mode'),send=mounted.querySelector('#ks-send'),tip=mounted.querySelector('#ks-compose-tip');
@@ -124,7 +125,11 @@ function install(){
   this.tab=name;mounted?.classList.toggle('kc-home-active',name==='home');mounted?.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===name)));
   if(name==='home')renderHome(this);sync(this);return result;
  };
- studio.renderCreator=function(){const result=creator.apply(this,arguments);decorateEditor(this);return result;};
+ studio.renderCreator=function(){
+  const el=document.getElementById('ks-create');
+  if(el&&window.StudioDisenoModelos?.isDesign(this))return StudioDisenoModelos.render(this,el);
+  const result=creator.apply(this,arguments);decorateEditor(this);return result;
+ };
  studio.renderAIStatus=function(){const result=status.apply(this,arguments);mount(this);return result;};
  studio.lock=function(){const result=lock.apply(this,arguments);sync(this);return result;};
  studio.open=async function(){await open.apply(this,arguments);if(this.cloudReady&&document.getElementById('krueka-studio'))this.showTab('home');};

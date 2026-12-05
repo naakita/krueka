@@ -25,6 +25,13 @@ on:
       - 'js/club-studio-layout.js'
       - 'js/club-studio-ai.js'
       - 'js/club-studio-3d*.js'
+      - 'js/club-diseno-3d.js'
+      - 'tests/studio-3d-voxel.test.cjs'
+      - 'tests/studio-diseno-modelos.test.cjs'
+      - 'tests/club-diseno-modelos-browser.test.cjs'
+      - 'js/club-studio-diseno-modelos.js'
+      - 'js/club-studio-club.js'
+      - 'tests/club-diseno-a-videojuego-browser.test.cjs'
       - 'club/club-studio-creative.css'
       - 'tests/club-web-sin-instalar.test.cjs'
       - 'ejemplos/ruta-trigo.html'
@@ -53,3 +60,8 @@ jobs:
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-ciudad-mirador-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-reglas-proximidad-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-protagonista-inspector-browser.test.cjs
+
+      - run: node --test tests/studio-3d-voxel.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-diseno-a-videojuego-browser.test.cjs
+      - run: node --test tests/studio-diseno-modelos.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-diseno-modelos-browser.test.cjs
