@@ -11,20 +11,31 @@ const catalog=[
  {id:'guardian',title:'Guardián',icon:'◈',text:'Un personaje de fantasía con armadura.'},
  {id:'vacio',title:'Desde cero',icon:'＋',text:'Cuatro capas vacías para tu propia idea.'}
 ];
+const starters=[
+ {id:'cofre',title:'Cofre',icon:'▣',text:'Un objeto con cuerpo, tapa, bandas y cierre.'},
+ {id:'robot',title:'Robot',icon:'✦',text:'Un personaje con pies, brazos, ojos y antena.'}
+];
+const brushes=[
+ {id:'cell',label:'Bloque',radius:0,hint:'Una sola casilla.'},
+ {id:'bar',label:'Barra',radius:1,hint:'Tres casillas en fila.'},
+ {id:'square',label:'Cuadrado',radius:1,hint:'Tres por tres casillas.'},
+ {id:'disk',label:'Disco',radius:2,hint:'Una silueta redonda de hasta cinco casillas de ancho.'}
+];
 const guideSource='https://tufuturo.americana.edu.py/online/licendisenoanimacion.html';
+const guideModelSource='https://fundacioncarlosslim.org/capacitate-para-el-empleo-ofrece-el-curso-creacion-de-modelos-3d-para-entornos-virtuales/';
 const classes=[
- {title:'Forma',goal:'Construí una pieza que se reconozca por su silueta.',jump:['Ir a la paleta','[data-kd-color="0"]'],
-  steps:[[10,'Dibujá en papel un puesto o una casita: marcá base, entrada y techo. Si todavía no tenés proyecto, elegí Desde cero.'],[25,'En la capa 1 pintá una base corta. Subí a 2 y 3 y agregá bloques; dejá un hueco al frente. Si querés concentrarte en la forma, probá usar un solo color.'],[15,'Usá Girar vista y borrá o agregá dos bloques para que desde otro lado también se entienda.'],[10,'Poné un nombre inventado y guardá. Mostrale la pieza a un compañero durante tres segundos sin decirle qué es.']],
+ {title:'Forma',goal:'Construí una pieza que se reconozca por su silueta.',jump:['Ir a las formas','[data-kd-brush="cell"]'],
+  steps:[[10,'Elegí un objeto, un personaje o un edificio. Dibujá en papel las partes grandes de tu pieza: por ejemplo, tapa y cuerpo para un cofre, o cabeza y brazos para un robot.'],[25,'En Desde cero, elegí una capa y usá las formas Barra, Cuadrado o Disco. Colocá primero las partes grandes. Subí de capa para dar volumen y agregá detalles con Bloque.'],[15,'Usá Girar vista y borrá o agregá dos bloques para que desde otro lado también se entienda.'],[10,'Poné un nombre inventado y guardá. Mostrale la pieza a un compañero durante tres segundos sin decirle qué es.']],
   proof:'Tu compañero reconoce la pieza y vos señalás qué dos cambios de forma hiciste.',
-  teacher:'Mostrá un solo bloque arriba de otro. Dejá que cada pareja resuelva cómo se reconoce su pieza.'},
+  teacher:'Mostrá cómo un disco copiado hacia arriba forma un cilindro de bloques. Cada pareja decide cuál forma necesita, en vez de repetir una casa.'},
  {title:'Capas y simetría',goal:'Hacé dos lados parecidos y agregá un detalle propio.',jump:['Ir a Simetría X','#kd-mirror'],
-  steps:[[10,'Abrí el diseño guardado o el molde Casa. Elegí una capa baja y buscá una fila libre.'],[25,'Prendé Simetría X y pintá una casilla cerca de un borde. Mirá qué pasó del otro lado. Apagala antes de agregar un detalle de un solo lado.'],[15,'Elegí una capa con bloques, del 1 al 3, y usá Copiar capa arriba. Luego cambiá algo solo en la capa superior. La copia no pisa casillas ocupadas.'],[10,'Girá la vista, mostrá la diferencia y guardá.']],
+  steps:[[10,'Abrí tu diseño guardado. Buscá dos partes parecidas, como brazos, manijas o columnas.'],[25,'Prendé Simetría X y usá Bloque o Barra de un lado. Mirá qué pasó del otro lado. Apagala antes de agregar un detalle de un solo lado.'],[15,'Elegí una capa con bloques, del 1 al 3, y usá Copiar capa arriba. Luego cambiá algo solo en la capa superior. La copia no pisa casillas ocupadas.'],[10,'Girá la vista, mostrá la diferencia y guardá.']],
   proof:'Se ven dos detalles espejados y otro de un solo lado. Mostrás qué quedó en dos alturas.',
   teacher:'Hacé que señalen primero dónde aparecerá el bloque espejo. Si la capa de arriba está llena, que prueben otra zona.'},
  {title:'Color, luz y render',goal:'Distinguí pintar un bloque de cambiar cómo se ve al iluminarlo.',jump:['Ir a Girar vista','#kd-turn'],
-  steps:[[10,'Elegí tres colores: uno para la base, otro para el detalle y otro para lo que querés que se vea primero.'],[25,'Pintá la entrada o un borde para que resalte. En un solo cubo, compará la cara de arriba y la del costado: es el mismo color con sombras distintas.'],[15,'Girá la vista y buscá otra cara. Mirá desde dónde se reconoce mejor tu pieza. Opcional, si ya tenés una copia en Mundo 3D, compará dos luces sin repintarla.'],[10,'Guardá y anotá qué se vería distinto si cambiara la luz en vez del color.']],
+  steps:[[10,'Elegí tres colores: uno para la base, otro para el detalle y otro para lo que querés que se vea primero.'],[25,'Pintá el cierre, los ojos, el techo o la parte que quieras destacar. Compará la cara de arriba y la del costado de un bloque: mismo color, distinta sombra.'],[15,'Girá la vista y tocá Cambiar luz. Mirá qué lado queda más oscuro sin usar la paleta. Elegí desde dónde se reconoce mejor tu pieza.'],[10,'Guardá y explicá qué cambió en la vista y por qué el color del bloque sigue siendo el mismo.']],
   proof:'En tu pieza señalás un ejemplo de color y otro de sombra, sin confundirlos con una textura.',
-  teacher:'«Render es la imagen que vemos de la pieza; la vista de Diseño sombrea sola». Textura: el aspecto o relieve de un material, por ejemplo madera; acá solo practicamos con color y sombreado, sin mapas de textura ni luces editables.'},
+  teacher:'«Render es la imagen que vemos de la pieza». Cambiar luz modifica el sombreado de la vista, no el diseño. La textura es el aspecto o relieve de un material, por ejemplo madera; este editor no crea mapas de textura.'},
  {title:'Del diseño al mundo',goal:'Colocá una copia como parte de un juego, sin perder el original.',jump:['Ir a Usar en un videojuego','#kd-use'],
   steps:[[10,'Guardá una pieza con al menos un bloque. Imaginá qué indica o para qué sirve en el mapa; para equipos lentos, usá pocas piezas en un mundo chico.'],[25,'Usá en un videojuego, tocá Abrir un mundo nuevo y elegí dónde colocarla. Dejá libre la salida del personaje. Seleccioná Colocar y probar.'],[15,'Volvé al editor del mundo. Elegí la pieza, probá girarla o cambiar su posición en el panel derecho y usá Altura Y a cero para comprobar que la base queda apoyada. Guardá con Guardar proyecto.'],[10,'En Mis proyectos, volvé a tu Diseño 3D. Comprobá que el modelo original no se movió ni cambió.']],
   proof:'Mostrás dos proyectos: el diseño editable y su copia dentro del mundo.',
@@ -51,7 +62,7 @@ function model(raw){
  return {titulo:raw.titulo.trim()||'Mi diseño 3D',bloques:bloques.sort((a,b)=>a.z-b.z||a.y-b.y||a.x-b.x)};
 }
 function template(id){
- const item=catalog.find(k=>k.id===id);if(!item)throw Error('Plantilla no disponible.');
+ const item=[...catalog,...starters].find(k=>k.id===id);if(!item)throw Error('Plantilla no disponible.');
  const cells=new Map();
  const at=(x,y,z,i)=>cells.set(key(x,y,z),{x,y,z,color:PALETTE[i]});
  const shape=(x1,x2,y1,y2,z,i,edge=false)=>{for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++)if(!edge||x===x1||x===x2||y===y1||y===y2)at(x,y,z,i);};
@@ -65,6 +76,15 @@ function template(id){
   shape(1,6,1,6,0,2);shape(2,5,2,5,1,0);shape(2,5,2,5,2,0);shape(2,5,2,5,3,0);
   for(let z=1;z<=3;z++){for(const [x,y] of [[2,2],[5,2],[2,5],[5,5]])at(x,y,z,4);for(const x of [3,4])at(x,5,z,5);}
   at(3,3,3,1);at(4,3,3,1);at(3,4,3,2);at(4,4,3,2);
+ }else if(id==='cofre'){
+  shape(1,6,2,6,0,2);shape(1,6,2,6,1,2,true);
+  shape(1,6,2,6,2,2);shape(1,6,3,5,3,2);
+  for(const x of [2,5]){for(const z of [0,1,2])at(x,6,z,4);for(const y of [3,4,5])at(x,y,3,4);}
+  at(3,6,2,5);at(4,6,2,5);at(4,6,1,5);
+ }else if(id==='robot'){
+  for(const x of [2,5])for(const y of [4,5])at(x,y,0,0);
+  shape(2,5,3,4,1,0);at(3,4,1,3);at(4,4,1,3);at(1,4,1,4);at(6,4,1,4);at(1,5,1,4);at(6,5,1,4);
+  shape(2,5,3,4,2,0);at(2,4,2,5);at(5,4,2,5);at(3,3,3,3);at(4,3,3,3);
  }else if(id==='urbano'||id==='guardian'){
   const guard=id==='guardian';
   for(const [x,y] of [[3,4],[5,4],[3,5],[5,5]])at(x,y,0,guard?4:0);
@@ -76,19 +96,36 @@ function template(id){
  }
  return model({titulo:id==='vacio'?'Mi diseño 3D':item.title,bloques:[...cells.values()]});
 }
+function stampCells(brush,x,y,mirror=false){
+ const shape=brushes.find(b=>b.id===brush);
+ if(!shape||![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<8))throw Error('Elegí una forma y una casilla del plano.');
+ const cells=new Set(),{radius}=shape;
+ let clipped=false;
+ for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
+  if((brush==='bar'&&dy!==0)||(brush==='disk'&&dx*dx+dy*dy>5))continue;
+  const col=x+dx,row=y+dy;
+  if(col<0||col>=8||row<0||row>=8){clipped=true;continue;}
+  cells.add(row*8+col);
+  if(mirror)cells.add(row*8+7-col);
+ }
+ return {cells:[...cells].sort((a,b)=>a-b),clipped};
+}
 function svg(data,angle=0,preview={}){
  const light=(color,m)=>'#'+[1,3,5].map(i=>Math.round(parseInt(color.slice(i,i+2),16)*m).toString(16).padStart(2,'0')).join('');
  const p=(x,y,z)=>[240+(x-y)*23,109+(x+y)*10.5-z*23].join(',');
- const poly=(points,fill,roof=false)=>'<polygon '+(preview.paintRoof&&roof?'data-ka-roof="true" ':'')+'points="'+points.join(' ')+'" fill="'+fill+'" stroke="#192c41" stroke-opacity=".25" stroke-width=".6"/>';
+ const paintable=Array.isArray(preview.paintTarget)?new Set(preview.paintTarget):null;
+ const poly=(points,fill,target=false)=>'<polygon '+(target?'data-ka-roof="true" ':'')+'points="'+points.join(' ')+'" fill="'+fill+'" stroke="#192c41" stroke-opacity=".25" stroke-width=".6"/>';
  let out='<svg viewBox="0 0 480 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+escape('Vista giratoria: '+data.titulo)+'"><defs><linearGradient id="kd-bg" x2="0" y2="1"><stop stop-color="#1c3851"/><stop offset="1" stop-color="#101b2d"/></linearGradient></defs><rect width="480" height="290" rx="16" fill="url(#kd-bg)"/>';
  for(let y=0;y<8;y++)for(let x=0;x<8;x++)out+=poly([p(x,y,0),p(x+1,y,0),p(x+1,y+1,0),p(x,y+1,0)],(x+y)%2?'#435d73':'#4d6880');
  const cells=data.bloques.map(b=>{
-  let {x,y}=b;for(let i=0;i<angle;i++)[x,y]=[7-y,x];return {...b,x,y};
+  let {x,y}=b;
+  const target=paintable?paintable.has(key(x,y,b.z)):preview.paintRoof&&b.z>=2;
+  for(let i=0;i<angle;i++)[x,y]=[7-y,x];return {...b,x,y,target};
  }).sort((a,b)=>(a.x+a.y+a.z)-(b.x+b.y+b.z)||a.z-b.z||a.x-b.x);
- for(const {x,y,z,color} of cells){
-  out+=poly([p(x,y+1,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x,y+1,z)],light(color,preview.flipLight ? .58 : .78),z>=2);
-  out+=poly([p(x+1,y,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x+1,y,z)],light(color,preview.flipLight ? .78 : .58),z>=2);
-  out+=poly([p(x,y,z+1),p(x+1,y,z+1),p(x+1,y+1,z+1),p(x,y+1,z+1)],color,z>=2);
+ for(const {x,y,z,color,target} of cells){
+  out+=poly([p(x,y+1,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x,y+1,z)],light(color,preview.flipLight ? .58 : .78),target);
+  out+=poly([p(x+1,y,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x+1,y,z)],light(color,preview.flipLight ? .78 : .58),target);
+  out+=poly([p(x,y,z+1),p(x+1,y,z+1),p(x+1,y+1,z+1),p(x,y+1,z+1)],color,target);
  }
  return out+'</svg>';
 }
@@ -122,11 +159,14 @@ function choose(studio){
  const toolbox=window.Krueka3DToolbox;
  const urban=toolbox?.coastalBuildings||[];
  const urbanCards=urban.map(b=>'<button type="button" class="ks-kit" data-coastal-design="'+b.id+'"><img alt="" width="248" height="175" style="display:block;width:100%;height:auto;border-radius:8px" src="assets/club/costa-'+b.id.slice(6)+'.webp"><b>'+b.name+'</b><small>'+b.description+'</small></button>').join('');
+ const card=(k,attribute)=>'<button type="button" class="ks-kit" '+attribute+'="'+k.id+'"><span aria-hidden="true">'+k.icon+'</span><b>'+k.title+'</b><small>'+k.text+'</small></button>';
  const modal=studio.dialog('Diseño 3D',
-  (urbanCards?'<h3>Edificios de Costa del Futuro</h3><p>Elegí un edificio para cambiar su color y tamaño. Se abre una copia en un Mundo 3D nuevo.</p><div class="ks-kit-grid">'+urbanCards+'</div>':'')+
-  '<h3>Construcción por capas</h3><p>Elegí un molde para practicar formas con bloques. Tu copia no cambia el original.</p><div class="ks-kit-grid">'+catalog.map(k=>'<button type="button" class="ks-kit" data-design-template="'+k.id+'"><span aria-hidden="true">'+k.icon+'</span><b>'+k.title+'</b><small>'+k.text+'</small></button>').join('')+'</div>');
+  '<h3>Construcción por capas</h3><p>Creá tu propio modelo desde cero o tomá como base un objeto, un personaje o un edificio. Tu copia no cambia el molde.</p><div class="ks-kit-grid">'+
+  card(catalog.find(k=>k.id==='vacio'),'data-design-template')+starters.map(k=>card(k,'data-design-starter')).join('')+catalog.filter(k=>k.id!=='vacio').map(k=>card(k,'data-design-template')).join('')+'</div>'+
+  (urbanCards?'<h3>Edificios de Costa del Futuro</h3><p>Elegí un edificio para cambiar su color y tamaño. Se abre una copia en un Mundo 3D nuevo.</p><div class="ks-kit-grid">'+urbanCards+'</div>':''));
  modal.querySelectorAll('[data-coastal-design]').forEach(button=>button.onclick=()=>toolbox.newCoastalModel(studio,button.dataset.coastalDesign));
  modal.querySelectorAll('[data-design-template]').forEach(button=>button.onclick=()=>start(studio,button.dataset.designTemplate));
+ modal.querySelectorAll('[data-design-starter]').forEach(button=>button.onclick=()=>start(studio,button.dataset.designStarter));
  return modal;
 }
 async function start(studio,which='vacio'){
@@ -138,7 +178,7 @@ async function start(studio,which='vacio'){
 function guide(){
  return '<details class="kd-guide" id="kd-guide"><summary><strong>Guía de Diseño 3D</strong> · 6 clases de 60 min</summary><p>Una pieza, un mundo. Trabajá solo o en pareja en Krueka, sin instalar nada ni crear cuentas externas.</p><div class="kd-row" role="group" aria-label="Elegir clase">'+
  classes.map((c,i)=>'<button type="button" class="ks-btn" data-kd-class="'+i+'" aria-controls="kd-class-panel">'+(i+1)+'. '+c.title+'</button>').join('')+
- '</div><div id="kd-class-panel" role="region" aria-labelledby="kd-class-title"></div><p class="kd-guide-source"><a href="'+guideSource+'" target="_blank" rel="noopener noreferrer">Referencia para docentes: plan de Diseño y Animación Digital (Universidad Americana)</a>. Guía original de Krueka, sin aval ni afiliación institucional.</p></details>';
+ '</div><div id="kd-class-panel" role="region" aria-labelledby="kd-class-title"></div><p class="kd-guide-source">Referencias para docentes: <a href="'+guideModelSource+'" target="_blank" rel="noopener noreferrer">Creación de modelos 3D (Capacítate para el empleo)</a> y <a href="'+guideSource+'" target="_blank" rel="noopener noreferrer">Diseño y Animación Digital (Universidad Americana)</a>. Guía original de Krueka, sin aval ni afiliación institucional.</p></details>';
 }
 function classPanel(c,i){
  return '<h3 id="kd-class-title">Clase '+(i+1)+' · '+c.title+'</h3><p>'+c.goal+'</p><ol>'+c.steps.map(([min,step])=>'<li><strong>'+min+' min:</strong> '+step+'</li>').join('')+
@@ -149,20 +189,23 @@ function classPanel(c,i){
 function render(s,el){
  let data;
  try{data=read(s);}catch(e){el.replaceChildren();const p=document.createElement('p');p.textContent=e.message;el.append(p);return;}
- const owner=identity(s);let layer=0,angle=0,color=0,erase=false,mirror=false,previewPending=null;
+ const owner=identity(s);let layer=0,angle=0,color=0,erase=false,mirror=false,brush='cell',anchor=null,flipLight=false,previewPending=null;
  el.innerHTML=`<section id="kd-editor" class="ks-settings">
  <style>#kd-editor .kd-row{display:flex;flex-wrap:wrap;gap:.38rem;align-items:center;margin:.4rem 0}#kd-editor .kd-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-width:430px}#kd-editor .kd-grid button{width:100%;padding:0;min-width:0;aspect-ratio:1;min-height:26px;border:1px solid #7891a8;border-radius:6px;background:var(--kd-cell,#29435d);color:white}#kd-editor .kd-grid button:focus-visible{outline:3px solid #f9d45d;outline-offset:1px;position:relative;z-index:1}#kd-editor .kd-grid button[data-below=true]:empty::after{content:'·';font-size:1.2rem;color:#b2d0e8}#kd-editor .kd-grid button[data-filled=true]{border-color:#e7f1fa}#kd-editor .kd-swatches button{border:2px solid #7891a8;padding:0;width:30px;height:30px;border-radius:8px;color:#081627;background:var(--kd-chip);font-weight:bold}#kd-editor [aria-pressed=true]{outline:2px solid #f4ce64;outline-offset:1px}#kd-editor .kd-preview svg{width:100%;max-height:250px;display:block;margin:.35rem auto}#kd-editor #kd-status{min-height:1.4em}#kd-editor .kd-guide{border:1px solid #66829d;border-radius:9px;padding:.6rem;margin:.65rem 0}#kd-editor .kd-guide summary{cursor:pointer}#kd-editor .kd-guide p{margin:.45rem 0}#kd-editor .kd-guide ol{padding-inline-start:1.6rem;margin:.55rem 0}#kd-editor .kd-guide li{margin:.36rem 0}#kd-editor .kd-guide-source{font-size:.85em}</style>
+ <style>#kd-editor .kd-grid button[data-kd-stamp]{box-shadow:inset 0 0 0 2px #ffe883}#kd-editor .kd-shape-note{min-height:1.2em;color:inherit;font-size:.86em;margin:.15rem 0 .5rem}</style>
  <div class="ks-section-label">DISEÑO 3D · MOLDES EDITABLES</div><h2>Modelá por capas</h2>
- <p>Elegí altura, color y casilla. Girá tu diseño antes de llevarlo al juego.</p>
+ <p>Elegí altura, color y forma. Tocá el plano para construir un objeto, personaje o edificio.</p>
  ${guide()}
  <label>Nombre del modelo<input id="kd-title" maxlength="80" required></label>
  <div class="kd-row" role="group" aria-label="Altura de los bloques"><b>Capa</b>${[0,1,2,3].map(i=>'<button type="button" class="ks-btn" data-kd-layer="'+i+'" aria-label="Capa '+(i+1)+'">'+(i+1)+'</button>').join('')}<button type="button" class="ks-btn" id="kd-copy-layer" title="Copia los bloques sin reemplazar los de arriba">Copiar capa arriba</button></div>
  <div class="kd-row kd-swatches" role="group" aria-label="Color de los bloques">${PALETTE.map((c,i)=>'<button type="button" data-kd-color="'+i+'" style="--kd-chip:'+c+'" aria-label="'+names[i]+'"></button>').join('')}</div>
  <div class="kd-row" role="group" aria-label="Edición"><button type="button" class="ks-btn" id="kd-paint">Pintar</button><button type="button" class="ks-btn" id="kd-erase">Borrar</button><button type="button" class="ks-btn" id="kd-mirror" title="Repetí cada cambio del otro lado de X">Simetría X</button></div>
+ <div class="kd-row" role="group" aria-label="Formas" aria-describedby="kd-shape-note"><b>Forma</b>${brushes.map(b=>'<button type="button" class="ks-btn" data-kd-brush="'+b.id+'">'+b.label+'</button>').join('')}</div>
+ <p class="kd-shape-note" id="kd-shape-note"></p>
  <div id="kd-grid" class="kd-grid" role="group" aria-label="Cuadrícula de 8 por 8. Usá flechas para recorrer y Enter para editar."></div>
- <div class="kd-row"><strong>Vista previa</strong><button type="button" class="ks-btn" id="kd-turn">↻ Girar vista</button><span id="kd-counter"></span></div><div class="kd-preview" id="kd-preview"></div>
+ <div class="kd-row"><strong>Vista previa</strong><button type="button" class="ks-btn" id="kd-turn">↻ Girar vista</button><button type="button" class="ks-btn" id="kd-light" title="Cambia la sombra de la vista, sin repintar la pieza">Cambiar luz</button><span id="kd-counter"></span></div><div class="kd-preview" id="kd-preview"></div>
  <div class="kd-row"><button type="button" class="ks-btn primary" id="kd-save">Guardar diseño</button><button type="button" class="ks-btn" id="kd-download">Descargar diseño JSON</button><button type="button" class="ks-btn" id="kd-use">Usar en un videojuego</button></div>
- <p>En Diseño 3D editás bloque por bloque. En el juego movés, escalás y girás el modelo como una sola pieza.</p>
+ <p>Estos modelos se construyen con bloques. En el juego se mueven, escalan y giran como una sola pieza; no tienen articulaciones ni animaciones propias.</p>
  <p id="kd-status" role="status"></p></section>`;
  const root=el.querySelector('#kd-editor'),get=selector=>root.querySelector(selector),grid=get('#kd-grid'),title=get('#kd-title'),status=get('#kd-status');
  const active=()=>root.isConnected&&same(s,owner)&&!s.busy&&isDesign(s);
@@ -189,6 +232,10 @@ function render(s,el){
  title.value=data.titulo;
  const cells=Array.from({length:64},(_,i)=>{const b=document.createElement('button');b.type='button';b.dataset.kdCell=String(i);b.tabIndex=i===0?0:-1;grid.append(b);return b;});
  function focus(index){for(const [i,b] of cells.entries())b.tabIndex=i===index?0:-1;}
+ function showStamp(){
+  const footprint=new Set(anchor===null||brush==='cell'?[]:stampCells(brush,anchor%8,Math.floor(anchor/8),mirror).cells);
+  for(const [i,b] of cells.entries())b.toggleAttribute('data-kd-stamp',footprint.has(i));
+ }
  function paint(){
   const positions=new Map(data.bloques.map(b=>[key(b.x,b.y,b.z),b]));
   for(const [i,cell] of cells.entries()){
@@ -201,7 +248,11 @@ function render(s,el){
   root.querySelectorAll('[data-kd-color]').forEach(b=>{const on=Number(b.dataset.kdColor)===color&&!erase;b.setAttribute('aria-pressed',String(on));b.textContent=on?'✓':'';});
   get('#kd-erase').setAttribute('aria-pressed',String(erase));get('#kd-paint').setAttribute('aria-pressed',String(!erase));
   get('#kd-mirror').setAttribute('aria-pressed',String(mirror));
-  get('#kd-preview').innerHTML=svg(data,angle);
+  root.querySelectorAll('[data-kd-brush]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kdBrush===brush)));
+  get('#kd-shape-note').textContent=brushes.find(b=>b.id===brush).hint+(brush!=='cell'?' La forma se centra donde tocás.':'');
+  showStamp();
+  get('#kd-light').setAttribute('aria-pressed',String(flipLight));
+  get('#kd-preview').innerHTML=svg(data,angle,{flipLight});
   get('#kd-counter').textContent=data.bloques.length+' bloques · vista '+(angle+1)+'/4';
   const copy=get('#kd-copy-layer'),canCopy=layer<3&&data.bloques.some(b=>b.z===layer);
   copy.dataset.limitReached=String(!canCopy);copy.disabled=!active()||!canCopy;
@@ -227,6 +278,7 @@ function render(s,el){
  title.onchange=()=>{updateName();paint();};
  root.querySelectorAll('[data-kd-layer]').forEach(b=>b.onclick=()=>{if(active()){layer=Number(b.dataset.kdLayer);paint();}});
  root.querySelectorAll('[data-kd-color]').forEach(b=>b.onclick=()=>{if(active()){color=Number(b.dataset.kdColor);erase=false;paint();}});
+ root.querySelectorAll('[data-kd-brush]').forEach(b=>b.onclick=()=>{if(active()){brush=b.dataset.kdBrush;paint();}});
  get('#kd-paint').onclick=()=>{if(active()){erase=false;paint();}};
  get('#kd-erase').onclick=()=>{if(active()){erase=true;paint();}};
  get('#kd-mirror').onclick=()=>{if(active()){mirror=!mirror;paint();}};
@@ -240,14 +292,22 @@ function render(s,el){
   }
  };
  get('#kd-turn').onclick=()=>{if(active()){angle=(angle+1)%4;paint();}};
+ get('#kd-light').onclick=()=>{if(active()){flipLight=!flipLight;paint();status.textContent='Cambió la sombra de la vista. Los colores del modelo siguen iguales.';}};
  grid.onclick=e=>{
   const b=e.target.closest('[data-kd-cell]');if(!active()||!b)return;
   const i=Number(b.dataset.kdCell),x=i%8,y=Math.floor(i/8);
-  const columns=new Set(mirror?[x,7-x]:[x]);
-  const bloques=data.bloques.filter(p=>!columns.has(p.x)||p.y!==y||p.z!==layer);
-  if(!erase)for(const col of columns)bloques.push({x:col,y,z:layer,color:PALETTE[color]});
-  focus(i);if(commit({...data,bloques})){status.textContent='';paint();}
+  const footprint=stampCells(brush,x,y,mirror),changed=new Set(footprint.cells);
+  const bloques=data.bloques.filter(p=>p.z!==layer||!changed.has(p.y*8+p.x));
+  if(!erase)for(const cell of changed)bloques.push({x:cell%8,y:Math.floor(cell/8),z:layer,color:PALETTE[color]});
+  focus(i);if(commit({...data,bloques})){
+   status.textContent=brush==='cell'?'':(erase?'Borraste en ':'Pintaste ')+changed.size+' casillas en la capa '+(layer+1)+'.'+(footprint.clipped?' El borde recortó la forma.':'');
+   paint();
+  }
  };
+ const follow=e=>{const cell=e.target.closest('[data-kd-cell]');if(cell&&active()){anchor=Number(cell.dataset.kdCell);showStamp();}};
+ grid.onpointerover=grid.onfocusin=follow;
+ grid.onpointerleave=()=>{anchor=null;showStamp();};
+ grid.onfocusout=e=>{if(!grid.contains(e.relatedTarget)){anchor=null;showStamp();}};
  grid.onkeydown=e=>{
   const b=e.target.closest('[data-kd-cell]');if(!active()||!b)return;
   const i=Number(b.dataset.kdCell),d={ArrowLeft:i%8?-1:0,ArrowRight:i%8<7?1:0,ArrowUp:i>=8?-8:0,ArrowDown:i<56?8:0}[e.key];
@@ -269,5 +329,5 @@ function render(s,el){
  };
  paint();
 }
-window.StudioDisenoModelos={ID,model,template,svg,filesFor,isDesign,choose,start,render, palette:()=>PALETTE.map((hex,i)=>({hex,name:names[i]})), curriculum:()=>classes.map(c=>({title:c.title,goal:c.goal,proof:c.proof,steps:c.steps.map(step=>[...step])}))};
+window.StudioDisenoModelos={ID,model,template,svg,filesFor,isDesign,choose,start,render,stampCells, palette:()=>PALETTE.map((hex,i)=>({hex,name:names[i]})), curriculum:()=>classes.map(c=>({title:c.title,goal:c.goal,proof:c.proof,steps:c.steps.map(step=>[...step])}))};
 })();

@@ -34,5 +34,11 @@ assert.ok(app.includes('<script src="js/club-studio-academy.js?v=20261023d"></sc
 assert.ok(app.indexOf('club-studio-academy.js')>app.indexOf('club-studio-creative.js'));
 assert.ok(direct.includes("'club-studio-creative.js','club-studio-academy.js'"));
 assert.match(studio,/club-studio-access\.js\?v=\d{8}[a-z0-9]*"/);
-assert.equal(/https?:\/\/|fetch\s*\(|import\s*\(/.test(src),false,'sin CDNs ni API nuevas');
+const teacherLinks=[];
+const noReferenceAnchors=src.replace(/<a href="(https:\/\/[^"]+)" target="_blank" rel="noopener noreferrer">/g,(_,url)=>{teacherLinks.push(url);return '<a>';});
+assert.deepEqual(teacherLinks,[
+ 'https://capacitateparaelempleo.org/cursos/view/100071',
+ 'https://capacitateparaelempleo.org/cursos/view/100840'
+],'solo enlaces docentes oficiales explícitos');
+assert.equal(/https?:\/\/|\b(?:fetch|import|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\s*\(/.test(noReferenceAnchors),false,'sin CDNs ni API nuevas');
 console.log('PASS: academia Krueka, 53 lecciones, progreso por proyecto, entradas privadas, sin terceros nuevos.');
