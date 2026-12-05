@@ -502,7 +502,7 @@ function library(){
  });
  return [...components,
   ...[...villageParts,...atlasParts].map(p=>piece('aldea',p[1],{},[item(...p)])),
-  ...coastalBuildings.map(b=>piece('urbano',b.name,{},[coastPiece(b,0,0)])),
+  ...coastalBuildings.map(b=>piece('urbano',b.name,{},[coastPiece(b,-6,-2)])),
   piece('urbano','Casa moderna · Los Lapachos',{},[item('house','Casa moderna · Los Lapachos',-5,-3,3.3,2.8,'#d9bc9b')]),
   piece('urbano','Edificio moderno · La Esquina',{},[item('house','Edificio moderno',5,-4,3.1,4.65,'#afc4c9')]),
   piece('urbano','Luminaria urbana',{},[item('lamp','Luminaria urbana',-4,2,.67,2.1,'#f3dfb5')]),
