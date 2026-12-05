@@ -18,6 +18,7 @@ on:
       - 'tests/club-lab-*-browser.test.cjs'
       - 'tests/club-mundo-delete-browser.test.cjs'
       - 'tests/club-mundo-crear-cubos-browser.test.cjs'
+      - 'tests/club-mundo-banco-nativo-browser.test.cjs'
       - 'data/krueka-modelado-*.json'
       - 'js/club-studio-academy.js'
       - 'tests/club-lab-portal.test.cjs'
@@ -88,3 +89,4 @@ jobs:
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-lab-terreno-3d-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-mundo-delete-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-mundo-crear-cubos-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-mundo-banco-nativo-browser.test.cjs

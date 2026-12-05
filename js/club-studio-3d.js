@@ -661,7 +661,7 @@ function showOfficialArt(game){
   .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
 }
 function stockPreviewGame(game){
- if(game===architecturalWorldGame||game===architecturalCityGame||game===architecturalVoxelGame||game===architecturalVoxelCityGame||game===voxelGame||game===voxelCityGame||game===legacyVoxelGame||game===legacyVoxelCityGame||game===legacyArchitecturalVoxelGame||game===legacyArchitecturalVoxelCityGame||game===cityGame||game===proximityGame||game===transformGame||game===previousTransformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
+ if(game===architecturalWorldGame||game===architecturalCityGame||game===architecturalVoxelGame||game===architecturalVoxelCityGame||game===voxelGame||game===voxelCityGame||game===materialVoxelGame||game===materialVoxelCityGame||game===materialArchitecturalVoxelGame||game===materialArchitecturalVoxelCityGame||game===legacyVoxelGame||game===legacyVoxelCityGame||game===legacyArchitecturalVoxelGame||game===legacyArchitecturalVoxelCityGame||game===cityGame||game===proximityGame||game===transformGame||game===previousTransformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
  if(game===inspectableGame||game===standardGame||game===previousInspectableGame||game===previousStandardGame)return inspectableGame;
  return null;
 }
@@ -2121,9 +2121,27 @@ function cleanVoxelModelLegacy(value){
 }
 // Keep material IDs separate from the existing terrain, vehicle and city surfaces.
 function voxelFinish(value){return value==='wood'?23:value==='stone'?24:value==='metal'?25:0;}
-function cleanVoxelModel(value){
+function cleanVoxelModelV1(value){
  const model=cleanVoxelModelLegacy(value);
  if(model&&voxelFinish(value.finish))model.finish=value.finish;
+ return model;
+}
+// Missing fields inherit the whole-piece material; an explicit matte overrides it.
+function voxelFaceFinishes(input){
+ if(!input||typeof input!=='object'||Array.isArray(input))return undefined;
+ const faces={};
+ for(const key of ['top','front','side']){
+  const value=Object.prototype.hasOwnProperty.call(input,key)?input[key]:undefined;
+  if(value==='matte'||voxelFinish(value))faces[key]=value;
+ }
+ return Object.keys(faces).length?faces:undefined;
+}
+function cleanVoxelModel(value){
+ const model=cleanVoxelModelV1(value);
+ if(model){
+  const faceFinishes=voxelFaceFinishes(value.faceFinishes);
+  if(faceFinishes)model.faceFinishes=faceFinishes;
+ }
  return model;
 }
 function voxelCanvasColor(color,material,vertices){
@@ -2180,11 +2198,11 @@ function voxelBounds(o,p,m=pieceMatrix(o.transform)){
  const half=o.height*.5,c=piecePoint([p.x,half,p.z],p.x,p.z,m),ext=i=>Math.abs(m[i])*hx+Math.abs(m[i+4])*half+Math.abs(m[i+8])*hz;
  return {x:c[0],z:c[2],hx:ext(0),hz:ext(2),bottom:c[1]-ext(1),top:c[1]+ext(1)};
 }
-function withVoxels(game,legacy=false){
+function withVoxelMaterials(game,legacy=false){
  const hasCity=game.includes('function normaliseCity(');
  const original=hasCity?'normaliseCity':'normaliseFinishedScene';
  const bridge=hasCity?'':"function normaliseCity(raw,base){return normaliseFinishedScene(raw,base);}\n";
- const support=legacy?[cleanVoxelModelLegacy.toString().replace('cleanVoxelModelLegacy','cleanVoxelModel')]:[cleanVoxelModelLegacy,voxelFinish,cleanVoxelModel,voxelCanvasColor].map(fn=>fn.toString());
+ const support=legacy?[cleanVoxelModelLegacy.toString().replace('cleanVoxelModelLegacy','cleanVoxelModel')]:[cleanVoxelModelLegacy.toString(),voxelFinish.toString(),cleanVoxelModelV1.toString().replace('cleanVoxelModelV1','cleanVoxelModel'),voxelCanvasColor.toString()];
  const runtime=bridge+[voxelPalette.toString(),...support,...[normaliseVoxels,voxelGeometry,voxelBounds].map(fn=>fn.toString())].join('\n')+'\n'+game
   .replace(original+'(window.KRUEKA_GAME,normalise)','normaliseVoxels(window.KRUEKA_GAME,normalise)')
   .replace('model='+original+'({objects:[e.data.object]},normalise)','model=normaliseVoxels({objects:[e.data.object]},normalise)')
@@ -2232,8 +2250,25 @@ function withVoxels(game,legacy=false){
   float fog=clamp((vDepth-28.0)`);
 }
 
+function withVoxels(game){
+ const materialGame=withVoxelMaterials(game);
+ return voxelFaceFinishes.toString()+'\n'+materialGame
+  .replace('if(model&&voxelFinish(value.finish))model.finish=value.finish;',`if(model){
+  if(voxelFinish(value.finish))model.finish=value.finish;
+  const faceFinishes=voxelFaceFinishes(value.faceFinishes);
+  if(faceFinishes)model.faceFinishes=faceFinishes;
+ }`)
+  .replace('faces.push({color:palette[Number(cells[i])],vertices:', "faces.push({side:dy>0?'top':dz>0?'front':dy<0?null:'side',color:palette[Number(cells[i])],vertices:")
+  .replace('material=voxelFinish(o.voxelModel.finish);','const whole=voxelFinish(o.voxelModel.finish),byFace=o.voxelModel.faceFinishes;')
+  .replace('for(const {vertices,color} of faces)mesh(vertices.map(([x,y,z])=>[x+p.x,y,z+p.z]),[[3,2,1,0]],gl?color:voxelCanvasColor(color,material,vertices));',
+    `for(const {vertices,color,side} of faces){
+        material=side&&byFace?.[side]!==undefined?voxelFinish(byFace[side]):whole;
+        mesh(vertices.map(([x,y,z])=>[x+p.x,y,z+p.z]),[[3,2,1,0]],gl?color:voxelCanvasColor(color,material,vertices));
+       }`);
+}
 const voxelGame=withVoxels(proximityGame),voxelCityGame=withVoxels(cityGame);
-const legacyVoxelGame=withVoxels(proximityGame,true),legacyVoxelCityGame=withVoxels(cityGame,true);
+const materialVoxelGame=withVoxelMaterials(proximityGame),materialVoxelCityGame=withVoxelMaterials(cityGame);
+const legacyVoxelGame=withVoxelMaterials(proximityGame,true),legacyVoxelCityGame=withVoxelMaterials(cityGame,true);
 function houseProfile(value){return ['cedar-gable','coast-tower','coast-hotel','coast-pavilion'].includes(value)?value:undefined;}
 function normaliseArchitecture(raw,base){
  const cfg=base(raw),counts=new Map();let index=0;
@@ -2444,6 +2479,7 @@ function withArchitecture(game){
 }
 const architecturalWorldGame=withArchitecture(proximityGame),architecturalCityGame=withArchitecture(cityGame);
 const architecturalVoxelGame=withArchitecture(voxelGame),architecturalVoxelCityGame=withArchitecture(voxelCityGame);
+const materialArchitecturalVoxelGame=withArchitecture(materialVoxelGame),materialArchitecturalVoxelCityGame=withArchitecture(materialVoxelCityGame);
 const legacyArchitecturalVoxelGame=withArchitecture(legacyVoxelGame),legacyArchitecturalVoxelCityGame=withArchitecture(legacyVoxelCityGame);
 function normalisePublishedScene(raw){return normaliseArchitecture(raw,normaliseVoxels); }
 

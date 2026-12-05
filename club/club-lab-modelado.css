@@ -45,3 +45,4 @@ label{display:block;color:var(--muted);font-size:.9rem;margin-top:.24rem}
 .kml-stage:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 .kml-view-help{margin:.6rem 0}
 #view-zoom{display:inline-flex;align-items:center;min-width:3rem;padding:.35rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.kml-project-file{max-inline-size:100%;font:inherit;color:var(--muted);margin:.2rem 0 .35rem}.kml-project-file::file-selector-button{font:inherit;color:var(--ink);background:#24384b;border:1px solid #59758b;border-radius:.45rem;padding:.4rem}.kml-project-file:focus-visible{outline:3px solid var(--mint);outline-offset:2px}

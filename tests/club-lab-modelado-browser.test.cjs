@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'), path=require('node:path'),http=require('node:http'),fs=require('node:fs');
 const {test}=require('node:test'), {chromium}=require('playwright-core');
-const {initial,edit,geometry,obj}=require('../js/club-lab-modelado.js');
+const {initial,edit,geometry,obj,serializeProject,readProject}=require('../js/club-lab-modelado.js');
 const root=path.resolve(__dirname,'..'),baseRoute='/club-krueka-lab-modelado.html';
 const mime={'.html':'text/html;charset=utf-8','.js':'application/javascript','.css':'text/css'};
 function counts({vertices,faces,edgeMap}){return [vertices.length,edgeMap.size,faces.length];}
@@ -55,6 +55,30 @@ test('Extrusión, escala, subdivisión y OBJ producen una malla cerrada',()=>{
  const cone=initial('cone'),cylinder=initial(12);
  assert.equal(cone.rings[1].s,.53);assert.notEqual(obj(cone),obj(cylinder));
  assertClosed(geometry(cone));assertClosed(geometry(edit(cone,'extrude')));
+});
+test('Proyecto JSON conserva la malla y rechaza topologías o estados malformados',()=>{
+ const m=edit(edit(edit(initial('cone'),'bevel'),'cornerOut',{kind:'e',index:11}),'divide');
+ m.finishes={side:'cielo',cap:'arcilla'};
+ const view={yaw:-.43,pitch:.72,panX:18,panY:-12,zoom:1.8};
+ const editor={navMode:'pan',grid:false,inspect:'edges',selected:true,target:'e:11'};
+ for(const model of [m,edit(m,'hole'),edit(m,'flip')]){
+  const text=serializeProject(model,view,editor),data=readProject(text);
+  assert.deepEqual(data,{model,view,editor});
+  assert.equal(obj(data.model),obj(model));
+  assert.equal(serializeProject(data.model,data.view,data.editor),text);
+ }
+ const basic=()=>JSON.parse(serializeProject(m,view,editor));
+ const cases=[
+  r=>r.version=9, r=>r.model.rings[1].y=.2, r=>r.model.rings[2].y=20,
+  r=>r.model.rings[2].corner=[1,1], r=>r.model.rings[2].corner[1]=3,
+  r=>r.model.finishes.cap='url(https://bad.invalid)',r=>r.editor.target='v:25',r=>r.view.pitch=9,
+  r=>{r.model.openCap=true;r.model.invertCap=true;},
+  r=>r.model.indices=[999],r=>r.materials={'free':'value'},
+ ];
+ for(const block of cases){const raw=basic();block(raw);assert.throws(()=>readProject(JSON.stringify(raw)),/proyecto de malla válido/);}
+ assert.throws(()=>readProject('x'.repeat(32769)),/32 KB/);
+ assert.throws(()=>readProject('no JSON'),/JSON válido/);
+ assert.throws(()=>readProject(serializeProject(m,view,editor).replace('"format":','"__proto__":{},"format":')),/proyecto de malla válido/);
 });
 test('Lab en Chromium: selección, edición, deshacer, descarga y ancho 320–1280',async()=>{
  const server=http.createServer((req,res)=>{
@@ -171,6 +195,41 @@ test('Lab en Chromium: selección, edición, deshacer, descarga y ancho 320–12
    const cone=await faces.innerHTML();assert.notEqual(cone,cylinder);
    await btn('Seleccionar tapa').click();await btn('Extruir +0,5').click();assert.deepEqual(await getCounts(),[36,60,26]);
    await btn('Restablecer figura').click();assert.equal(await faces.innerHTML(),cone,'reinicio conserva el perfil de cono truncado');
+   await btn('Seleccionar tapa').click();
+   await btn('Bisel arriba').click();
+   await page.getByText('Color de las superficies',{exact:true}).click();
+   await page.getByLabel('Color de los laterales').selectOption('cielo');
+   await page.getByLabel('Color de la tapa').selectOption('arcilla');
+   const point=page.getByText('Editar un punto o borde de arriba',{exact:true});
+   if(!await point.evaluate(node=>node.parentElement.open))await point.click();
+   await page.getByLabel('Parte de la tapa').selectOption('e:10');
+   await btn('Alejar del centro').click();
+   await page.getByRole('button',{name:'Acercar vista'}).click();
+   await btn('Mostrar cuadrícula').click();
+   const [dj]=await Promise.all([page.waitForEvent('download'),btn('Descargar proyecto JSON').click()]);
+   assert.equal(dj.suggestedFilename(),'proyecto-malla-krueka.json');
+   const saved=fs.readFileSync(await dj.path()),savedShape=await faces.innerHTML(),savedCounts=await getCounts();
+   const savedState=readProject(saved.toString());
+   assert.equal(savedState.model.finishes.side,'cielo');assert.equal(savedState.model.finishes.cap,'arcilla');
+   assert.equal(savedState.editor.target,'e:10');assert.equal(savedState.editor.grid,false);
+   await page.reload();assert.deepEqual(await getCounts(),[8,12,6]);
+   const open=page.getByLabel('Abrir proyecto JSON');
+   await open.setInputFiles({name:'personal.json',mimeType:'application/json',buffer:saved});
+   await page.getByRole('status').filter({hasText:'Proyecto abierto'}).waitFor();
+   assert.equal(await faces.innerHTML(),savedShape,'volver a abrir preserva la vista exacta y los colores');
+   assert.deepEqual(await getCounts(),savedCounts);
+   assert.equal(await page.getByLabel('Parte de la tapa').inputValue(),'e:10');
+   assert.equal(await page.getByLabel('Color de la tapa').inputValue(),'arcilla');
+   assert.equal(await page.getByRole('button',{name:'Quitar selección'}).getAttribute('aria-pressed'),'true');
+   await open.setInputFiles({name:'mal.json',mimeType:'application/json',buffer:Buffer.from('{"format":"otro"}')});
+   await page.getByRole('status').filter({hasText:'No es un proyecto de malla válido'}).waitFor();
+   assert.equal(await faces.innerHTML(),savedShape,'importación inválida no modifica el proyecto abierto');
+   await btn('Extruir +0,5').click();
+   assert.notEqual(await faces.innerHTML(),savedShape);
+   const [de2]=await Promise.all([page.waitForEvent('download'),btn('Descargar OBJ').click()]);
+   assert.equal(fs.readFileSync(await de2.path(),'utf8'),obj(edit(savedState.model,'extrude')),'edición tras recargar usa el modelo guardado exacto');
+   await btn('Deshacer').click();assert.equal(await faces.innerHTML(),savedShape);
+
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
    if(width===1280&&process.env.MESH_SCREENSHOT)await page.screenshot({path:process.env.MESH_SCREENSHOT,fullPage:true});

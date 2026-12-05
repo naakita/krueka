@@ -36,10 +36,30 @@ test('el shader y selección de material están en la vista previa y los motores
   const cfg=E.normalise({cityPlan:city,objects:[{...piece,voxelModel:{cells,finish:'metal'}}]});
   files['game-config.js']=K.configFile(cfg);
   for(const game of [files['game.js'],E.previewFiles(files,true)['game.js']]){
-   assert.match(game,/material=voxelFinish\(o.voxelModel.finish\)/);
+   assert.match(game,/byFace=o.voxelModel.faceFinishes/);
    assert.match(game,/if\(m==23\.0\)/);assert.match(game,/if\(m==24\.0\)/);assert.match(game,/if\(m==25\.0\)/);
    assert.doesNotThrow(()=>new vm.Script(game));
   }
  }
- assert.match(E.piecePreview(true,true),/material=voxelFinish\(o.voxelModel.finish\)/);
+ assert.match(E.piecePreview(true,true),/byFace=o.voxelModel.faceFinishes/);
+});
+test('acabados por lado: override explícito mate, exportación y geometría intacta',()=>{
+ const coord={x:2,z:4};
+ const o=E.normalise({objects:[{...piece,voxelModel:{cells,solid:true,finish:'stone',faceFinishes:{top:'wood',front:'matte',side:'metal',bottom:'wood'}}}]}).objects[0];
+ const file=K.configFile({objects:[o]}),back=E.normalise(K.read({'game-config.js':file})).objects[0];
+ assert.equal(JSON.stringify(back.voxelModel.faceFinishes),JSON.stringify({top:'wood',front:'matte',side:'metal'}));
+ assert.equal(back.voxelModel.finish,'stone');
+ const old=E.normalise({objects:[{...piece,voxelModel:{cells,solid:true,finish:'stone'}}]}).objects[0];
+ assert.deepEqual(E.voxelGeometry(back),E.voxelGeometry(old));
+ assert.deepEqual(E.pieceBounds(back,coord),E.pieceBounds(old,coord));
+ for(const faceFinishes of [[],null,'wood',{top:'<script>',front:'toString'},{bottom:'metal'},Object.create({front:'wood'})]){
+  assert.equal(E.cleanVoxelModel({cells,solid:true,faceFinishes}).faceFinishes,undefined);
+ }
+});
+test('las caras nativas usan ejes locales: +Y arriba, +Z frente, -Y hereda y resto laterales',()=>{
+ const game=E.create(false,false,true)['game.js'],functions=game.split('function voxelBounds')[0];
+ const mapped=vm.runInNewContext(functions+`
+voxelGeometry({voxelModel:{cells:'1'+'.'.repeat(255)},size:2,height:3}).faces.map(({side})=>side).join(',');`);
+ assert.equal(mapped,'side,side,,top,side,front');
+ assert.match(game,/material=side&&byFace\?\.\[side\]!==undefined\?voxelFinish\(byFace\[side\]\):whole/);
 });

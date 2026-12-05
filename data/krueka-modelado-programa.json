@@ -220,38 +220,39 @@
           "id": "06",
           "title": "Elegí la parte exacta: cara, borde o punta",
           "minutes": 60,
-          "summary": "La cara es una superficie, la arista une dos puntos y el vértice es el punto. Editar cambia geometría; pintar cambia el color. Aplicar una textura a una cara requiere otra herramienta y no se hace pintando bloques.",
+          "summary": "Una cara es una superficie, la arista une dos puntos y el vértice es el punto. Editar sus componentes cambia geometría; un color o un acabado cambia cómo se ve. El acabado de los cubos no es una textura por imagen ni edición UV.",
           "topics": [
             "Selección e inspección de caras, aristas y vértices",
             "Edición de un punto o una arista de la tapa",
-            "Pintura frente a textura de cara",
-            "Separación entre geometría y apariencia"
+            "Pintura, acabado y textura: qué cambia y qué no",
+            "Material por cara: arriba, frente local y otros lados"
           ],
           "mode": "krueka",
           "tools": [
-            "Laboratorio de malla: Qué mostrar (Caras, Aristas y Vértices)",
-            "Seleccionar tapa y Editar un punto o borde de arriba",
-            "Acercar al centro o Alejar del centro"
+            "Laboratorio de malla: Qué mostrar y Editar un punto o borde de arriba",
+            "Mundo 3D: Crear con cubos · Material de la pieza",
+            "Material por cara: Mate, Madera, Piedra o Metal",
+            "Usar material de la pieza · Guardar proyecto · Mis proyectos"
           ],
           "steps": [
             {
               "minutes": 10,
-              "text": "En un dado dibujado, marcá cara, arista y vértice con símbolos distintos. Anotá cuál verías si buscás una esquina o una superficie plana."
+              "text": "En un dado dibujado, marcá cara, arista, vértice y un frente. En el laboratorio, mirá los contadores y compará qué cambia al acercar primero un punto y después un borde."
             },
             {
               "minutes": 20,
-              "text": "Alterná Caras, Aristas y Vértices en el laboratorio. Después de mirar los contadores, activá Editar un punto o borde de arriba: acercá primero un punto al centro y luego un borde."
+              "text": "En Mundo 3D → Crear con cubos, armá una pieza sencilla y elegí Madera como material de la pieza. En Material por cara, poné Metal arriba, Piedra en el frente (+Z local) y dejá los otros lados en Usar material de la pieza. Predecí qué lado seguirá siendo madera."
             },
             {
               "minutes": 20,
-              "text": "Compará la malla editada con un objeto por bloques que solo repintaste en Diseño 3D. En papel, dibujá un patrón de ladrillos en una cara: sería una textura, no un cambio de geometría ni pintura uniforme."
+              "text": "Colocá la pieza sin cambiar sus cubos. Observá desde arriba, desde el frente y desde otro lado. En el inspector probá Mate solo en los otros lados. Después volvé a Usar material de la pieza y verificá que recuperan Madera sin alterar frente ni parte superior."
             },
             {
               "minutes": 10,
-              "text": "Mostrá qué cambió cuando moviste el componente y qué se conservó cuando cambiaste el color."
+              "text": "Guardá el proyecto, volvé a Mis proyectos y reabrí el mismo mundo. Revisá los tres acabados en el inspector. Explicá por qué un acabado no agrega bloques ni coloca una imagen sobre la cara."
             }
           ],
-          "check": "Identificás los tres componentes, comprobás la diferencia entre modificar un punto y un borde, y distinguís pintura de textura.",
+          "check": "Identificás cara, borde y vértice; elegís un acabado para una dirección sin repintar el resto, verificás el frente desde otro ángulo y comprobás los mismos valores al reabrir el mundo.",
           "lab": "club-krueka-lab-modelado.html"
         },
         {
@@ -409,39 +410,40 @@
           "id": "11",
           "title": "Reflejá partes y juntá lo que deba viajar unido",
           "minutes": 60,
-          "summary": "Espejar repite una forma al otro lado del eje. Colocar varios bloques como una pieza permite moverlos juntos, pero no modifica su topología. Una unión real de caras o mallas cambia cómo quedan conectados sus bordes y puntos.",
+          "summary": "Simetría X repite un detalle al otro lado del eje. Copiar capa arriba coloca cubos en la capa siguiente sin reemplazar casillas ocupadas. Los dos pasos editan una sola pieza; no crean una jerarquía ni sueldan caras de malla.",
           "topics": [
             "Espejo (Mirror)",
-            "Unión de objetos (Merge Objects): concepto",
-            "Unión de caras (Merge Faces): concepto",
             "Centro y eje de simetría",
-            "Diferencia entre agrupar y soldar"
+            "Copiar una capa sin pisar cubos existentes",
+            "Unión de objetos (Merge Objects): concepto",
+            "Unión de caras (Merge Faces): concepto"
           ],
           "mode": "krueka",
           "tools": [
-            "Diseño 3D: Simetría X",
-            "Mundo 3D: colocar una copia de un diseño como pieza",
+            "Mundo 3D: Crear con cubos · Simetría izquierda/derecha (X)",
+            "Editar cubos: Copiar capa arriba",
+            "Guardar proyecto · Mis proyectos",
             "Papel: esquemas de unión de caras"
           ],
           "steps": [
             {
               "minutes": 10,
-              "text": "Bocetá dos alas, brazos o ruedas y marcá su eje. Señalá una parte que querés hacer distinta."
+              "text": "Bocetá una pieza con dos ruedas, aletas o brazos. Marcá el centro y predecí qué lado recibirá el bloque espejo. Reservá un detalle distinto para reconocer la parte de arriba."
             },
             {
               "minutes": 20,
-              "text": "Colocá la primera parte con Simetría X. Compará las distancias al centro; desactivá el espejo y añadí el detalle asimétrico."
+              "text": "En Crear con cubos, activá Simetría X y colocá un par en la capa 1. Desactivala, pasá a capa 2 y poné un cubo de otro color justo encima de uno de los dos. Volvé a capa 1 y usá Copiar capa arriba."
             },
             {
               "minutes": 20,
-              "text": "Llevá una copia al mundo y mové el conjunto. Dibujá dos caras vecinas con una arista común y luego su superficie unida sin la división interior; compará con dos piezas agrupadas que aún tienen sus bordes separados. La unión real de caras no está incluida en esta práctica."
+              "text": "Mirala desde otro lado: el cubo de otro color debe seguir en su casilla y el compañero del par debe haberse copiado en la casilla libre. Colocá la pieza en tu mundo. En papel, compará mover una pieza completa con unión real de caras o con una jerarquía de piezas separadas."
             },
             {
               "minutes": 10,
-              "text": "Mostrá la simetría y explicá cómo distinguirías por inspección un conjunto agrupado de una malla con caras unidas."
+              "text": "Guardá el mundo, abrilo desde Mis proyectos y verificá el par y el detalle que no se reemplazó. Explicá la diferencia entre repetir a otro lado con Simetría y repetir a otra altura con Copiar capa arriba."
             }
           ],
-          "check": "La pieza tiene simetría deliberada y un detalle libre; distinguís mover un grupo de cambiar qué caras y aristas quedan conectadas."
+          "check": "Mostrás un par simétrico, un detalle libre y una copia de capa que respetó un cubo ocupado; al reabrir el mundo se conserva el mismo diseño. No confundís mover una pieza con soldar su malla."
         }
       ]
     },
@@ -580,42 +582,41 @@
           "id": "15",
           "title": "Exportá una copia y comprobá que se recupera",
           "minutes": 60,
-          "summary": "Hay tres resultados distintos: un JSON de trabajo que se puede reabrir, un OBJ que conserva geometría y una compilación lista para ejecutarse en una plataforma. Estos laboratorios guardan o exportan los dos primeros tipos; no generan una compilación del juego.",
+          "summary": "El proyecto JSON guarda una malla editable que se puede reabrir en su laboratorio. El OBJ es una exportación de geometría, no trae el historial, la cámara ni un juego jugable. Tus mundos y los JSON de otros talleres usan recorridos distintos.",
           "topics": [
-            "Exportar e importar JSON",
-            "Exportar geometría OBJ",
-            "Comprobar huecos de una malla",
-            "Compilación ejecutable y plataforma (comparación)",
-            "Recuperación, autoría y permisos"
+            "Proyecto JSON editable de malla",
+            "Guardar la copia, recargar y volver a editar",
+            "OBJ de geometría",
+            "Proyecto de Mundo 3D frente a archivo del laboratorio",
+            "Compilación ejecutable: comparación"
           ],
           "mode": "krueka",
           "tools": [
-            "Diseño 3D: Descargar diseño JSON",
-            "Mundo 3D: Importar diseño 3D",
+            "Laboratorio de malla: Descargar proyecto JSON",
+            "Laboratorio de malla: Abrir proyecto JSON",
             "Laboratorio de malla: Descargar OBJ",
-            "Terreno: Descargar terreno JSON / Reabrir terreno JSON",
-            "Terreno: Exportar malla del suelo OBJ"
+            "Mundo 3D: Guardar proyecto · Mis proyectos"
           ],
           "steps": [
             {
               "minutes": 10,
-              "text": "Elegí una pieza o un terreno y decidí qué querés guardar: una copia para seguir trabajando, solo la geometría o una versión lista para jugar. Poné un nombre sin datos personales."
+              "text": "Elegí una figura inicial y usá Seleccionar tapa y Extruir. Cambiá el Color de la tapa y girá la cámara. Antes de guardar, anotá qué esperás ver cuando reabras y cuántas caras contás."
             },
             {
               "minutes": 20,
-              "text": "Llevá un JSON de Diseño 3D a Mundo 3D como copia. En el laboratorio de terreno guardá un ejemplo con hueco y árboles en JSON y reabrilo en ese mismo laboratorio. Los dos JSON tienen destinos distintos."
+              "text": "Tocá Descargar proyecto JSON. Recargá el laboratorio y usá Abrir proyecto JSON con esa copia local. Comprobá primero que volvieron la forma, el color y la vista. Después girá a otro ángulo y editá otro detalle: reabrir no es mirar una imagen fija."
             },
             {
               "minutes": 20,
-              "text": "Exportá el OBJ del suelo. Mirá su texto desde tu PC, si el equipo lo permite: v indica puntos y f caras. Compará el número de líneas f con el de una copia sin hueco. El OBJ del suelo no lleva árboles, viento ni reglas; no es un ejecutable del juego."
+              "text": "Descargá OBJ de la misma malla. En una tabla anotá para qué sirve cada archivo. El JSON de este laboratorio vuelve a Malla; el OBJ representa geometría. Ninguno de los dos pasa automáticamente a Mundo 3D: ahí las piezas se editan y conservan con Guardar proyecto."
             },
             {
               "minutes": 10,
-              "text": "Mostrá lo que reabriste. En papel, para una versión jugable indicá plataforma y arquitectura compatibles y anotá qué comprobarías al ejecutar una compilación. Separá esa idea del guardado que realmente realizaste."
+              "text": "Mostrá la malla reabierta y decí qué elección harías para continuar mañana en ese laboratorio o compartir solo geometría. Como comparación, explicá que una compilación sería el juego listo para ejecutar y no se generó acá."
             }
           ],
-          "check": "Reabrís una copia, explicás qué datos pierde el OBJ del suelo y elegís entre JSON, OBJ y una compilación según el destino.",
-          "lab": "club-krueka-lab-terreno-3d.html"
+          "check": "Reabrís la malla tras recargar, comprobás forma, color y vista y editás otro detalle. Explicás por qué el OBJ es para geometría y por qué ninguno de los dos archivos de malla se importa automáticamente a Mundo 3D.",
+          "lab": "club-krueka-lab-modelado.html"
         }
       ]
     }
