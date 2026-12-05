@@ -40,7 +40,7 @@ assert.deepEqual(teacherLinks,[
  'https://capacitateparaelempleo.org/cursos/view/100071',
  'https://capacitateparaelempleo.org/cursos/view/100840'
 ],'solo enlaces docentes oficiales explícitos');
-assert.ok(noReferenceAnchors.includes("const modelProgramURL='data/krueka-modelado-programa.json?v=2';"));
+assert.ok(noReferenceAnchors.includes("const modelProgramURL='data/krueka-modelado-programa.json?v=3';"));
 const staticModelRead="fetch(modelProgramURL,{credentials:'omit',referrerPolicy:'no-referrer'})";
 assert.equal(noReferenceAnchors.split(staticModelRead).length,2,'solo una lectura del programa estático, sin credenciales');
 assert.ok(noReferenceAnchors.includes("const modelVideosURL='data/krueka-modelado-videos.json?v=1';"));
