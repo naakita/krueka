@@ -1259,7 +1259,7 @@ function previewFiles(files,official=false){
   const visual=withProtagonistPicking(withCarDesign(withWorldHandles(detailed?withPieceTransforms(showOfficialArt(surveyed)):withPieceTransforms(surveyed))));
   const runtime=cfg?.cityPlan||cfg?.objects?.some(o=>o.cityStyle)?withCityPlan(visual):withProximityRules(visual);
   const orbit=withMouseOrbit(cfg?.objects?.some(o=>o.voxelModel)?withVoxels(runtime):runtime);
-  return {...files,'game.js':cfg?.objects?.some(o=>houseProfile(o.houseProfile))?withArchitecture(orbit):orbit};
+  return {...files,'game.js':(cfg?.coastalPreview||cfg?.objects?.some(o=>houseProfile(o.houseProfile)))?withArchitecture(orbit):orbit};
  }
  return game===standardGame||game===previousStandardGame?{...files,'game.js':stock}:files;
 }
@@ -2181,9 +2181,10 @@ function withVoxels(game){
 }
 
 const voxelGame=withVoxels(proximityGame),voxelCityGame=withVoxels(cityGame);
-function houseProfile(value){return value==='cedar-gable'?value:undefined;}
+function houseProfile(value){return ['cedar-gable','coast-tower','coast-hotel','coast-pavilion'].includes(value)?value:undefined;}
 function normaliseArchitecture(raw,base){
  const cfg=base(raw),counts=new Map();let index=0;
+ cfg.coastalPreview=cfg.cityPlan===true&&raw?.coastalPreview===true?true:undefined;
  for(const source of Array.isArray(raw?.objects)?raw.objects:[]){
   const zone=Number.isInteger(source?.zone)&&source.zone>=0&&source.zone<=cfg.zones.length?source.zone:0;
   const count=counts.get(zone)||0;if(count>=48)continue;counts.set(zone,count+1);
@@ -2253,13 +2254,98 @@ function cedarHouse(o,p){
  for(let i=0;i<5;i++)b(.566,.041,.538-i*.09,.092,.017,.070,'#b5a386',limestone);
  material=previous;
 }
+function coastalModelGeometry(o,p,shapeBox,shapeMesh){
+ const s=o.size,h=o.height;
+ const tint=(a,b,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
+ const glass=tint(o.color,'#16394e',.48),dark=tint(o.color,'#0e243a',.69);
+ const ivory='#e0e2d5',rim='#bacacc',shadow='#617c8b',plant='#719d48',deck='#93a575';
+ const coord=([x,y,z])=>[p.x+x*s,y*h,p.z+z*s];
+ const panel=(vs,c,m=0,full=false)=>shapeMesh(vs.map(coord),[vs.map((_,i)=>i)],c,m,full);
+ const slab=(x,y,z,w,t,d,c,m=0)=>shapeBox(p.x+x*s,y*h,p.z+z*s,w*s,t*h,d*s,c,m);
+ const curve=(n,rx,rz,x,y,z,angle=0)=>Array.from({length:n},(_,i)=>{
+  const a=angle+i*2*Math.PI/n;return [x+Math.cos(a)*rx,y,z+Math.sin(a)*rz];
+ });
+ const ring=(bottom,top,colors,glassMaterial=false,cap=false)=>{
+  for(let i=0;i<top.length;i++){
+   const j=(i+1)%top.length,c=colors[i%colors.length];
+   panel([bottom[i],top[i],top[j],bottom[j]],c,glassMaterial?19:0,glassMaterial);
+  }
+  if(cap)panel([...top].reverse(),colors[0]);
+ };
+ const oval=(rx,rz,a,b,x,z,c,n=12)=>ring(curve(n,rx,rz,x,a,z),curve(n,rx,rz,x,b,z),[c],false,true);
+ slab(0,0,0,.99,.023,.99,shadow);
+ slab(0,.023,0,.97,.028,.96,ivory,20);
+ if(o.houseProfile==='coast-tower'){
+  oval(.375,.347,.05,.147,0,0,shadow);
+  const levels=12,n=14,form=(y,offset=0)=>curve(n,.276+y*.103+offset,.243+y*.026+offset,(y-.3)*.10,y,0,y*.51);
+  for(let floor=0;floor<levels;floor++){
+   const y=.144+floor*.063;
+   ring(form(y),form(y+.051),[glass,glass,tint(glass,'#b1d8df',.26),dark,glass],true);
+   ring(form(y+.050,.014),form(y+.063,.018),[rim],false,true);
+  }
+  for(const side of [-1,1])for(let i=0;i<7;i++){
+   const y=.08+i*.104,x=side*(.292+y*.105)+(y-.3)*.10,z=side>0?-.085:.13;
+   panel([[x-side*.06,y,z-.075],[x,y,z-.075],[x+side*.027,y+.124,z+.06],[x-side*.034,y+.124,z+.079]],ivory);
+  }
+  oval(.428,.276,.873,.919,.068,0,ivory,16);
+  oval(.365,.217,.92,.931,.068,0,deck,16);
+  oval(.14,.118,.929,.969,.091,-.018,shadow);
+  slab(.073,.961,-.017,.021,.038,.021,ivory);
+ }else if(o.houseProfile==='coast-hotel'){
+  slab(0,.051,0,.85,.104,.86,glass,19);
+  for(let step=0;step<5;step++){
+   const y=.154+step*.154,w=.82-step*.115,d=.78-step*.099,x=-step*.018,z=-step*.040;
+   const rect=(w,d,y)=>[[x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2]];
+   ring(rect(w*.91,d*.865,y),rect(w*.91,d*.865,y+.111),[glass,dark,glass,tint(glass,'#b1d8df',.27)],true);
+   for(let j=1;j<7-step;j++){
+    const u=x-w*.45+w*.9*j/(7-step);
+    slab(u,y,z+d*.438,.011,.111,.013,rim);
+    slab(u,y,z-d*.438,.011,.111,.013,rim);
+   }
+   ring(rect(w,d,y+.111),rect(w,d,y+.15),[ivory],false,true);
+   slab(x,y+.15,z+d*.404,w*.91,.009,d*.127,deck);
+   for(const dx of [-.32,0,.32])oval(w*.06,.026,y+.157,y+.192,x+w*dx,z+d*.418,plant,5);
+  }
+  slab(-.065,.924,-.204,.213,.052,.166,ivory);
+  slab(-.065,.975,-.204,.165,.006,.112,'#387c91');
+ }else{
+  oval(.468,.415,.051,.117,0,0,ivory,16);
+  oval(.36,.327,.114,.56,0,0,glass,16);
+  ring(curve(16,.369,.332,0,.146,0),curve(16,.369,.332,0,.536,0),[glass,dark,glass],true);
+  for(let i=0;i<10;i++){const a=i*Math.PI/5;slab(.385*Math.cos(a),.106,.346*Math.sin(a),.023,.545,.023,rim);}
+  const roof=[[.455,.407,.535,-.024],[.476,.419,.602,-.03],[.391,.344,.709,-.055],[.295,.246,.811,-.071],[.185,.155,.89,-.077],[.069,.060,.918,-.083]];
+  for(let i=0;i<roof.length-1;i++){
+   const [a,b,y,x]=roof[i],[aa,bb,yy,xx]=roof[i+1];
+   ring(curve(16,a,b,x,y,0),curve(16,aa,bb,xx,yy,0),i<2?[ivory]:[ivory,'#c9dfda','#a8c6ca',rim],false,i===roof.length-2);
+  }
+  oval(.063,.058,.921,.962,-.083,0,'#4198a4');
+  for(const side of [-1,1])oval(.065,.067,.108,.21,side*.351,.174,plant,7);
+ }
+}
+function coastalBuilding(o,p){
+ const previous=material;
+ coastalModelGeometry(o,p,(x,y,z,w,h,d,c,m)=>{material=m;box(x,y,z,w,h,d,c);},
+  (vertices,faces,c,m,g)=>{material=m;mesh(vertices,faces,c,g);});
+ material=previous;
+}
+function coastalShore(gx,gz){
+ // A decorative coast outside the editable area; not terrain for movement.
+ box(gx+13.13,-.09,gz,2.30,.075,27.94,'#caba90');
+ box(gx+12.32,-.11,gz,.64,.13,27.7,'#a9a99b');
+ box(gx+15.65,-.23,gz,2.86,.07,27.98,'#438f9c');
+ box(gx+20.16,-.26,gz,6.18,.07,27.98,'#2a708f');
+ for(let i=0;i<10;i++){
+  box(gx+14.71+(i%3)*.35,-.153,gz-13+i*2.67,1.4,.004,.058,'#a7cbc0',.11,true);
+  box(gx+18.03+(i%4)*.74,-.182,gz-11.8+i*2.61,1.21,.004,.043,'#5d9ca9',.06,true);
+ }
+}
 function withArchitecture(game){
- const normaliseSource=[houseProfile,normaliseArchitecture].map(f=>f.toString()).join('\n');
+ const normaliseSource=[houseProfile,normaliseArchitecture,coastalModelGeometry].map(f=>f.toString()).join('\n');
  return normaliseSource+'\n'+game
   .replace(/const cfg=(normaliseCity|normaliseFinishedScene|normaliseVoxels)\(window.KRUEKA_GAME,normalise\)/,'const cfg=normaliseArchitecture(window.KRUEKA_GAME,raw=>$1(raw,normalise))')
   .replace(/model=(normaliseCity|normaliseFinishedScene|normaliseVoxels)\(\{objects:\[e.data.object\]\},normalise\)/,'model=normaliseArchitecture({objects:[e.data.object]},raw=>$1(raw,normalise))')
-  .replace('function objectMesh(o,p){const s=o.size;',cedarHouse.toString()+"\n  const architecturalMeshCache=new WeakMap();\n  function objectMesh(o,p){const s=o.size;\n    if(o.type==='house'&&o.houseProfile){let entry=architecturalMeshCache.get(o);if(entry&&entry.layer===drawLayer){for(const t of entry.faces)triangles.push(t);}else{const start=triangles.length;cedarHouse(o,p);architecturalMeshCache.set(o,{layer:drawLayer,faces:triangles.slice(start)});}return;}")
-  .replace("box(gx,-.062,gz,23.96,.058,27.96,'#7c9763');", "material=zoneObjects[viewZone].some(o=>o.houseProfile)?22:0;box(gx,-.062,gz,23.96,.058,27.96,'#7c9763');material=0;")
+  .replace('function objectMesh(o,p){const s=o.size;',cedarHouse.toString()+"\n"+coastalBuilding.toString()+"\n"+coastalShore.toString()+"\n  const architecturalMeshCache=new WeakMap();\n  function objectMesh(o,p){const s=o.size;\n    if(o.type==='house'&&o.houseProfile){let entry=architecturalMeshCache.get(o);if(entry&&entry.layer===drawLayer){for(const t of entry.faces)triangles.push(t);}else{const start=triangles.length;o.houseProfile==='cedar-gable'?cedarHouse(o,p):coastalBuilding(o,p);architecturalMeshCache.set(o,{layer:drawLayer,faces:triangles.slice(start)});}return;}")
+  .replace("box(gx,-.062,gz,23.96,.058,27.96,'#7c9763');", "material=zoneObjects[viewZone].some(o=>o.houseProfile)?22:0;box(gx,-.062,gz,23.96,.058,27.96,'#7c9763');material=0;if(cfg.coastalPreview&&viewZone===0&&!zones.some(z=>z.x>gx&&z.z===gz))coastalShore(gx,gz);")
   .replace('  float fog=clamp((vDepth-28.0)',`  if(m>17.5&&m<22.5){
    if(m<18.5){
     vec2 grainUV=uv*vec2(19.0,8.0);
@@ -2344,7 +2430,7 @@ function renderEditor(studio,el,raw){
   for(const id of ['ks-object-add','ks-object-copy']){const b=el.querySelector('#'+id);if(b){b.dataset.limitReached=String(objects.length>=48);b.disabled=studio.busy||!studio.cloudReady||objects.length>=48;}}
   el.querySelector('#ks-scene-bases').onclick=()=>studio.showKits();
 }
-window.Studio3D={normalise:normalisePublishedScene,voxelPalette,cleanVoxelModel,voxelGeometry,cityStyle,houseProfile,cityGraph,cityTraffic,advanceCityCars,cityCarPose,cleanCarDesign,canUpgradePieceEngine,pieceTransformGroups,cleanPieceTransform,pieceMatrix,piecePoint,pieceBounds:voxelBounds,layout:worldLayout,cleanRules:cleanLinkedRules,approachReached,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
+window.Studio3D={normalise:normalisePublishedScene,coastalModelGeometry,voxelPalette,cleanVoxelModel,voxelGeometry,cityStyle,houseProfile,cityGraph,cityTraffic,advanceCityCars,cityCarPose,cleanCarDesign,canUpgradePieceEngine,pieceTransformGroups,cleanPieceTransform,pieceMatrix,piecePoint,pieceBounds:voxelBounds,layout:worldLayout,cleanRules:cleanLinkedRules,approachReached,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
 StudioKits.catalog.unshift({id:'explore3d',icon:'🧊',title:'Exploradores 3D',tag:'Mundos, luces y objetos',description:'Construí una escena 3D, explorá y abrí el portal.',challenge:'Compará dos luces, mové un obstáculo y explicá cómo cambia el recorrido.'});
 const originalCreate=StudioKits.create.bind(StudioKits),originalArt=StudioKits.art.bind(StudioKits);
 const originalConfig=StudioKits.configFile.bind(StudioKits);

@@ -62,6 +62,8 @@ const server=http.createServer((req,res)=>{
   assert.ok(await academy.getByRole('button',{name:/Continuar mi curso/}).isVisible());
   await academy.getByRole('button',{name:/Continuar mi curso/}).click();
   await academy.getByRole('heading',{name:'Capas y simetría',exact:true}).waitFor();
+  assert.match(await academy.locator('.ka-reuse').innerText(),/El techo que agregaste/);
+  assert.match(await academy.locator('#ka-design-preview').innerHTML(),/#e56458/,'el techo agregado se ve en el siguiente ejemplo');
   await click('test');
   assert.equal(await courseStep(2).isEnabled(),false,'sin simetría no se desbloquea color');
   await click('toggle');await click('test');
@@ -82,11 +84,21 @@ const server=http.createServer((req,res)=>{
   await academy.getByRole('button',{name:'Violeta',exact:true}).click();
   await house.locator('[data-ka-roof]').last().click({force:true});
   assert.match(await house.innerHTML(),/#9b70d2/);
+  await click('light');
   assert.ok(await courseStep(3).isEnabled());
   assert.equal(await courseStep(4).isEnabled(),false);
-  await lesson(3);await click('test');
-  await lesson(4);await click('test');await click('toggle');await click('test');
-  await lesson(5);await click('test');await click('toggle');await click('test');
+  await lesson(3);assert.match(await house.innerHTML(),/#9b70d2/);
+  assert.match(await academy.locator('.ka-reuse').innerText(),/ventanas en espejo[\s\S]*pintura de tu techo: violeta/);
+  const beforePlacement=await house.innerHTML();
+  await click('test');const placed=await house.innerHTML();
+  assert.notEqual(placed,beforePlacement,'la copia se mueve sobre el plano');
+  await lesson(4);assert.equal(await house.innerHTML(),placed,'la actividad de colisión usa la misma copia colocada');
+  await click('test');await click('toggle');await click('test');
+  await lesson(5);assert.equal(await house.innerHTML(),placed);
+  await click('test');assert.equal(await final.isEnabled(),false,'la casa sólida todavía bloquea la salida');
+  await click('toggle');assert.notEqual(await house.innerHTML(),placed);
+  assert.match(await house.innerHTML(),/#9b70d2/,'mover la casa no repinta el techo');
+  await click('test');
   assert.ok(await final.isEnabled());
   assert.match(await academy.locator('.ka-notice').last().innerText(),/Capa elegí 4.*Color de los bloques.*Girar vista/);
   assert.match(await academy.locator('#ka-route-progress').innerText(),/^6 de 6/);
@@ -98,6 +110,9 @@ const server=http.createServer((req,res)=>{
   await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();
   assert.ok(await academy.getByText('6 de 6 lecciones completadas',{exact:true}).isVisible());
   await academy.getByRole('button',{name:/Ir al desafío final/}).click();assert.ok(await final.isEnabled());
+  assert.match(await house.innerHTML(),/#9b70d2/,'al volver sigue la última pintura comprobada');
+  await lesson(2);await academy.getByRole('button',{name:'Azul',exact:true}).click();await click('test');
+  await lesson(5);assert.match(await house.innerHTML(),/#9b70d2/,'repasar sin comprobar no pisa el modelo del desafío');
   await final.click();
   const picker=page.getByRole('dialog',{name:'Diseño 3D'});
   assert.equal(await picker.locator('[data-design-template]').count(),5);
@@ -120,9 +135,18 @@ const server=http.createServer((req,res)=>{
   assert.equal(await courseStep(1).isEnabled(),false,'una regla incorrecta no abre el mapa');
   await academy.locator('#ka-ex-choice').selectOption({value:'1'});await click('two');await click('three');
   for(let i=1;i<7;i++){
-   await lesson(i);await academy.locator('#ka-ex-choice').selectOption({value:'1'});
+   await lesson(i);
+   const map=academy.locator('ol[aria-label="Recorrido de ejemplo"]');
+   assert.match(await map.innerText(),/3 monedas/);
+   if(i>2)assert.ok(await map.locator('[data-ka-sign="1"]').isVisible(),'la señal que se diseñó continúa en el mapa');
+   if(i>3)assert.match(await map.innerText(),/2 puntos por moneda/);
+   if(i>4)assert.match(await map.innerText(),/Peligro al costado/);
+   if(i===6)assert.match(await map.innerText(),/Bifurcación/);
+   await academy.locator('#ka-ex-choice').selectOption({value:'1'});
    if(i===3){await click('two');await click('three');}else await click('test');
-   assert.match(await academy.locator("#ka-ex-result").innerText(),/Práctica comprobada/,"módulo "+(i+1));
+   const result=await academy.locator('#ka-ex-result').innerText();
+   assert.match(result,/Práctica comprobada/,'módulo '+(i+1));
+   if(i>3)assert.match(result,/4 puntos no alcanzan; 6 abren el portal/);
   }
   assert.match(await academy.locator('#ka-route-progress').innerText(),/^7 de 7/);
   assert.ok(await final.isEnabled());
@@ -139,6 +163,19 @@ const server=http.createServer((req,res)=>{
   await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
   await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();
   assert.ok(await academy.getByText('0 de 6 lecciones completadas',{exact:true}).isVisible());
+  await page.evaluate(()=>{
+   const key=Object.keys(localStorage).find(k=>k.startsWith('krueka-cursos-guia-v1:')&&!k.endsWith(':pintura')&&localStorage.getItem(k).includes('diseno:5'));
+   if(!key)throw Error('No se encontró el avance de la primera cuenta');
+   localStorage.removeItem(key+':pintura');
+  });
+  await page.evaluate(()=>StudioIA.close());
+  await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+  await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
+  await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();
+  assert.ok(await academy.getByText('6 de 6 lecciones completadas',{exact:true}).isVisible(),'el avance del formato anterior se conserva');
+  await academy.getByRole('button',{name:/Ir al desafío final/}).click();
+  assert.match(await academy.locator('.ka-reuse').innerText(),/Techo pintado de azul para retomar la práctica/);
+  assert.ok(await final.isEnabled());
   assert.deepEqual(errors,[]);
   console.log('PASS: prácticas interactivas 6+7, color/luz, prerrequisito, recarga, dos talleres y vista móvil.');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}

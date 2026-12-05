@@ -119,7 +119,13 @@ async function sendToNewWorld(s,o,data,dialog){
 }
 function choose(studio){
  if(studio.busy||!studio.cloudReady)return;
- const modal=studio.dialog('Diseño 3D','<p>Elegí un molde. Cada opción crea un diseño separado y lo podés modificar sin cambiar el molde original.</p><div class="ks-kit-grid">'+catalog.map(k=>'<button type="button" class="ks-kit" data-design-template="'+k.id+'"><span aria-hidden="true">'+k.icon+'</span><b>'+k.title+'</b><small>'+k.text+'</small></button>').join('')+'</div>');
+ const toolbox=window.Krueka3DToolbox;
+ const urban=toolbox?.coastalBuildings||[];
+ const urbanCards=urban.map(b=>'<button type="button" class="ks-kit" data-coastal-design="'+b.id+'"><img alt="" width="248" height="175" style="display:block;width:100%;height:auto;border-radius:8px" src="assets/club/costa-'+b.id.slice(6)+'.webp"><b>'+b.name+'</b><small>'+b.description+'</small></button>').join('');
+ const modal=studio.dialog('Diseño 3D',
+  (urbanCards?'<h3>Edificios de Costa del Futuro</h3><p>Elegí un edificio para cambiar su color y tamaño. Se abre una copia en un Mundo 3D nuevo.</p><div class="ks-kit-grid">'+urbanCards+'</div>':'')+
+  '<h3>Construcción por capas</h3><p>Elegí un molde para practicar formas con bloques. Tu copia no cambia el original.</p><div class="ks-kit-grid">'+catalog.map(k=>'<button type="button" class="ks-kit" data-design-template="'+k.id+'"><span aria-hidden="true">'+k.icon+'</span><b>'+k.title+'</b><small>'+k.text+'</small></button>').join('')+'</div>');
+ modal.querySelectorAll('[data-coastal-design]').forEach(button=>button.onclick=()=>toolbox.newCoastalModel(studio,button.dataset.coastalDesign));
  modal.querySelectorAll('[data-design-template]').forEach(button=>button.onclick=()=>start(studio,button.dataset.designTemplate));
  return modal;
 }

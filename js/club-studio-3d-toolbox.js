@@ -3,12 +3,20 @@
 (function(){
 'use strict';
 if(window.Krueka3DToolbox)return;
-const MAX=48,LEGACY_ENGINE_SHA=new Set(['c7b5b2574bc61dd51c13787e1a28b6e98ed4504b4fd7f415251a9461494a2045','ca0ad75a6a894b669eaa8c6fa7f9b30b49ba7473d554950a5d19e879cd391766','8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350','7a6d04848eb16dbeeaaf4805786c3b80725e54d48acce66eb861e439dfe1003a','a908091d8ba1136688726d54d71bf0c7259cf218f8a17f670d282bfef494f564','ab0b69c4d2433542215bf7fe2f3fbde596ee72f44176b1b96b6515d74043b504']);
+const MAX=48,LEGACY_ENGINE_SHA=new Set(['27a86891c416bcea88faf1b0f8027bf9a2c68a74b7e7a128a9c1cf88063a09b1','0517b3edca7f01d9ebd040ca71faccf3badd0191b418ec7d037aa81b274b086d','eb5392be6fd1111c627514d020e2e8f22c20862098fec0c1009282140d630b1b','998d21511a4f251da7eacf364a5542733668ef6b330d10c8a8827b52276f5906','c7b5b2574bc61dd51c13787e1a28b6e98ed4504b4fd7f415251a9461494a2045','ca0ad75a6a894b669eaa8c6fa7f9b30b49ba7473d554950a5d19e879cd391766','8e9056ae37691d1db178b66318d1f255fe6d3387b030d24e8b5f52d83699a35c','0d1bb22ca41776f11553ba0ed18447270efb138b7cc3b698d2b5a240105ded36','a5103c2696d3653579d684db63ccae09591b184336a6a95f8b9a7fe650bb7043','83d841570c0199972f8e06ec452f95887b15207294ddf52ea8980c35ebc53cb0','2ccca19589275907a5f9a4e073c9aea2cbe93f3bbee82919678dd89aeda8c724','6ac7fb92baebef6cbe7b33581328d73bd6b46971bac93b3b35c64ae49076c8bf','6fb29499505463c07798affd1679d74ecf416c5377e7d6b362c710c4da630951','6e5ecea16fec798f34a58733d2468bac4749217c1e6d35f210d4bdfbe0777350','7a6d04848eb16dbeeaaf4805786c3b80725e54d48acce66eb861e439dfe1003a','a908091d8ba1136688726d54d71bf0c7259cf218f8a17f670d282bfef494f564','ab0b69c4d2433542215bf7fe2f3fbde596ee72f44176b1b96b6515d74043b504']);
 const SCENE_EXPORT_BYTES=480000;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 // Blocks and courses built entirely from the existing, lightweight scene objects.
 const terrainPiece=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,color});
 const terrainCrystal=(label,x,z,color)=>terrainPiece('crystal',label,x,z,.9,1.2,color);
+const coastalBuildings=Object.freeze([
+ Object.freeze({id:'coast-tower',name:'Torre Marea',description:'Vidrio curvo, pisos girados y mirador ovalado.',color:'#548da8',size:3.35,height:5,scale:1.8}),
+ Object.freeze({id:'coast-hotel',name:'Hotel Jardines',description:'Balcones en escalera con jardines y una terraza azul.',color:'#578e94',size:3.75,height:4.6,scale:1.28}),
+ Object.freeze({id:'coast-pavilion',name:'Pabellón Nácar',description:'Techo en forma de ola sobre una galería circular.',color:'#558ca5',size:3.6,height:2.7,scale:1})
+]);
+function coastPiece(b,x,z,city=false){
+ return {...terrainPiece('house',b.name,x,z,b.size,b.height,b.color),houseProfile:b.id,...(city&&b.scale!==1?{transform:{sy:b.scale}}:{})};
+}
 const villageParts=[
  ['village-cottage','Casa de cal y tejas',-5,4,3.3,3.2,'#f0d8a5'],
  ['village-timber','Casa de entramado',5,4,3.3,4.2,'#e4ad79'],
@@ -178,6 +186,13 @@ const presets={
     o.push(terrainPiece('tree','Árbol urbano',x,z,1.2,1.9,'#63945f'));
    return o;
  }},
+ costa:{name:'Costa del Futuro',theme:'island',lighting:'daylight',
+  starter:{description:'Rediseñá una ciudad con torres curvas, terrazas verdes, un pabellón y tráfico por sus calles.',cityPlan:true},
+  generate(){
+   const replacements=[['Torre Alameda',0],['Torre Horizonte',0],['Edificio del Este',1],['Torre Mirador',1],['Paseo comercial',2],['Mercado Central',2]];
+   const idx=new Map(replacements);
+   return presets.mirador.generate().map(o=>idx.has(o.label)?coastPiece(coastalBuildings[idx.get(o.label)],o.x,o.z,true):o);
+  }},
  district:{name:'Barrio en construcción',theme:'station',lighting:'sunset',
   starter:{description:'Planeá una plaza y conectá las manzanas con calles anchas. Recogé dos fichas de obra.',guide:'Capataz de la plaza',style:'constructora',x:2.6,z:8.5,hint:'Juntá las dos fichas de obra: una está en la entrada de la plaza y otra al final de la avenida. Después probá agregar un camino sin cerrar el paso.',untimed:true},
   generate(){
@@ -270,7 +285,7 @@ const resources=[
  {name:'Babylon.js',url:'https://www.babylonjs.com/',detail:'Motor 3D avanzado gratuito, Apache-2.0 · aún no incorporado al motor propio'}
 ];
 function makeObject(spec,i){
- return {id:'kit-'+i+'-'+spec.type,type:spec.type,label:spec.label||spec.type,x:spec.x,z:spec.z,size:spec.size||1,height:spec.height||1.5,color:spec.color||'#67e8f9',...(spec.cityStyle?{cityStyle:spec.cityStyle}:{}),...(spec.transform?{transform:spec.transform}:{})};
+ return {id:'kit-'+i+'-'+spec.type,type:spec.type,label:spec.label||spec.type,x:spec.x,z:spec.z,size:spec.size||1,height:spec.height||1.5,color:spec.color||'#67e8f9',...(spec.cityStyle?{cityStyle:spec.cityStyle}:{}),...(spec.houseProfile?{houseProfile:spec.houseProfile}:{}),...(spec.transform?{transform:spec.transform}:{})};
 }
 function template(id){const p=presets[id];if(!p)return null;return {theme:p.theme,lighting:p.lighting,objects:p.generate().slice(0,MAX).map(makeObject)};}
 const zoneOf=o=>o.zone||0;
@@ -369,7 +384,12 @@ function exportObj(raw){
  for(const o of scene.objects){
   const n=o.id,{x,z}=layout.point(o),s=o.size,h=o.height;
   pivot=o.transform?{x,z,matrix:Studio3D.pieceMatrix(o.transform)}:null;
-  if(o.type==='crystal'){box(n+'_base',x,0,z,s,.15,s);pyramid(n+'_gema',x,.4,z,s*.35,s*.95);}
+  if(coastalBuildings.some(b=>b.id===o.houseProfile)){
+   let part=0;
+   Studio3D.coastalModelGeometry(o,{x,z},(x,y,z,w,h,d)=>box(n+'_'+(++part),x,y,z,w,h,d),
+    (vertices,faces)=>{out.push('o '+n.replace(/[^a-zA-Z0-9_-]/g,'_')+'_'+(++part));vertices.forEach(vertex);faces.forEach(f=>out.push('f '+f.map(i=>i+index).join(' ')));index+=vertices.length;});
+  }
+  else if(o.type==='crystal'){box(n+'_base',x,0,z,s,.15,s);pyramid(n+'_gema',x,.4,z,s*.35,s*.95);}
   else if(o.type==='tree'){box(n+'_tronco',x,0,z,s*.24,h*.45,s*.24);pyramid(n+'_copa',x,h*.2,z,s*.65,h*.9);}
   else if(o.type.startsWith('village-')){
    let part=0;
@@ -416,7 +436,7 @@ async function commitScene(studio,next,selectedId,upgrade=false){
  const previous=studio.files,code=previous['game.js'],level=previous['game-config.js'],project=studio.projectId,owner=studio.sid?.();
  const city=next.cityPlan===true||next.objects.some(o=>o.cityStyle);
  const voxel=next.objects.some(o=>o.voxelModel);
- const architecture=next.objects.some(o=>Studio3D.houseProfile(o.houseProfile));
+ const architecture=next.coastalPreview||next.objects.some(o=>Studio3D.houseProfile(o.houseProfile));
  const game=upgrade||city||voxel||architecture||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio,city,voxel,architecture):null;
  if(studio.files!==previous||studio.files['game.js']!==code||studio.files['game-config.js']!==level||studio.projectId!==project||studio.sid?.()!==owner)throw Error('Cambió el proyecto. Repetí la acción en el mundo que estás editando.');
  return set(studio,next,selectedId,game);
@@ -454,11 +474,11 @@ const item=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,colo
 const starterCatalog=Object.freeze(Object.entries(presets).filter(([,p])=>p.starter).map(([id,p])=>Object.freeze({id,title:p.name,description:p.starter.description})));
 function starterWorld(id){
  if(!Object.hasOwn(presets,id)||!presets[id].starter)return null;
- const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(false,starter.cityPlan===true);
+ const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(false,starter.cityPlan===true,false,terrain.objects.some(o=>o.houseProfile));
  if(starter.cityPlan){
-  const cfg=Studio3D.normalise({...terrain,title:name,cityPlan:true,camera:'orbit',quality:'high',untimed:true,jumpEnabled:false});
+  const cfg=Studio3D.normalise({...terrain,title:name,cityPlan:true,coastalPreview:id==='costa',camera:'orbit',quality:'high',untimed:true,jumpEnabled:false});
   files['game-config.js']=StudioKits.configFile(cfg);files['tipo-club.txt']='juegos';files[MINE]='[]';
-  files['LEEME.md']='# Ciudad Mirador\n\n1. Elegí una pieza. Para una manzana, cambiá Uso urbano, color o altura.\n2. Para construir una calle, agregá un Camino y ubicá X/Z en múltiplos de 3 a tres pasos de otra calle.\n3. Tocá Jugar. Cada auto usa solo calles unidas. Cambiá un cruce y mirá qué pasa.\n4. Guardá tu proyecto.\n';
+  files['LEEME.md']=id==='costa'?'# Costa del Futuro\n\n1. Elegí un edificio y cambiá su color desde el panel derecho. Girá la cámara para comparar su silueta.\n2. Mové o agregá un edificio sin tapar ninguna calle. Usá Mis plantillas → Construcción urbana.\n3. Tocá Jugar, seguí un auto por el cruce y guardá tu versión.\n':'# Ciudad Mirador\n\n1. Elegí una pieza. Para una manzana, cambiá Uso urbano, color o altura.\n2. Para construir una calle, agregá un Camino y ubicá X/Z en múltiplos de 3 a tres pasos de otra calle.\n3. Tocá Jugar. Cada auto usa solo calles unidas. Cambiá un cruce y mirá qué pasa.\n4. Guardá tu proyecto.\n';
   return files;
  }
  const model=avatars[starter.style],guideStyle=starter.guideStyle||starter.style;
@@ -482,6 +502,7 @@ function library(){
  });
  return [...components,
   ...[...villageParts,...atlasParts].map(p=>piece('aldea',p[1],{},[item(...p)])),
+  ...coastalBuildings.map(b=>piece('urbano',b.name,{},[coastPiece(b,-6,-2)])),
   piece('urbano','Casa moderna · Los Lapachos',{},[item('house','Casa moderna · Los Lapachos',-5,-3,3.3,2.8,'#d9bc9b')]),
   piece('urbano','Edificio moderno · La Esquina',{},[item('house','Edificio moderno',5,-4,3.1,4.65,'#afc4c9')]),
   piece('urbano','Luminaria urbana',{},[item('lamp','Luminaria urbana',-4,2,.67,2.1,'#f3dfb5')]),
@@ -544,12 +565,13 @@ function parsePiece(raw){
  const validTypes={ambiente:types,personaje:[],movimiento:[],material:['crate','wall','pillar','road','rock'],aldea:villageTypes,urbano:['house','lamp'],vehiculo:['car','airplane'],prop:['shield','staff','beacon'],reto:['crystal']};
  const objects=p.objects.map((o,i)=>{
   const where='Objeto '+(i+1)+': ';
-  if(!o||typeof o!=='object'||Object.keys(o).some(k=>!['type','label','x','z','size','height','color'].includes(k))||!validTypes[p.category].includes(o.type))bad(where+'el molde no existe en esta categoría.');
+  if(!o||typeof o!=='object'||Object.keys(o).some(k=>!['type','label','x','z','size','height','color','houseProfile'].includes(k))||!validTypes[p.category].includes(o.type))bad(where+'el molde no existe en esta categoría.');
   if(typeof o.label!=='string'||!o.label.trim()||o.label.length>32)bad(where+'poné un nombre de hasta 32 caracteres.');
   if(!bounded(o.x,-10,10)||!bounded(o.z,-12,12))bad(where+'X debe ir de -10 a 10 y Z de -12 a 12.');
   if(!bounded(o.size,.4,4)||!bounded(o.height,.5,5))bad(where+'tamaño de 0.4 a 4 y altura de 0.5 a 5.');
   if(typeof o.color!=='string'||!/^#[0-9a-f]{6}$/i.test(o.color))bad(where+'el color debe tener formato #RRGGBB, por ejemplo #389A76.');
-  return {type:o.type,label:o.label,x:o.x,z:o.z,size:o.size,height:o.height,color:o.color};
+  if(Object.hasOwn(o,'houseProfile')&&(o.type!=='house'||!Studio3D.houseProfile(o.houseProfile)))bad(where+'elegí un modelo de edificio válido.');
+  return {type:o.type,label:o.label,x:o.x,z:o.z,size:o.size,height:o.height,color:o.color,...(o.houseProfile?{houseProfile:o.houseProfile}:{})};
  });
  if(!objects.length&&!Object.keys(p.settings).length)bad('La plantilla no contiene ningún cambio.');
  return piece(p.category,p.name.trim(),p.settings,objects);
@@ -588,6 +610,21 @@ async function newWorld(studio){
  const before=studio.projectId;
  await studio.startProject(initialWorld(),'Mi mundo 3D');
  if(studio.projectId!==before)studio.showTab('create');
+}
+async function newCoastalModel(studio,id){
+ const found=coastalBuildings.find(b=>b.id===id);
+ if(!found||!studio.cloudReady||studio.busy)return;
+ const before=studio.projectId,student=studio.sid(),files=Studio3D.create(false,false,false,true);
+ // A separate editable world: makes the project's destination explicit to students.
+ const model={...coastPiece(found,0,-3,true),id:'edificio-costa'};
+ const cfg=Studio3D.normalise({title:found.name,theme:'island',lighting:'daylight',camera:'orbit',untimed:true,objects:[model,
+  {...terrainCrystal('Cristal de práctica',0,1,'#65d8ee'),id:'cristal-prueba'}]});
+ files['game-config.js']=StudioKits.configFile(cfg);files['tipo-club.txt']='juegos';files[MINE]='[]';
+ files['LEEME.md']='# '+found.name+'\n\nElegí el edificio. Cambiá su color o altura en Propiedades, girá la vista y probá el mundo. Después guardá tu versión.\n';
+ await studio.startProject(files,found.name);
+ if(studio.projectId!==before&&studio.sid()===student&&studio.files['game-config.js']===files['game-config.js']){
+  studio.showTab('create');focusPieceInspector(studio,model.id);
+ }
 }
 function customParts(studio){
  try{const value=JSON.parse(studio.files[MINE]||'[]');return Array.isArray(value)?value.slice(0,12).map(x=>parsePiece(JSON.stringify(x))):[];}catch(_e){return [];}
@@ -639,7 +676,7 @@ function readCityStyle(panel){return panel.hidden?undefined:Studio3D.cityStyle(p
 function houseProfilePanel(source){
  const panel=document.createElement('fieldset');panel.className='k3d-transform-group';
  panel.hidden=source.type!=='house'||!!source.cityStyle;
- panel.innerHTML='<legend>Acabado de la casa</legend><label>Modelo y materiales<select data-house-profile><option value="">Casa del catálogo</option><option value="cedar-gable">Casa de cedro, vidrio y piedra</option></select></label><small>El color cambia la madera. En modo compatible se conserva la forma, sin reflejos.</small>';
+ panel.innerHTML='<legend>Acabado de la casa</legend><label>Modelo y materiales<select data-house-profile><option value="">Casa del catálogo</option><option value="cedar-gable">Casa de cedro, vidrio y piedra</option>'+coastalBuildings.map(b=>'<option value="'+b.id+'">'+b.name+'</option>').join('')+'</select></label><small>El color cambia el acabado principal. En modo compatible se conserva la forma, sin reflejos.</small>';
  panel.querySelector('select').value=Studio3D.houseProfile(source.houseProfile)??'';
  return panel;
 }
@@ -1292,7 +1329,7 @@ function builder(studio,el,cfg){
  query('test-zone').onclick=async()=>{
   const files=studio.files,project=studio.projectId,zone=activeZone(studio,cfg);
   try{
-   const game=await characterEngine(studio);
+   const game=await characterEngine(studio,cfg.cityPlan||cfg.objects.some(o=>o.cityStyle),cfg.objects.some(o=>o.voxelModel),cfg.coastalPreview||cfg.objects.some(o=>o.houseProfile));
    if(!section.isConnected||files!==studio.files||project!==studio.projectId)return;
    studio.playFromZone(zone,game);
   }catch(e){say(e.message);}
@@ -1420,6 +1457,6 @@ async function applyAxis(studio,id,key,value){
  const patch=key==='x'||key==='z'?{[key]:value}:{transform:Studio3D.cleanPieceTransform({...o.transform,[key]:value})};
  await commitScene(studio,{...cfg,objects:cfg.objects.map(piece=>piece.id===id?{...piece,...patch}:piece)},id);
 }
-window.Krueka3DToolbox={editSelection:focusPieceInspector,focusHero:focusHeroInspector,applyAxis,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,parseDesign3D,captureDesign3DTarget,openDesign3D,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
+window.Krueka3DToolbox={editSelection:focusPieceInspector,focusHero:focusHeroInspector,applyAxis,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,parseDesign3D,captureDesign3DTarget,openDesign3D,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld,coastalBuildings,newCoastalModel};
 install();
 })();
