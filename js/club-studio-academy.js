@@ -176,6 +176,7 @@ function styles(){
  '#krueka-studio .ka-reuse{border-left:3px solid #56c7a6;padding:8px 10px;margin:10px 0;background:#10283b;color:#e5f3ff;border-radius:6px}#krueka-studio .ka-reuse ul{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 0;padding:0 0 0 16px}#krueka-studio .ka-board{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none}#krueka-studio .ka-board li{border:1px solid #496a88;border-radius:8px;padding:8px 10px;background:#112238}#krueka-studio .ka-board li[data-ka-sign="1"]{background:#215eaa;border:2px solid #e4f4ff}#krueka-studio .ka-board li[data-ka-sign="0"]{color:#a9bad2;background:#354761}#krueka-studio .ka select{background:#0d1b2c;border:1px solid #536b86;border-radius:8px;padding:8px;color:#fff;max-width:100%;font:inherit}',
  '#krueka-studio .ka-route-shell{max-width:850px;margin:0 auto;min-width:0}#krueka-studio .ka-route-hero{margin:12px 0 22px;padding:clamp(16px,3vw,26px);background:linear-gradient(145deg,#172c47,#132237);border:1px solid #456485;border-radius:14px}#krueka-studio .ka-route-hero .ka-mini{margin-bottom:0}',
  '#krueka-studio .ka-levels{display:grid;gap:8px;margin:10px 0}#krueka-studio .ka-level,#krueka-studio .ka-lesson-plan{background:#152942;border:1px solid #486784;border-radius:9px;padding:0 12px}#krueka-studio .ka-level summary,#krueka-studio .ka-lesson-plan>summary{cursor:pointer;padding:12px 0;color:#e5f2ff}#krueka-studio .ka-level summary>span{display:inline-flex;gap:8px 14px;align-items:baseline;flex-wrap:wrap}#krueka-studio .ka-level small{font-size:.8em;color:#a8c8e4}#krueka-studio .ka-level-body{display:grid;gap:6px;padding:0 0 10px}#krueka-studio .ka-level-body button{display:flex;text-align:left;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;min-width:0}#krueka-studio .ka-level-body button[aria-current="step"]{border-color:#6fd9f9}#krueka-studio .ka-lesson-plan{margin:0 0 14px}#krueka-studio .ka-lesson-top{margin:10px 0 0}',
+ '#krueka-studio .ka-world-practice{margin:0 0 12px}#krueka-studio .ka-world-practice summary{cursor:pointer}#krueka-studio .ka-world-pieces{display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:7px}#krueka-studio .ka-world-pieces button{min-width:0;display:flex;flex-direction:column;white-space:normal}#krueka-studio .ka-world-pieces button[aria-pressed=true]{border-color:#6ee7c1;background:#16433b}#krueka-studio .ka-world-pieces svg{display:block;width:100%;max-height:115px}',
  '#krueka-studio #ka-model-program-card{margin:0 0 16px}#krueka-studio .ka a.ka-btn{text-decoration:none}#krueka-studio .ka #ka-model-proof{align-self:flex-start}#krueka-studio .ka label.ka-verify{display:flex;align-items:flex-start}#krueka-studio .ka #ka-model-progress{display:block;margin:12px 0 6px}#krueka-studio .ka #ka-model-title{margin-top:8px}#krueka-studio .ka #ka-model-title:focus{outline:2px dashed #77d9ff;outline-offset:4px}',
  '#krueka-studio .ka-design-picker .ka-actions{margin:8px 0}#krueka-studio .ka-design-picker button{text-align:left}#krueka-studio .ka-design-picker button[aria-pressed=true]{border-color:#62d6b6;background:#17473f}#krueka-studio .ka-design-reference{margin-top:10px}#krueka-studio .ka-design-reference summary{cursor:pointer}#krueka-studio .ka-design-reference a{color:#96ddff}#krueka-studio .ka-design-picker small{display:block;color:#bdd6ee}#krueka-studio .ka-mini{font-size:12px;color:#9aafc6}',
  '@media(max-width:900px){#krueka-studio .ka-grid{grid-template-columns:1fr}#krueka-studio .ka-layout{grid-template-columns:1fr}#krueka-studio .ka-outline{max-height:180px}#krueka-studio .ka{padding:13px}}'
@@ -576,6 +577,83 @@ function renderModelProgram(studio){
  });
 }
 
+const worldPracticeForms={cell:'Bloque',bar:'Barra',square:'Cuadrado 3×3',disk:'Disco'};
+const worldPracticeFinishes={matte:['Mate','#4598cf','#3479aa','#255d8d'],wood:['Madera','#bc8b5a','#96623b','#75492d'],stone:['Piedra','#a0abae','#78878a','#54646a'],metal:['Metal','#bbd9f0','#719bb6','#4b6c82']};
+function worldPracticeCells(form){
+ if(form==='cell')return [[0,0]];
+ if(form==='bar')return [[-1,0],[0,0],[1,0]];
+ const r=form==='square'?1:2,out=[];
+ for(let z=-r;z<=r;z++)for(let x=-r;x<=r;x++)if(form==='square'||x*x+z*z<=5)out.push([x,z]);
+ return out.sort((a,b)=>a[0]+a[1]-b[0]-b[1]);
+}
+function worldPracticeSVG(piece){
+ const colors=worldPracticeFinishes[piece.finish].slice(1);
+ const corner=(x,y,z)=>[120+(x-z)*17,51+(x+z)*9-y*12];
+ const polygon=(points,color)=>'<polygon points="'+points.map(p=>corner(...p).join(',')).join(' ')+'" fill="'+color+'" stroke="#122c43" stroke-width=".9" stroke-linejoin="round"/>';
+ const cubes=worldPracticeCells(piece.form).map(([x,z])=>polygon([[x,0,z+1],[x,1,z+1],[x+1,1,z+1],[x+1,0,z+1]],colors[1])+polygon([[x+1,0,z],[x+1,0,z+1],[x+1,1,z+1],[x+1,1,z]],colors[2])+polygon([[x,1,z],[x+1,1,z],[x+1,1,z+1],[x,1,z+1]],colors[0])).join('');
+ return '<svg viewBox="0 0 240 100" aria-hidden="true" focusable="false"><rect width="240" height="100" rx="12" fill="#0c2032"/><path d="M45 63 120 28 195 63 120 95Z" fill="#122e43" stroke="#2d526d"/>'+cubes+'</svg>';
+}
+function openCourseWorld(studio,feedback){
+ if(!studio.cloudReady||studio.busy){feedback.textContent='Esperá a que tu proyecto termine de guardar.';return;}
+ if(window.StudioKits?.read(studio.files)?.kind==='explore3d'){studio.showTab('create');return;}
+ const choose=window.StudioCreative?.showOptions;
+ const dialog=studio.dialog('Abrir Mundo 3D','<p>Si ya tenés un mundo, abrilo desde <strong>Mis proyectos</strong>. Si querés empezar otro, elegí una opción de Mundo 3D. No se crea ni se reemplaza nada hasta que elijas.</p><div class="ka-actions"><button class="ks-btn" type="button" data-ka-my-world>Mis proyectos</button><button class="ks-btn" type="button" data-ka-choose-world>Opciones de Mundo 3D</button></div>');
+ dialog.querySelector('[data-ka-my-world]').onclick=()=>studio.showProjects('Elegí el Mundo 3D en el que querés practicar.');
+ dialog.querySelector('[data-ka-choose-world]').onclick=()=>{
+  if(!choose){studio.showKits();return;}
+  choose(studio,'juegos');document.getElementById('kc-game-new-world')?.focus();
+ };
+}
+function worldPracticeCard(){
+ return '<details class="ka-notice ka-world-practice" id="ka-world-practice"><summary><b>Ensayo rápido: editá una pieza de Mundo 3D</b></summary><p>Practicá en estas piezas de muestra. Hay hasta tres piezas y el aspecto es de muestra. Lo que hagas acá no toca tu proyecto ni cambia tus notas.</p><ol><li>Elegí una forma y pulsá <b>Crear con cubos</b>.</li><li>Seleccioná la pieza nueva y cambiale el material.</li><li>Quitala con <b>Quitar (Supr)</b> o la tecla <b>Supr</b> con la pieza enfocada. Después usá <b>Deshacer</b>.</li></ol><div data-ka-world-controls></div><p data-ka-world-feedback role="status" aria-live="polite"></p><div class="ka-actions"><button type="button" class="ka-btn primary" data-ka-world-enter>Ir a mi Mundo 3D →</button></div><p>En tu mundo real, abrí <b>Crear con cubos</b>, elegí Forma y tocá una casilla del plano. Para quitar la pieza puesta en el escenario, seleccionala en la vista y usá Quitar (Supr).</p></details>';
+}
+function attachWorldPractice(studio){
+ const root=state.view.querySelector('#ka-world-practice');if(!root)return;
+ const panel=root.querySelector('[data-ka-world-controls]'),feedback=root.querySelector('[data-ka-world-feedback]');
+ let sample=[{id:0,form:'cell',finish:'matte'}],active=null,history=[],serial=0,shape='cell',finished=false;
+ const addSelect=(table,selected)=>Object.entries(table).map(([id,value])=>'<option value="'+id+'"'+(id===selected?' selected':'')+'>'+esc(Array.isArray(value)?value[0]:value)+'</option>').join('');
+ const change=()=>{history.push({sample,active});if(history.length>14)history.shift();};
+ const paint=focus=>{
+  const piece=sample.find(p=>p.id===active);
+  panel.innerHTML='<div class="ka-actions"><label>Forma <select data-ka-world-form>'+addSelect(worldPracticeForms,shape)+'</select></label><button type="button" class="ka-btn" data-ka-world-add '+(sample.length>=3?'disabled':'')+'>Crear con cubos</button></div><div role="group" aria-label="Piezas del escenario de ensayo" class="ka-world-pieces">'+
+   sample.map(p=>'<button type="button" class="ka-btn" aria-pressed="'+(p.id===active)+'" aria-keyshortcuts="Delete" data-ka-world-piece="'+p.id+'">'+worldPracticeSVG(p)+'<span>'+esc(worldPracticeForms[p.form])+' · '+esc(worldPracticeFinishes[p.finish][0])+'</span></button>').join('')+(sample.length?'':'<p>No quedan piezas. Probá Deshacer.</p>')+'</div>'+
+   '<div class="ka-actions"><label>Material de la pieza <select data-ka-world-finish '+(!piece?'disabled':'')+'>'+addSelect(worldPracticeFinishes,piece?.finish)+'</select></label><button type="button" class="ka-btn" data-ka-world-remove '+(!piece?'disabled':'')+'>Quitar (Supr)</button><button type="button" class="ka-btn" data-ka-world-undo '+(!history.length?'disabled':'')+'>Deshacer</button></div>';
+  panel.querySelector('[data-ka-world-form]').onchange=e=>{shape=e.target.value;};
+  panel.querySelector('[data-ka-world-add]').onclick=()=>{
+   if(sample.length>=3)return;change();active=++serial;
+   sample=[...sample,{id:active,form:shape,finish:'matte'}];feedback.textContent='Pieza puesta. Está seleccionada: ahora cambiale el material.';paint('[data-ka-world-piece="'+active+'"]');
+  };
+  const remove=()=>{
+   if(!piece)return;change();sample=sample.filter(p=>p.id!==active);active=null;
+   feedback.textContent='Quitaste la pieza seleccionada. Probá Deshacer para recuperarla.';paint('[data-ka-world-undo]');
+  };
+  panel.querySelector('[data-ka-world-remove]').onclick=remove;
+  panel.querySelector('[data-ka-world-finish]').onchange=e=>{
+   if(!piece)return;const material=e.target.value;change();
+   sample=sample.map(p=>p.id===active?{...p,finish:material}:p);
+   feedback.textContent='Cambiaste el material de la pieza seleccionada.';paint('[data-ka-world-finish]');
+  };
+  panel.querySelector('[data-ka-world-undo]').onclick=()=>{
+   const previous=history.pop();if(!previous)return;
+   const restored=previous.sample.find(p=>p.id===previous.active),recovered=restored&&!sample.some(p=>p.id===restored.id);
+   sample=previous.sample;active=previous.active;
+   if(recovered&&restored.id>0&&restored.finish!=='matte')finished=true;
+   feedback.textContent=finished?'✓ Ensayo listo: creaste una pieza, cambiaste su material y la recuperaste después de quitarla.':'Volviste un paso atrás.';paint(active===null?'[data-ka-world-add]':'[data-ka-world-piece="'+active+'"]');
+  };
+  panel.querySelectorAll('[data-ka-world-piece]').forEach(b=>{
+   const id=Number(b.dataset.kaWorldPiece);
+   b.onclick=()=>{active=id;feedback.textContent='Pieza seleccionada.';paint('[data-ka-world-piece="'+id+'"]');};
+   b.onkeydown=e=>{
+    if(e.key!=='Delete'||active!==id||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+    e.preventDefault();e.stopPropagation();remove();
+   };
+  });
+  if(focus)panel.querySelector(focus)?.focus({preventScroll:true});
+ };
+ root.addEventListener('toggle',()=>{if(root.open&&!panel.firstElementChild)paint();});
+ root.querySelector('[data-ka-world-enter]').onclick=()=>openCourseWorld(studio,feedback);
+}
+
 function routePlan(studio,route){
  const index=firstOpen(route),g=levelFor(route,index),n=tally(route);
  const complete=n===route.lessons.length,start=n===0?'Empezar Nivel 1':complete?'Ir al desafío final':'Continuar mi curso';
@@ -584,8 +662,9 @@ function routePlan(studio,route){
  (route.id==='diseno'?designTrackPicker():'')+'<div class="ka-track" role="progressbar" aria-label="Avance del curso" aria-valuemin="0" aria-valuemax="'+route.lessons.length+'" aria-valuenow="'+n+'"><i style="width:'+Math.round(100*n/route.lessons.length)+'%"></i></div>'+
  '<p><b>'+n+' de '+route.lessons.length+' lecciones completadas</b></p><button class="ka-btn primary" id="ka-start-route" type="button">'+start+' →</button>'+
  '<p class="ka-mini">'+(complete?'Ya podés aplicar lo aprendido en el taller.':'Nivel '+g.number+', lección '+(index-g.start+1)+': '+esc(route.lessons[index].title))+'</p></div>'+
- (route.id==='diseno'?modelProgramCard():'')+'<h3>Plan del curso</h3>'+levelOutline(route,index)+'<p class="ka-mini">Cada práctica parte de la anterior. Completala para habilitar la que sigue. Tu avance se guarda en este navegador.</p>'+(route.id==='diseno'?designSources:'')+'</div>';
+ (route.id==='diseno'?worldPracticeCard()+modelProgramCard():'')+'<h3>Plan del curso</h3>'+levelOutline(route,index)+'<p class="ka-mini">Cada práctica parte de la anterior. Completala para habilitar la que sigue. Tu avance se guarda en este navegador.</p>'+(route.id==='diseno'?designSources:'')+'</div>';
  state.view.querySelector('#ka-route-back').onclick=()=>{state.route=null;render(studio);focusCourse();};
+ attachWorldPractice(studio);
  const program=state.view.querySelector('#ka-model-program');if(program)program.onclick=()=>{state.modelProgramLive=true;render(studio);focusCourse();};
  state.view.querySelector('#ka-start-route').onclick=()=>openLesson(studio,route,index);
  state.view.querySelectorAll('[data-ka-design-track]').forEach(b=>b.onclick=()=>{
