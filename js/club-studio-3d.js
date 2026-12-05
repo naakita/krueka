@@ -661,7 +661,7 @@ function showOfficialArt(game){
   .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
 }
 function stockPreviewGame(game){
- if(game===architecturalWorldGame||game===architecturalCityGame||game===architecturalVoxelGame||game===architecturalVoxelCityGame||game===voxelGame||game===voxelCityGame||game===cityGame||game===proximityGame||game===transformGame||game===previousTransformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
+ if(game===architecturalWorldGame||game===architecturalCityGame||game===architecturalVoxelGame||game===architecturalVoxelCityGame||game===voxelGame||game===voxelCityGame||game===legacyVoxelGame||game===legacyVoxelCityGame||game===legacyArchitecturalVoxelGame||game===legacyArchitecturalVoxelCityGame||game===cityGame||game===proximityGame||game===transformGame||game===previousTransformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
  if(game===inspectableGame||game===standardGame||game===previousInspectableGame||game===previousStandardGame)return inspectableGame;
  return null;
 }
@@ -1132,6 +1132,12 @@ function mountWorldHandles(){
  const buttons={},modeButtons={},vectors={},lines={};let active='move',drag=null,waiting=false;
  const send=(type,value={})=>parent.postMessage({type,revision,...value},'*');
  const selected=()=>cfg.objects.find(o=>o.id===picked);
+ // Only the stock editor preview has this bridge; stand-alone games keep their controls.
+ addEventListener('keydown',e=>{
+  if(!e.isTrusted||e.defaultPrevented||e.key!=='Delete'||e.repeat||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!editing||waiting||drag||(e.target!==canvas&&!root.contains(e.target)))return;
+  const o=selected();if(!o||viewZone!==(o.zone||0))return;
+  e.preventDefault();send('krueka-world-delete',{id:o.id});
+ });
  const current=(o,key)=>key==='x'||key==='z'?o[key]:o.transform?.[key]??limits[key][2];
  const setMode=(mode,silent=false)=>{
   if(!Object.hasOwn(tools,mode))return;
@@ -2109,9 +2115,26 @@ function withProximityRules(game){
 const proximityGame=withProximityRules(transformGame);
 // Native Taller3D grid; digits index the original six-color palette.
 function voxelPalette(){return ['#2783de','#46a171','#e7a33e','#e56458','#9b70d2','#f4d95c'];}
-function cleanVoxelModel(value){
+function cleanVoxelModelLegacy(value){
  const cells=value?.cells;
  return typeof cells==='string'&&cells.length===256&&/^[.0-5]+$/.test(cells)&&/[0-5]/.test(cells)?{cells,solid:value.solid===true}:undefined;
+}
+// Keep material IDs separate from the existing terrain, vehicle and city surfaces.
+function voxelFinish(value){return value==='wood'?23:value==='stone'?24:value==='metal'?25:0;}
+function cleanVoxelModel(value){
+ const model=cleanVoxelModelLegacy(value);
+ if(model&&voxelFinish(value.finish))model.finish=value.finish;
+ return model;
+}
+function voxelCanvasColor(color,material,vertices){
+ if(!material)return color;
+ const [x,y,z]=vertices[0],shade=(Math.sin(x*9+y*19+z*6)+1)*.055;
+ const target=material===23?[155,95,52]:material===24?[140,139,131]:[185,204,214];
+ const mix=material===23?.5:material===24?.65:.65,rgb=parseInt(color.slice(1),16);
+ return '#'+target.map((v,i)=>{
+  const source=(rgb>>(16-i*8))&255;
+  return Math.min(255,Math.round((source*(1-mix)+v*mix)*(.93+shade))).toString(16).padStart(2,'0');
+ }).join('');
 }
 function normaliseVoxels(raw,base=mapNormalise){
  return normaliseCity(raw,value=>{
@@ -2157,11 +2180,12 @@ function voxelBounds(o,p,m=pieceMatrix(o.transform)){
  const half=o.height*.5,c=piecePoint([p.x,half,p.z],p.x,p.z,m),ext=i=>Math.abs(m[i])*hx+Math.abs(m[i+4])*half+Math.abs(m[i+8])*hz;
  return {x:c[0],z:c[2],hx:ext(0),hz:ext(2),bottom:c[1]-ext(1),top:c[1]+ext(1)};
 }
-function withVoxels(game){
+function withVoxels(game,legacy=false){
  const hasCity=game.includes('function normaliseCity(');
  const original=hasCity?'normaliseCity':'normaliseFinishedScene';
  const bridge=hasCity?'':"function normaliseCity(raw,base){return normaliseFinishedScene(raw,base);}\n";
- return bridge+[voxelPalette,cleanVoxelModel,normaliseVoxels,voxelGeometry,voxelBounds].map(fn=>fn.toString()).join('\n')+'\n'+game
+ const support=legacy?[cleanVoxelModelLegacy.toString().replace('cleanVoxelModelLegacy','cleanVoxelModel')]:[cleanVoxelModelLegacy,voxelFinish,cleanVoxelModel,voxelCanvasColor].map(fn=>fn.toString());
+ const runtime=bridge+[voxelPalette.toString(),...support,...[normaliseVoxels,voxelGeometry,voxelBounds].map(fn=>fn.toString())].join('\n')+'\n'+game
   .replace(original+'(window.KRUEKA_GAME,normalise)','normaliseVoxels(window.KRUEKA_GAME,normalise)')
   .replace('model='+original+'({objects:[e.data.object]},normalise)','model=normaliseVoxels({objects:[e.data.object]},normalise)')
   .replace('function objectMesh(o,p){const s=o.size;',`const voxelCache=new WeakMap();
@@ -2178,9 +2202,38 @@ function withVoxels(game){
     }`)
   .replace("if(!(['crate','pillar'", "if(o.voxelModel&&!o.voxelModel.solid)return false;\n    if(!(['crate','pillar'")
   .replace(/(?<!function )pieceBounds\(/g,'voxelBounds(');
+ if(legacy)return runtime;
+ return runtime
+  .replace('old.layer===drawLayer){for(const tri of old.tris)', 'old.layer===drawLayer&&old.webgl===!!gl){for(const tri of old.tris)')
+  .replace('for(const {vertices,color} of faces)mesh(vertices.map(([x,y,z])=>[x+p.x,y,z+p.z]),[[3,2,1,0]],color);',`const previousMaterial=material;
+       material=voxelFinish(o.voxelModel.finish);
+       for(const {vertices,color} of faces)mesh(vertices.map(([x,y,z])=>[x+p.x,y,z+p.z]),[[3,2,1,0]],gl?color:voxelCanvasColor(color,material,vertices));
+       material=previousMaterial;`)
+  .replace('layer:drawLayer,tris:triangles.slice(start)', 'layer:drawLayer,webgl:!!gl,tris:triangles.slice(start)')
+  .replace('  float fog=clamp((vDepth-28.0)',`  if(m==23.0){
+    float grain=sin(uv.y*31.0+2.1*sin(uv.x*2.7)+1.1*sin(uv.x*5.7+uv.y*2.3));
+    float seams=smoothstep(.0,.065,abs(fract(uv.y*4.0)-.5));
+    col=mix(vColor,vec3(.49,.25,.10)*(.45+.75*length(vColor)),.52);
+    col*=mix(1.0,.82+.19*grain+.13*seams,detail);
+  }else if(m==24.0){
+    vec2 stepUV=uv*vec2(5.6,4.8);
+    stepUV.x+=mod(floor(stepUV.y),2.0)*.5;
+    vec2 tile=fract(stepUV);
+    float join=smoothstep(.02,.13,min(min(tile.x,1.0-tile.x),min(tile.y,1.0-tile.y)));
+    float noise=grit(floor(stepUV))*.18+grit(floor(uv*32.0))*.17;
+    col=mix(vColor,vec3(.49,.48,.46)*(.58+.56*length(vColor)),.65);
+    col*=mix(1.0,.53+(.39+noise)*join,detail);
+  }else if(m==25.0){
+    float brushed=grit(vec2(floor(uv.x*2.0),floor(uv.y*55.0)));
+    float sheen=smoothstep(.61,.97,sin(uv.y*5.5+uv.x*1.5+.31*vDepth)*.5+.5);
+    col=mix(vColor,vec3(.49,.58,.65)*(.56+.59*length(vColor)),.66);
+    col=col*mix(1.0,.83+.23*brushed,detail)+vec3(.32,.35,.39)*sheen*detail;
+  }
+  float fog=clamp((vDepth-28.0)`);
 }
 
 const voxelGame=withVoxels(proximityGame),voxelCityGame=withVoxels(cityGame);
+const legacyVoxelGame=withVoxels(proximityGame,true),legacyVoxelCityGame=withVoxels(cityGame,true);
 function houseProfile(value){return ['cedar-gable','coast-tower','coast-hotel','coast-pavilion'].includes(value)?value:undefined;}
 function normaliseArchitecture(raw,base){
  const cfg=base(raw),counts=new Map();let index=0;
@@ -2391,6 +2444,7 @@ function withArchitecture(game){
 }
 const architecturalWorldGame=withArchitecture(proximityGame),architecturalCityGame=withArchitecture(cityGame);
 const architecturalVoxelGame=withArchitecture(voxelGame),architecturalVoxelCityGame=withArchitecture(voxelCityGame);
+const legacyArchitecturalVoxelGame=withArchitecture(legacyVoxelGame),legacyArchitecturalVoxelCityGame=withArchitecture(legacyVoxelCityGame);
 function normalisePublishedScene(raw){return normaliseArchitecture(raw,normaliseVoxels); }
 
 function canUpgradePieceEngine(game){return !!stockPreviewGame(game);}
@@ -2412,7 +2466,7 @@ function piecePreview(official=false,voxel=false){
 }
 
 function renderEditor(studio,el,raw){
-  const cfg=normalisePublishedScene(raw),zone=Math.max(0,Math.min(cfg.zones.length,studio.expansionZone||0)),objects=cfg.objects.filter(o=>(o.zone||0)===zone),selected=objects.find(o=>o.id===studio.selectedSceneObject)||objects[0];studio.selectedSceneObject=selected?.id||null;
+  const cfg=normalisePublishedScene(raw),zone=Math.max(0,Math.min(cfg.zones.length,studio.expansionZone||0)),objects=cfg.objects.filter(o=>(o.zone||0)===zone),selected=studio.selectedSceneObject===null?null:objects.find(o=>o.id===studio.selectedSceneObject)||objects[0];studio.selectedSceneObject=selected?.id||null;
   const compatibleTypes=selected?.voxelModel?{crate:'Diseño 3D'}:studio.files?.['game.js']===create()['game.js']?types:Object.fromEntries(Object.entries(types).filter(([key])=>(key!=='character'&&!['mountain','airplane','shield','staff'].includes(key))||key===selected?.type));
   const options=(entries,value)=>Object.entries(entries).map(([id,label])=>'<option value="'+id+'" '+(id===value?'selected':'')+'>'+esc(label)+'</option>').join('');
   el.innerHTML='<div class="ks-section-label">CONSTRUÍ · ILUMINÁ · JUGÁ</div><h2>Tu mundo 3D</h2><p>Mové objetos, elegí las luces y probá tu recorrido. Estos controles funcionan sin IA.</p><div class="ks-light-grid">'+Object.entries(lights).map(([id,label])=>'<button class="ks-btn ks-light '+id+'" data-light="'+id+'" aria-pressed="'+(id===cfg.lighting)+'"><span></span>'+label+'</button>').join('')+'</div><section class="ks-settings"><h3>Ambientación y reglas</h3><label>Nombre en el juego<input data-scene="title" maxlength="60" value="'+esc(cfg.title)+'"></label><div class="ks-fields"><label>Mundo<select data-scene="theme">'+options(themes,cfg.zones[zone-1]?.theme||cfg.theme)+'</select></label><label>Color del explorador<input data-scene="avatarColor" type="color" value="'+cfg.avatarColor+'"></label><label>Velocidad<input data-scene="speed" type="number" min="2" max="9" step=".5" value="'+cfg.speed+'"></label><label>Vidas<input data-scene="lives" type="number" min="1" max="9" value="'+cfg.lives+'"></label><label>Tiempo (segundos)<input data-scene="seconds" type="number" min="30" max="300" value="'+cfg.seconds+'"></label><label>Cámara<select data-scene="camera">'+options({follow:'Seguir al personaje',orbit:'Vista general'},cfg.camera)+'</select></label><label>Calidad<select data-scene="quality">'+options({low:'Liviana',high:'Más nitidez'},cfg.quality)+'</select></label></div><button id="ks-scene-apply" class="ks-btn primary">Aplicar y probar</button></section><section class="ks-settings" id="ks-scene-objects"><h3>Objetos del mundo · '+objects.length+' / 48</h3><p>Tocá un objeto en la vista de edición o elegilo aquí. X mueve a los lados; Z, adelante y atrás.</p><div class="ks-scene-list">'+objects.map(o=>'<button class="ks-btn" data-object="'+o.id+'" aria-pressed="'+(o.id===selected?.id)+'">'+esc(o.label)+'<small>'+esc(types[o.type])+'</small></button>').join('')+'</div>'+ (selected?'<label>Nombre del objeto<input data-object-field="label" maxlength="32" value="'+esc(selected.label)+'"></label><div class="ks-fields"><label>Tipo<select data-object-field="type">'+options(compatibleTypes,selected.type)+'</select></label>'+[['x','Posición X',-10,10],['z','Posición Z',-12,12],['size','Tamaño',.4,4],['height','Altura',.5,5]].map(([id,label,min,max])=>'<label>'+label+'<input data-object-field="'+id+'" type="number" min="'+min+'" max="'+max+'" step=".5" value="'+selected[id]+'"></label>').join('')+'<label>Color<input data-object-field="color" type="color" value="'+selected.color+'"></label></div><div class="ks-scene-actions"><button id="ks-object-apply" class="ks-btn primary">Guardar objeto</button><button id="ks-object-copy" class="ks-btn">Duplicar</button><button id="ks-object-remove" class="ks-btn">Quitar</button></div>':'<p>Agregá objetos para construir tu recorrido.</p>')+'<div class="ks-scene-add"><select id="ks-object-type" aria-label="Tipo de objeto nuevo">'+options(Object.fromEntries(Object.entries(compatibleTypes).filter(([key])=>key!=='character')),'crystal')+'</select><button id="ks-object-add" class="ks-btn">＋ Agregar objeto</button></div></section><button id="ks-scene-bases" class="ks-btn">Cambiar base de juego</button><p class="ks-tip">Tus cambios se guardan en game-config.js y se pueden deshacer. Aplicar reinicia la vista del juego.</p>';
