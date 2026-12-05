@@ -76,19 +76,19 @@ function template(id){
  }
  return model({titulo:id==='vacio'?'Mi diseño 3D':item.title,bloques:[...cells.values()]});
 }
-function svg(data,angle=0){
+function svg(data,angle=0,preview={}){
  const light=(color,m)=>'#'+[1,3,5].map(i=>Math.round(parseInt(color.slice(i,i+2),16)*m).toString(16).padStart(2,'0')).join('');
  const p=(x,y,z)=>[240+(x-y)*23,109+(x+y)*10.5-z*23].join(',');
- const poly=(points,fill)=>'<polygon points="'+points.join(' ')+'" fill="'+fill+'" stroke="#192c41" stroke-opacity=".25" stroke-width=".6"/>';
+ const poly=(points,fill,roof=false)=>'<polygon '+(preview.paintRoof&&roof?'data-ka-roof="true" ':'')+'points="'+points.join(' ')+'" fill="'+fill+'" stroke="#192c41" stroke-opacity=".25" stroke-width=".6"/>';
  let out='<svg viewBox="0 0 480 290" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="'+escape('Vista giratoria: '+data.titulo)+'"><defs><linearGradient id="kd-bg" x2="0" y2="1"><stop stop-color="#1c3851"/><stop offset="1" stop-color="#101b2d"/></linearGradient></defs><rect width="480" height="290" rx="16" fill="url(#kd-bg)"/>';
  for(let y=0;y<8;y++)for(let x=0;x<8;x++)out+=poly([p(x,y,0),p(x+1,y,0),p(x+1,y+1,0),p(x,y+1,0)],(x+y)%2?'#435d73':'#4d6880');
  const cells=data.bloques.map(b=>{
   let {x,y}=b;for(let i=0;i<angle;i++)[x,y]=[7-y,x];return {...b,x,y};
  }).sort((a,b)=>(a.x+a.y+a.z)-(b.x+b.y+b.z)||a.z-b.z||a.x-b.x);
  for(const {x,y,z,color} of cells){
-  out+=poly([p(x,y+1,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x,y+1,z)],light(color,.78));
-  out+=poly([p(x+1,y,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x+1,y,z)],light(color,.58));
-  out+=poly([p(x,y,z+1),p(x+1,y,z+1),p(x+1,y+1,z+1),p(x,y+1,z+1)],color);
+  out+=poly([p(x,y+1,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x,y+1,z)],light(color,preview.flipLight ? .58 : .78),z>=2);
+  out+=poly([p(x+1,y,z+1),p(x+1,y+1,z+1),p(x+1,y+1,z),p(x+1,y,z)],light(color,preview.flipLight ? .78 : .58),z>=2);
+  out+=poly([p(x,y,z+1),p(x+1,y,z+1),p(x+1,y+1,z+1),p(x,y+1,z+1)],color,z>=2);
  }
  return out+'</svg>';
 }
@@ -263,5 +263,5 @@ function render(s,el){
  };
  paint();
 }
-window.StudioDisenoModelos={ID,model,template,svg,filesFor,isDesign,choose,start,render};
+window.StudioDisenoModelos={ID,model,template,svg,filesFor,isDesign,choose,start,render, palette:()=>PALETTE.map((hex,i)=>({hex,name:names[i]})), curriculum:()=>classes.map(c=>({title:c.title,goal:c.goal,proof:c.proof,steps:c.steps.map(step=>[...step])}))};
 })();

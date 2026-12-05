@@ -1,0 +1,123 @@
+/* Studio integration: synthetic classroom only; no real data or accounts. */
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),vm=require('node:vm'),http=require('node:http');
+const {chromium}=require(process.env.STUDIO_USE_PLAYWRIGHT==='1'?'playwright':'playwright-core');
+const root=path.resolve(__dirname,'..');
+const fixture=fs.readFileSync(path.join(__dirname,'studio-classroom-browser.test.cjs'),'utf8');
+const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]).replace(/^Storage\.prototype.*$/m,'');
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
+const server=http.createServer((req,res)=>{
+ const p=new URL(req.url,'http://localhost').pathname;
+ // Only for isolated local testing before the root integration commit.
+ const split=process.env.STUDIO_BRIDGE_FIXTURE_ROOT;
+ const base=split&&['/js/club-studio-3d.js','/js/club-studio-3d-toolbox.js'].includes(p)?path.resolve(split):root;
+ const target=path.resolve(base,'.'+p);
+ if(!target.startsWith(base+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404).end();return;}
+ res.setHeader('content-type',mime[path.extname(target)]||'application/octet-stream');
+ if(p==='/club-krueka.html')return res.end(fs.readFileSync(target,'utf8').replace('<head>','<head>'+setup));
+ if(split&&p==='/js/club-studio-access.js')return res.end(fs.readFileSync(target,'utf8').replace("'club-studio-creative.js',","'club-studio-diseno-modelos.js','club-studio-creative.js',"));
+ fs.createReadStream(target).pipe(res);
+});
+(async()=>{
+ let browser;
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ try{
+  browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--no-zygote']});
+  const page=await browser.newPage({viewport:{width:1440,height:960},acceptDownloads:true}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));await page.route(/^https?:/,r=>r.request().url().startsWith(base)?r.continue():r.abort());
+  await page.goto(base+'/club-krueka.html');await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+
+
+  const home=page.locator('#ks-creative-home'),academy=page.locator('#ks-academy');
+  const before=await page.evaluate(()=>({id:StudioIA.projectId,files:StudioIA.files}));
+  await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
+  await academy.getByRole('heading',{name:'Cursos',exact:true}).waitFor();
+  await academy.getByRole('button',{name:/Ver curso de Diseño 3D/}).click();
+  await academy.getByRole('heading',{name:'Forma',exact:true}).waitFor();
+  assert.ok(await academy.getByRole('heading',{name:'2. Mirá un ejemplo'}).isVisible());
+  const lesson=i=>academy.locator('nav [data-ka-intro-lesson="'+i+'"]').click();
+  const click=(id)=>academy.locator('#ka-ex-'+id).click();
+  const final=academy.locator('#ka-do-practice');
+  const courseStep=i=>academy.locator('nav [data-ka-intro-lesson="'+i+'"]');
+  assert.equal(await courseStep(1).isEnabled(),false);
+  assert.equal(await courseStep(2).isEnabled(),false);
+  await click('test');
+  assert.equal(await courseStep(1).isEnabled(),false,'agregar techo no alcanza sin comprobarlo');
+  await click('turn');
+  assert.ok(await courseStep(1).isEnabled());
+  await lesson(1);await click('test');
+  assert.equal(await courseStep(2).isEnabled(),false,'sin simetría no se desbloquea color');
+  await click('toggle');await click('test');
+  await lesson(0);assert.ok(await courseStep(2).isEnabled(),'repasar no quita el avance');
+  await lesson(2);
+  const house=academy.locator('#ka-design-preview');
+  assert.ok(await house.getByRole('img',{name:/Casa/}).isVisible());
+  const initial=await house.innerHTML();
+  await academy.getByRole('button',{name:'Azul',exact:true}).click();
+  assert.equal(await house.innerHTML(),initial,'la paleta no pinta hasta tocar el techo');
+  await click('test');
+  const colored=await house.innerHTML();assert.notEqual(colored,initial);
+  assert.ok(colored.includes('#2783de'));
+  await click('light');assert.notEqual(await house.innerHTML(),colored);
+  assert.match(await academy.locator('#ka-ex-result').innerText(),/pintura sigue siendo azul/);
+  await click('reset');assert.equal(await house.innerHTML(),initial);
+  await academy.getByRole('button',{name:'Violeta',exact:true}).click();
+  await house.locator('[data-ka-roof]').last().click({force:true});
+  assert.match(await house.innerHTML(),/#9b70d2/);
+  assert.ok(await courseStep(3).isEnabled());
+  assert.equal(await courseStep(4).isEnabled(),false);
+  await lesson(3);await click('test');
+  await lesson(4);await click('test');await click('toggle');await click('test');
+  await lesson(5);await click('test');await click('toggle');await click('test');
+  assert.ok(await final.isEnabled());
+  assert.match(await academy.locator('#ka-route-progress').innerText(),/^6 de 6/);
+  assert.deepEqual(await page.evaluate(()=>({id:StudioIA.projectId,files:StudioIA.files})),before,'el curso no modifica un proyecto');
+  await page.evaluate(()=>sessionStorage.clear());
+  await page.reload();await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);
+  await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+  await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
+  await academy.getByRole('button',{name:/Ver curso de Diseño 3D/}).click();
+  assert.match(await academy.locator('#ka-route-progress').innerText(),/^6 de 6/);
+  await lesson(5);assert.ok(await final.isEnabled());
+  await final.click();
+  const picker=page.getByRole('dialog',{name:'Diseño 3D'});
+  assert.equal(await picker.locator('[data-design-template]').count(),5);
+  assert.equal(await page.evaluate(()=>StudioIA.projectId),before.id);
+  await picker.locator('[data-design-template=casa]').click();
+  await page.locator('#kd-editor').waitFor();
+  const designId=await page.evaluate(()=>StudioIA.projectId);
+  assert.notEqual(designId,before.id);
+  const coursesButton=page.locator('.ks-tabs > [data-tab="academy"]');
+  await coursesButton.click();
+  await academy.getByRole('heading',{name:'Prueba y muestra',exact:true}).waitFor();
+  await final.click();await page.locator('#kd-editor').waitFor();
+  assert.equal(await page.evaluate(()=>StudioIA.projectId),designId,'la práctica reutiliza el diseño abierto');
+  await coursesButton.click();
+  await academy.getByRole('button',{name:/Todos los cursos/}).click();
+  await academy.getByRole('button',{name:/Ver curso de Videojuegos/}).click();
+  await click('two');await click('three');assert.match(await academy.locator('#ka-ex-result').innerText(),/Ajustá la regla/);
+  assert.equal(await courseStep(1).isEnabled(),false,'una regla incorrecta no abre el mapa');
+  await academy.locator('#ka-ex-choice').selectOption({value:'1'});await click('two');await click('three');
+  for(let i=1;i<7;i++){
+   await lesson(i);await academy.locator('#ka-ex-choice').selectOption({value:'1'});
+   if(i===3){await click('two');await click('three');}else await click('test');
+   assert.match(await academy.locator("#ka-ex-result").innerText(),/Práctica comprobada/,"módulo "+(i+1));
+  }
+  assert.match(await academy.locator('#ka-route-progress').innerText(),/^7 de 7/);
+  assert.ok(await final.isEnabled());
+  await final.click();
+  await page.locator('[data-creative-kit=escena-visual]').click();
+  await page.waitForFunction(()=>StudioKits.read(StudioIA.files)?.kind==='escena-visual');
+  assert.notEqual(await page.evaluate(()=>StudioIA.projectId),designId);
+  await coursesButton.click();
+  await academy.getByRole('heading',{name:'Prueba con otro jugador'}).waitFor();
+  await page.setViewportSize({width:390,height:820});
+  await page.waitForFunction(()=>{const x=document.getElementById("ks-academy");return x&&x.clientWidth<=390&&x.scrollWidth===x.clientWidth});
+  await page.evaluate(()=>StudioIA.close());
+  await page.evaluate(()=>KruekaStudioAccess.login('TEST02'));
+  await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
+  await academy.getByRole('button',{name:/Ver curso de Diseño 3D/}).click();
+  assert.match(await academy.locator('#ka-route-progress').innerText(),/^0 de 6/);
+  assert.deepEqual(errors,[]);
+  console.log('PASS: prácticas interactivas 6+7, color/luz, prerrequisito, recarga, dos talleres y vista móvil.');
+ }finally{await browser?.close();await new Promise(r=>server.close(r));}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -10,6 +10,8 @@ on:
       - 'js/club-studio-creative.js'
       - 'js/club-studio-game-builder.js'
       - 'tests/club-videojuegos-ruta*.test.cjs'
+      - 'tests/club-cursos-browser.test.cjs'
+      - 'js/club-studio-academy.js'
       - 'tests/club-lab-portal.test.cjs'
       - 'tests/club-escenas-visuales-browser.test.cjs'
       - 'tests/club-mundo-inspector-derecha-browser.test.cjs'
@@ -67,5 +69,6 @@ jobs:
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-diseno-a-videojuego-browser.test.cjs
       - run: node --test tests/studio-diseno-modelos.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-diseno-modelos-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-cursos-browser.test.cjs
       - run: node --test tests/studio-3d-casa-cedro.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-casa-cedro-browser.test.cjs
