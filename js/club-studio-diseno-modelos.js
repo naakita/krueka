@@ -11,6 +11,34 @@ const catalog=[
  {id:'guardian',title:'Guardián',icon:'◈',text:'Un personaje de fantasía con armadura.'},
  {id:'vacio',title:'Desde cero',icon:'＋',text:'Cuatro capas vacías para tu propia idea.'}
 ];
+const guideSource='https://tufuturo.americana.edu.py/online/licendisenoanimacion.html';
+const classes=[
+ {title:'Forma',goal:'Construí una pieza que se reconozca por su silueta.',jump:['Ir a la paleta','[data-kd-color="0"]'],
+  steps:[[10,'Dibujá en papel un puesto o una casita: marcá base, entrada y techo. Si todavía no tenés proyecto, elegí Desde cero.'],[25,'En la capa 1 pintá una base corta. Subí a 2 y 3 y agregá bloques; dejá un hueco al frente. Si querés concentrarte en la forma, probá usar un solo color.'],[15,'Usá Girar vista y borrá o agregá dos bloques para que desde otro lado también se entienda.'],[10,'Poné un nombre inventado y guardá. Mostrale la pieza a un compañero durante tres segundos sin decirle qué es.']],
+  proof:'Tu compañero reconoce la pieza y vos señalás qué dos cambios de forma hiciste.',
+  teacher:'Mostrá un solo bloque arriba de otro. Dejá que cada pareja resuelva cómo se reconoce su pieza.'},
+ {title:'Capas y simetría',goal:'Hacé dos lados parecidos y agregá un detalle propio.',jump:['Ir a Simetría X','#kd-mirror'],
+  steps:[[10,'Abrí el diseño guardado o el molde Casa. Elegí una capa baja y buscá una fila libre.'],[25,'Prendé Simetría X y pintá una casilla cerca de un borde. Mirá qué pasó del otro lado. Apagala antes de agregar un detalle de un solo lado.'],[15,'Elegí una capa con bloques, del 1 al 3, y usá Copiar capa arriba. Luego cambiá algo solo en la capa superior. La copia no pisa casillas ocupadas.'],[10,'Girá la vista, mostrá la diferencia y guardá.']],
+  proof:'Se ven dos detalles espejados y otro de un solo lado. Mostrás qué quedó en dos alturas.',
+  teacher:'Hacé que señalen primero dónde aparecerá el bloque espejo. Si la capa de arriba está llena, que prueben otra zona.'},
+ {title:'Color, luz y render',goal:'Distinguí pintar un bloque de cambiar cómo se ve al iluminarlo.',jump:['Ir a Girar vista','#kd-turn'],
+  steps:[[10,'Elegí tres colores: uno para la base, otro para el detalle y otro para lo que querés que se vea primero.'],[25,'Pintá la entrada o un borde para que resalte. En un solo cubo, compará la cara de arriba y la del costado: es el mismo color con sombras distintas.'],[15,'Girá la vista y buscá otra cara. Mirá desde dónde se reconoce mejor tu pieza. Opcional, si ya tenés una copia en Mundo 3D, compará dos luces sin repintarla.'],[10,'Guardá y anotá qué se vería distinto si cambiara la luz en vez del color.']],
+  proof:'En tu pieza señalás un ejemplo de color y otro de sombra, sin confundirlos con una textura.',
+  teacher:'«Render es la imagen que vemos de la pieza; la vista de Diseño sombrea sola». Textura: el aspecto o relieve de un material, por ejemplo madera; acá solo practicamos con color y sombreado, sin mapas de textura ni luces editables.'},
+ {title:'Del diseño al mundo',goal:'Colocá una copia como parte de un juego, sin perder el original.',jump:['Ir a Usar en un videojuego','#kd-use'],
+  steps:[[10,'Guardá una pieza con al menos un bloque. Imaginá qué indica o para qué sirve en el mapa; para equipos lentos, usá pocas piezas en un mundo chico.'],[25,'Usá en un videojuego, tocá Abrir un mundo nuevo y elegí dónde colocarla. Dejá libre la salida del personaje. Seleccioná Colocar y probar.'],[15,'Volvé al editor del mundo. Elegí la pieza, probá girarla o cambiar su posición en el panel derecho y usá Altura Y a cero para comprobar que la base queda apoyada. Guardá con Guardar proyecto.'],[10,'En Mis proyectos, volvé a tu Diseño 3D. Comprobá que el modelo original no se movió ni cambió.']],
+  proof:'Mostrás dos proyectos: el diseño editable y su copia dentro del mundo.',
+  teacher:'Primero demostrá con una pieza chica. El mundo mueve la pieza entera. Para usar otro mundo, descargá el JSON e importalo allí con Importar diseño 3D.'},
+ {title:'Colisión y regla',goal:'Transformá tu pieza en una señal que responde cuando te acercás.',
+  steps:[[10,'Abrí el mundo de la clase anterior. Seleccioná tu pieza y buscá Usar como obstáculo sólido en el panel. Sin marcar funciona como decoración.'],[20,'Probá caminar a través de la pieza. Volvé al editor, marcá la casilla, elegí Aplicar cambios y probá el mismo camino: ahora bloquea incluso sus huecos.'],[20,'Abrí Reglas visuales: Cuando → Hacer. Elegí Nueva regla: Me acerco a una pieza, seleccioná tu pieza por su nombre, elegí Mostrar un mensaje y aplicá. Podés escribir «La salida está cerca».'],[10,'Con Probar mundo, quedate lejos y después acercate. Verificá que el mensaje sale solo al acercarte, no por pasar cerca de otra pieza. Guardá.']],
+  proof:'Demostrás cuándo atraviesa o choca el personaje y cuándo sí y cuándo no sale el mensaje.',
+  teacher:'No cambies a la vez la regla y la colisión: así se sabe qué causó cada efecto. Si bloquea la salida, mové la pieza a un costado.'},
+ {title:'Prueba y muestra',goal:'Hacé que otra persona pruebe tu mapa antes de mostrarlo.',
+  steps:[[10,'Abrí tu mundo, guardá y prepará una frase: «Quiero que el jugador encuentre…».'],[20,'Usá Probar mundo. Un compañero juega sin instrucciones extra; mirá si reconoce la pieza y si entiende el mensaje.'],[20,'Corregí solo una cosa: ubicación, color de una nueva copia o texto de la regla. Probá de nuevo el mismo recorrido y guardá.'],[10,'Mostrá el diseño original y el juego. Contá qué problema había y cómo supiste que lo resolviste.']],
+  proof:'Otra persona puede reproducir tu prueba. Explicás un cambio y su efecto en el juego.',
+  teacher:'Pedí pruebas, no una obra perfecta: «Antes ocurrió ___, cambié ___ y ahora ocurre ___».',
+  optional:'Siguiente ruta: bocetá tres poses en papel y mostrales el orden a tus compañeros. Girar la vista no anima el modelo; este editor no importa esqueletos ni anima tu pieza.'}
+];
 const escape=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const key=(x,y,z)=>x+':'+y+':'+z;
 function model(raw){
@@ -101,14 +129,26 @@ async function start(studio,which='vacio'){
  await studio.startProject(filesFor(data),data.titulo);
  if(same(studio,before,false)&&studio.projectId!==before.project&&isDesign(studio))studio.showTab('create');
 }
+function guide(){
+ return '<details class="kd-guide" id="kd-guide"><summary><strong>Guía de Diseño 3D</strong> · 6 clases de 60 min</summary><p>Una pieza, un mundo. Trabajá solo o en pareja en Krueka, sin instalar nada ni crear cuentas externas.</p><div class="kd-row" role="group" aria-label="Elegir clase">'+
+ classes.map((c,i)=>'<button type="button" class="ks-btn" data-kd-class="'+i+'" aria-controls="kd-class-panel">'+(i+1)+'. '+c.title+'</button>').join('')+
+ '</div><div id="kd-class-panel" role="region" aria-labelledby="kd-class-title"></div><p class="kd-guide-source"><a href="'+guideSource+'" target="_blank" rel="noopener noreferrer">Referencia para docentes: plan de Diseño y Animación Digital (Universidad Americana)</a>. Guía original de Krueka, sin aval ni afiliación institucional.</p></details>';
+}
+function classPanel(c,i){
+ return '<h3 id="kd-class-title">Clase '+(i+1)+' · '+c.title+'</h3><p>'+c.goal+'</p><ol>'+c.steps.map(([min,step])=>'<li><strong>'+min+' min:</strong> '+step+'</li>').join('')+
+ '</ol><p><b>Lo lograste si:</b> '+c.proof+'</p><p><b>Para el profe:</b> '+c.teacher+'</p>'+
+ (c.optional?'<p><b>Opcional:</b> '+c.optional+'</p>':'')+
+ (c.jump?'<button type="button" class="ks-btn" data-kd-jump>'+c.jump[0]+'</button><span class="kd-jump-status" role="status"></span>':'');
+}
 function render(s,el){
  let data;
  try{data=read(s);}catch(e){el.replaceChildren();const p=document.createElement('p');p.textContent=e.message;el.append(p);return;}
  const owner=identity(s);let layer=0,angle=0,color=0,erase=false,mirror=false,previewPending=null;
  el.innerHTML=`<section id="kd-editor" class="ks-settings">
- <style>#kd-editor .kd-row{display:flex;flex-wrap:wrap;gap:.38rem;align-items:center;margin:.4rem 0}#kd-editor .kd-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-width:430px}#kd-editor .kd-grid button{width:100%;padding:0;min-width:0;aspect-ratio:1;min-height:26px;border:1px solid #7891a8;border-radius:6px;background:var(--kd-cell,#29435d);color:white}#kd-editor .kd-grid button:focus-visible{outline:3px solid #f9d45d;outline-offset:1px;position:relative;z-index:1}#kd-editor .kd-grid button[data-below=true]:empty::after{content:'·';font-size:1.2rem;color:#b2d0e8}#kd-editor .kd-grid button[data-filled=true]{border-color:#e7f1fa}#kd-editor .kd-swatches button{border:2px solid #7891a8;padding:0;width:30px;height:30px;border-radius:8px;color:#081627;background:var(--kd-chip);font-weight:bold}#kd-editor [aria-pressed=true]{outline:2px solid #f4ce64;outline-offset:1px}#kd-editor .kd-preview svg{width:100%;max-height:250px;display:block;margin:.35rem auto}#kd-editor #kd-status{min-height:1.4em}</style>
+ <style>#kd-editor .kd-row{display:flex;flex-wrap:wrap;gap:.38rem;align-items:center;margin:.4rem 0}#kd-editor .kd-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;max-width:430px}#kd-editor .kd-grid button{width:100%;padding:0;min-width:0;aspect-ratio:1;min-height:26px;border:1px solid #7891a8;border-radius:6px;background:var(--kd-cell,#29435d);color:white}#kd-editor .kd-grid button:focus-visible{outline:3px solid #f9d45d;outline-offset:1px;position:relative;z-index:1}#kd-editor .kd-grid button[data-below=true]:empty::after{content:'·';font-size:1.2rem;color:#b2d0e8}#kd-editor .kd-grid button[data-filled=true]{border-color:#e7f1fa}#kd-editor .kd-swatches button{border:2px solid #7891a8;padding:0;width:30px;height:30px;border-radius:8px;color:#081627;background:var(--kd-chip);font-weight:bold}#kd-editor [aria-pressed=true]{outline:2px solid #f4ce64;outline-offset:1px}#kd-editor .kd-preview svg{width:100%;max-height:250px;display:block;margin:.35rem auto}#kd-editor #kd-status{min-height:1.4em}#kd-editor .kd-guide{border:1px solid #66829d;border-radius:9px;padding:.6rem;margin:.65rem 0}#kd-editor .kd-guide summary{cursor:pointer}#kd-editor .kd-guide p{margin:.45rem 0}#kd-editor .kd-guide ol{padding-inline-start:1.6rem;margin:.55rem 0}#kd-editor .kd-guide li{margin:.36rem 0}#kd-editor .kd-guide-source{font-size:.85em}</style>
  <div class="ks-section-label">DISEÑO 3D · MOLDES EDITABLES</div><h2>Modelá por capas</h2>
  <p>Elegí altura, color y casilla. Girá tu diseño antes de llevarlo al juego.</p>
+ ${guide()}
  <label>Nombre del modelo<input id="kd-title" maxlength="80" required></label>
  <div class="kd-row" role="group" aria-label="Altura de los bloques"><b>Capa</b>${[0,1,2,3].map(i=>'<button type="button" class="ks-btn" data-kd-layer="'+i+'" aria-label="Capa '+(i+1)+'">'+(i+1)+'</button>').join('')}<button type="button" class="ks-btn" id="kd-copy-layer" title="Copia los bloques sin reemplazar los de arriba">Copiar capa arriba</button></div>
  <div class="kd-row kd-swatches" role="group" aria-label="Color de los bloques">${PALETTE.map((c,i)=>'<button type="button" data-kd-color="'+i+'" style="--kd-chip:'+c+'" aria-label="'+names[i]+'"></button>').join('')}</div>
@@ -120,6 +160,26 @@ function render(s,el){
  <p id="kd-status" role="status"></p></section>`;
  const root=el.querySelector('#kd-editor'),get=selector=>root.querySelector(selector),grid=get('#kd-grid'),title=get('#kd-title'),status=get('#kd-status');
  const active=()=>root.isConnected&&same(s,owner)&&!s.busy&&isDesign(s);
+ const lessons=[...root.querySelectorAll('[data-kd-class]')],lessonPanel=get('#kd-class-panel');
+ function openLesson(i){
+  const lesson=classes[i];if(!lesson)return;
+  lessons.forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));
+  lessonPanel.innerHTML=classPanel(lesson,i);
+  const jump=lessonPanel.querySelector('[data-kd-jump]');
+  if(jump)jump.onclick=()=>{
+   const control=get(lesson.jump[1]);
+   if(!active()||!control||control.disabled){
+    const help=lessonPanel.querySelector('[role="status"]');
+    if(help)help.textContent=i===3?'Antes de llevarlo al juego, agregá al menos un bloque.':'Volvé a abrir tu diseño para utilizar la herramienta.';
+    return;
+   }
+   get('#kd-guide').open=false;
+   control.focus({preventScroll:true});
+   control.scrollIntoView({block:'nearest'});
+  };
+ }
+ lessons.forEach((button,i)=>button.onclick=()=>openLesson(i));
+ openLesson(0);
  title.value=data.titulo;
  const cells=Array.from({length:64},(_,i)=>{const b=document.createElement('button');b.type='button';b.dataset.kdCell=String(i);b.tabIndex=i===0?0:-1;grid.append(b);return b;});
  function focus(index){for(const [i,b] of cells.entries())b.tabIndex=i===index?0:-1;}

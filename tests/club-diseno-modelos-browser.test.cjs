@@ -36,6 +36,31 @@ const server=http.createServer((req,res)=>{
   await editor.waitFor();
   const id=await page.evaluate(()=>StudioIA.projectId),original=await read();
   assert.ok(original.bloques.length>12);
+  const guide=editor.locator('#kd-guide'),panel=guide.locator('#kd-class-panel'),lessons=guide.locator('[data-kd-class]');
+  await guide.locator('summary').press('Enter');
+  const curriculum=['Forma','Capas y simetría','Color, luz y render','Del diseño al mundo','Colisión y regla','Prueba y muestra'];
+  assert.equal(await lessons.count(),6);
+  for(let i=0;i<curriculum.length;i++){
+   await lessons.nth(i).click();
+   assert.equal(await guide.locator('[data-kd-class][aria-pressed="true"]').count(),1);
+   assert.equal(await lessons.nth(i).getAttribute('aria-pressed'),'true');
+   assert.equal(await panel.getByRole('heading').textContent(),'Clase '+(i+1)+' · '+curriculum[i]);
+   const steps=await panel.locator('li > strong').allTextContents();
+   assert.equal(steps.length,4);
+   assert.equal(steps.reduce((total,part)=>total+parseInt(part,10),0),60);
+   assert.match(await panel.innerText(),/Lo lograste si:.*Para el profe:/s);
+  }
+  assert.match(await panel.innerText(),/no importa esqueletos ni anima tu pieza/);
+  assert.equal(await guide.getByRole('link',{name:/Universidad Americana/}).getAttribute('href'),'https://tufuturo.americana.edu.py/online/licendisenoanimacion.html');
+  assert.match(await guide.innerText(),/sin aval ni afiliación institucional/);
+  for(const [i,to] of [[0,'[data-kd-color="0"]'],[1,'#kd-mirror'],[2,'#kd-turn'],[3,'#kd-use']]){
+   if(i)await guide.locator('summary').click();
+   await lessons.nth(i).click();await panel.locator('[data-kd-jump]').click();
+   assert.equal(await guide.getAttribute('open'),null,'el acceso cierra la guía para dejar espacio');
+   assert.equal(await page.evaluate(sel => document.activeElement.matches(sel),to),true,'el acceso lleva al control sin activarlo');
+  }
+  assert.deepEqual(await read(),original,'leer la guía y sus accesos no hacen cambios');
+  assert.equal(await page.evaluate(()=>StudioIA.projectId),id);
   await editor.getByLabel('Nombre del modelo').fill('Figura propia');
   await editor.getByLabel('Nombre del modelo').press('Tab');
   await editor.getByRole('button',{name:'Capa 4'}).click();
@@ -74,7 +99,7 @@ const server=http.createServer((req,res)=>{
   assert.notEqual(await page.evaluate(()=>StudioIA.projectId),id);
   assert.equal(await page.evaluate(()=>StudioKits.read(StudioIA.files).objects.some(o=>o.voxelModel)),false,'abrir el diálogo no coloca el modelo');
   await piece.getByRole('button',{name:/Elegir dónde colocar/}).click();
-  await piece.locator('#k3d-place-x').fill('-6');await piece.locator('#k3d-place-z').fill('3');
+  await piece.locator('#k3d-place-x').fill('0');await piece.locator('#k3d-place-z').fill('6');
   await piece.getByRole('button',{name:'Colocar en el mundo',exact:true}).click();await piece.waitFor({state:'detached'});
   const inspector=page.locator('#k3d-inspector');await inspector.getByText('Diseño 3D importado',{exact:true}).waitFor();
   const expected=await page.evaluate(raw=>Krueka3DToolbox.parseDesign3D(raw).voxelModel.cells,model);
@@ -82,12 +107,52 @@ const server=http.createServer((req,res)=>{
   await inspector.locator('[data-k3d-transform=ry]').fill('90');
   await inspector.getByRole('button',{name:'Aplicar cambios'}).click();
   await page.waitForFunction(()=>StudioKits.read(StudioIA.files).objects.find(o=>o.voxelModel)?.transform?.ry===90);
+  await inspector.locator('[data-k3d-transform=y]').fill('2');
+  await inspector.getByRole('button',{name:'Aplicar cambios'}).click();
+  await page.waitForFunction(()=>StudioKits.read(StudioIA.files).objects.find(o=>o.voxelModel)?.transform?.y===2);
+  await inspector.getByRole('button',{name:'Altura Y a cero'}).click();
+  await page.waitForFunction(()=>(StudioKits.read(StudioIA.files).objects.find(o=>o.voxelModel)?.transform?.y??0)===0);
+  assert.equal(await inspector.locator('[data-k3d-transform=y]').inputValue(),'0');
+  const targetId=await page.evaluate(()=>StudioKits.read(StudioIA.files).objects.find(o=>o.voxelModel).id);
+  const solid=inspector.getByLabel('Usar como obstáculo sólido');
+  assert.equal(await solid.isChecked(),false,'al comienzo la copia es decoración');
+  await solid.check();
+  await inspector.getByRole('button',{name:'Aplicar cambios'}).click();
+  await page.waitForFunction(()=>StudioKits.read(StudioIA.files).objects.find(o=>o.voxelModel)?.voxelModel.solid);
+  const rules=page.locator('#k3d-rules');await rules.locator('summary').click();
+  await page.locator('#k3d-rule-add').click();
+  const rule=rules.locator('[data-rule]').last();
+  await rule.getByLabel('Cuando').selectOption('near');
+  await rule.getByLabel('Pieza',{exact:true}).selectOption(targetId);
+  await rule.getByLabel('Hacer').selectOption('message');
+  await rule.getByLabel('Mensaje').fill('La salida está cerca.');
+  await page.locator('#k3d-rule-apply').click();
+  await page.locator('#k3d-rule-status').getByText(/Reglas aplicadas/).waitFor();
+  const configuredRule=await page.evaluate(()=>StudioKits.read(StudioIA.files).rules3d.find(r=>r.when==='near'));
+  assert.equal(configuredRule.object,targetId);
+  assert.equal(configuredRule.text,'La salida está cerca.');
+  const arena=page.frameLocator('#ks-frame'),prompt=arena.locator('.kr3d-dialogue');
+  await page.locator('#k3d-play').click();
+  await arena.locator('#mode').getByText(/Editar escena/).waitFor({state:'attached'});
+  await arena.locator('#arena').focus();
+  assert.equal(await prompt.isVisible(),false,'lejos de la pieza no sale el mensaje');
+  await page.keyboard.down('ArrowUp');
+  try{await prompt.getByText('La salida está cerca.',{exact:true}).waitFor({timeout:12000});}
+  finally{await page.keyboard.up('ArrowUp');}
   await page.locator('#k3d-save').click();
   await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
   await page.locator('#ks-projects').click();await page.locator('[data-project="'+id+'"]').click();
   await editor.waitFor();
   assert.deepEqual(await read(),model,'el modelo original queda intacto después de editar su copia');
+  await page.getByRole('button',{name:/Nuevo proyecto/}).click();
+  await home.getByRole('button',{name:'Diseñar',exact:true}).click();
+  await card.click();await picker.locator('[data-design-template=vacio]').click();
+  await editor.waitFor();assert.equal((await read()).bloques.length,0);
+  await guide.locator('summary').click();
+  await lessons.nth(3).click();await panel.locator('[data-kd-jump]').click();
+  await panel.getByRole('status').getByText(/agregá al menos un bloque/).waitFor();
+  assert.equal(await editor.locator('#kd-use').isDisabled(),true);
   assert.deepEqual(errors,[]);
-  console.log('PASS · Diseño 3D: filtro, plantilla, capas, simetría, giro, JSON, guardado, puente directo y original intacto.');
+  console.log('PASS · Guía con seis clases, navegación, modelo vacío y controles reales; moldes, JSON, transferencia, colisión, regla y original intacto.');
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1});
