@@ -31,10 +31,24 @@ const server=http.createServer((req,res)=>{
   const before=await page.evaluate(()=>({id:StudioIA.projectId,files:StudioIA.files}));
   await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
   await academy.getByRole('heading',{name:'Cursos',exact:true}).waitFor();
-  await academy.getByRole('button',{name:/Ver curso de Diseño 3D/}).click();
+  await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();
+  await academy.getByRole('heading',{name:'Plan del curso',exact:true}).waitFor();
+  assert.equal(await academy.locator('nav details[data-ka-level]').count(),4);
+  assert.equal(await academy.locator('nav details[data-ka-level][open]').getAttribute('data-ka-level'),'1');
+  assert.equal(await academy.locator('[data-ka-intro-lesson="2"]').isEnabled(),false);
+  await academy.locator('[data-ka-level="2"] summary').click();
+  assert.match(await academy.locator('[data-ka-level-hint="2"]').innerText(),/completá la práctica «Forma»/);
+  assert.equal(await academy.locator('nav details[data-ka-level][open]').count(),1);
+  await academy.getByRole('button',{name:/Empezar Nivel 1/}).click();
   await academy.getByRole('heading',{name:'Forma',exact:true}).waitFor();
+  assert.match(await academy.locator('.ka-lesson-top').innerText(),/NIVEL 1 · LECCIÓN 1 DE 2/);
   assert.ok(await academy.getByRole('heading',{name:'2. Mirá un ejemplo'}).isVisible());
-  const lesson=i=>academy.locator('nav [data-ka-intro-lesson="'+i+'"]').click();
+  const lesson=async i=>{
+   const outer=academy.locator('.ka-lesson-plan');if(!(await outer.evaluate(e=>e.open)))await outer.locator(':scope > summary').click();
+   const level=academy.locator('nav details[data-ka-level]').filter({has:page.locator('[data-ka-intro-lesson="'+i+'"]')});
+   if(!(await level.evaluate(e=>e.open)))await level.locator('summary').click();
+   await level.locator('[data-ka-intro-lesson="'+i+'"]').click();
+  };
   const click=(id)=>academy.locator('#ka-ex-'+id).click();
   const final=academy.locator('#ka-do-practice');
   const courseStep=i=>academy.locator('nav [data-ka-intro-lesson="'+i+'"]');
@@ -44,9 +58,14 @@ const server=http.createServer((req,res)=>{
   assert.equal(await courseStep(1).isEnabled(),false,'agregar techo no alcanza sin comprobarlo');
   await click('turn');
   assert.ok(await courseStep(1).isEnabled());
-  await lesson(1);await click('test');
+  await academy.getByRole('button',{name:/Plan del curso/}).click();
+  assert.ok(await academy.getByRole('button',{name:/Continuar mi curso/}).isVisible());
+  await academy.getByRole('button',{name:/Continuar mi curso/}).click();
+  await academy.getByRole('heading',{name:'Capas y simetría',exact:true}).waitFor();
+  await click('test');
   assert.equal(await courseStep(2).isEnabled(),false,'sin simetría no se desbloquea color');
   await click('toggle');await click('test');
+  assert.ok(await academy.getByRole('button',{name:/Ir al nivel 2/}).isEnabled());
   await lesson(0);assert.ok(await courseStep(2).isEnabled(),'repasar no quita el avance');
   await lesson(2);
   const house=academy.locator('#ka-design-preview');
@@ -76,9 +95,9 @@ const server=http.createServer((req,res)=>{
   await page.reload();await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);
   await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
   await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
-  await academy.getByRole('button',{name:/Ver curso de Diseño 3D/}).click();
-  assert.match(await academy.locator('#ka-route-progress').innerText(),/^6 de 6/);
-  await lesson(5);assert.ok(await final.isEnabled());
+  await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();
+  assert.ok(await academy.getByText('6 de 6 lecciones completadas',{exact:true}).isVisible());
+  await academy.getByRole('button',{name:/Ir al desafío final/}).click();assert.ok(await final.isEnabled());
   await final.click();
   const picker=page.getByRole('dialog',{name:'Diseño 3D'});
   assert.equal(await picker.locator('[data-design-template]').count(),5);
@@ -93,8 +112,10 @@ const server=http.createServer((req,res)=>{
   await final.click();await page.locator('#kd-editor').waitFor();
   assert.equal(await page.evaluate(()=>StudioIA.projectId),designId,'la práctica reutiliza el diseño abierto');
   await coursesButton.click();
+  await academy.getByRole('button',{name:/Plan del curso/}).click();
   await academy.getByRole('button',{name:/Todos los cursos/}).click();
-  await academy.getByRole('button',{name:/Ver curso de Videojuegos/}).click();
+  await academy.getByRole('button',{name:/Abrir curso de Videojuegos/}).click();
+  await academy.getByRole('button',{name:/Empezar Nivel 1/}).click();
   await click('two');await click('three');assert.match(await academy.locator('#ka-ex-result').innerText(),/Ajustá la regla/);
   assert.equal(await courseStep(1).isEnabled(),false,'una regla incorrecta no abre el mapa');
   await academy.locator('#ka-ex-choice').selectOption({value:'1'});await click('two');await click('three');
@@ -116,8 +137,8 @@ const server=http.createServer((req,res)=>{
   await page.evaluate(()=>StudioIA.close());
   await page.evaluate(()=>KruekaStudioAccess.login('TEST02'));
   await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();
-  await academy.getByRole('button',{name:/Ver curso de Diseño 3D/}).click();
-  assert.match(await academy.locator('#ka-route-progress').innerText(),/^0 de 6/);
+  await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();
+  assert.ok(await academy.getByText('0 de 6 lecciones completadas',{exact:true}).isVisible());
   assert.deepEqual(errors,[]);
   console.log('PASS: prácticas interactivas 6+7, color/luz, prerrequisito, recarga, dos talleres y vista móvil.');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}

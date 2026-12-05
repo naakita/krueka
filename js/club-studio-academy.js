@@ -92,7 +92,19 @@ const introRoutes=()=>[
  ...(window.StudioDisenoModelos?.curriculum?[{id:'diseno',title:'Diseño 3D',icon:'◇',description:'De la forma y las capas a una pieza que podés usar en tu juego.',lessons:window.StudioDisenoModelos.curriculum().map((c,i)=>({title:c.title,theory:designBasics[i][0],example:designBasics[i][1],goal:c.goal,steps:c.steps,proof:c.proof}))}]:[]),
  ...(window.StudioEscenas?[{id:'juegos',title:'Videojuegos',icon:'▣',description:'De una primera regla a un mapa jugable y probado por otra persona.',lessons:gameLessons.map(([title,theory,example,practice,proof])=>({title,theory,example,steps:[[40,practice]],proof}))}]:[])
 ];
-const state={progressKey:null,exercises:new Map(),route:null,routeIndex:0,main:true,index:0,overview:null,busy:false,panel:null,view:null};
+const levelsByRoute={
+ diseno:[['Forma y volumen',2],['Color y luz',1],['Tu pieza en el juego',2],['Prueba final',1]],
+ juegos:[['Reglas y mapa',2],['Diseño y puntos',2],['Retos y segundo nivel',2],['Prueba final',1]]
+};
+function levels(route){
+ let next=0;
+ return levelsByRoute[route.id].map(([name,size],index)=>{
+  const start=next;next+=size;return {name,number:index+1,start,end:next};
+ });
+}
+const tally=route=>route.lessons.filter((_,i)=>exercise(route.id,i).done).length;
+const levelFor=(route,i)=>levels(route).find(l=>i>=l.start&&i<l.end);
+const state={routeOverview:false,progressKey:null,exercises:new Map(),route:null,routeIndex:0,main:true,index:0,overview:null,busy:false,panel:null,view:null};
 function progress(studio){
  try{const p=JSON.parse(String(studio.files[FILENAME]||'null'));if(p&&p.version===1&&courses.some(c=>c.id===p.courseId)&&p.done&&typeof p.done==='object'&&!Array.isArray(p.done))return p;}catch(_e){}
  return null;
@@ -146,6 +158,8 @@ function styles(){
  '#krueka-studio .ka-model{max-width:430px;margin:0 auto 8px}#krueka-studio .ka-model svg{display:block;width:100%;max-height:250px}#krueka-studio .ka-model [data-ka-roof]{cursor:crosshair}',
  '#krueka-studio .ka-palette{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:8px;border:1px solid #486684;border-radius:8px}#krueka-studio .ka-palette [aria-pressed=true]{outline:3px solid #f0cb63}#krueka-studio .ka-palette span{width:18px;height:18px;border:1px solid white;border-radius:5px}',
  '#krueka-studio .ka-board{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none}#krueka-studio .ka-board li{border:1px solid #496a88;border-radius:8px;padding:8px 10px;background:#112238}#krueka-studio .ka-board li[data-ka-sign="1"]{background:#215eaa;border:2px solid #e4f4ff}#krueka-studio .ka-board li[data-ka-sign="0"]{color:#a9bad2;background:#354761}#krueka-studio .ka select{background:#0d1b2c;border:1px solid #536b86;border-radius:8px;padding:8px;color:#fff;max-width:100%;font:inherit}',
+ '#krueka-studio .ka-route-shell{max-width:850px;margin:0 auto;min-width:0}#krueka-studio .ka-route-hero{margin:12px 0 22px;padding:clamp(16px,3vw,26px);background:linear-gradient(145deg,#172c47,#132237);border:1px solid #456485;border-radius:14px}#krueka-studio .ka-route-hero .ka-mini{margin-bottom:0}',
+ '#krueka-studio .ka-levels{display:grid;gap:8px;margin:10px 0}#krueka-studio .ka-level,#krueka-studio .ka-lesson-plan{background:#152942;border:1px solid #486784;border-radius:9px;padding:0 12px}#krueka-studio .ka-level summary,#krueka-studio .ka-lesson-plan>summary{cursor:pointer;padding:12px 0;color:#e5f2ff}#krueka-studio .ka-level summary>span{display:inline-flex;gap:8px 14px;align-items:baseline;flex-wrap:wrap}#krueka-studio .ka-level small{font-size:.8em;color:#a8c8e4}#krueka-studio .ka-level-body{display:grid;gap:6px;padding:0 0 10px}#krueka-studio .ka-level-body button{display:flex;text-align:left;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;min-width:0}#krueka-studio .ka-level-body button[aria-current="step"]{border-color:#6fd9f9}#krueka-studio .ka-lesson-plan{margin:0 0 14px}#krueka-studio .ka-lesson-top{margin:10px 0 0}',
  '#krueka-studio .ka-mini{font-size:12px;color:#9aafc6}',
  '@media(max-width:900px){#krueka-studio .ka-grid{grid-template-columns:1fr}#krueka-studio .ka-layout{grid-template-columns:1fr}#krueka-studio .ka-outline{max-height:180px}#krueka-studio .ka{padding:13px}}'
  ].join('');
@@ -164,9 +178,9 @@ function home(studio){
 }
 function intro(studio){
  state.view.innerHTML='<div class="ka-top"><div><span class="ka-eyebrow">CLUB DE INFORMÁTICA</span><h2 tabindex="-1">Cursos</h2><p>Elegí un curso. Leé, probá el ejemplo y completá cada módulo. Al final vas al taller a crear algo propio.</p></div></div>'+
- '<div class="ka-grid">'+introRoutes().map(c=>'<article class="ka-card"><span class="ka-icon" aria-hidden="true">'+c.icon+'</span><small class="ka-chip">'+c.lessons.length+' MÓDULOS PRÁCTICOS</small><h3>'+esc(c.title)+'</h3><p>'+esc(c.description)+'</p><div class="ka-actions"><button class="ka-btn primary" type="button" data-ka-route="'+c.id+'">Ver curso de '+esc(c.title)+' →</button></div></article>').join('')+'</div>'+
+ '<div class="ka-grid">'+introRoutes().map(c=>'<article class="ka-card"><span class="ka-icon" aria-hidden="true">'+c.icon+'</span><small class="ka-chip">'+c.lessons.length+' LECCIONES · 4 NIVELES</small><h3>'+esc(c.title)+'</h3><p>'+esc(c.description)+'</p><div class="ka-actions"><button class="ka-btn primary" type="button" data-ka-route="'+c.id+'">Abrir curso de '+esc(c.title)+' →</button></div></article>').join('')+'</div>'+
  '<div class="ka-actions"><button class="ka-btn" type="button" id="ka-extended">Ver otros cursos de videojuegos</button></div>';
- state.view.querySelectorAll('[data-ka-route]').forEach(b=>b.onclick=()=>{state.route=b.dataset.kaRoute;const route=introRoutes().find(r=>r.id===state.route);state.routeIndex=firstOpen(route);render(studio);focusCourse();});
+ state.view.querySelectorAll('[data-ka-route]').forEach(b=>b.onclick=()=>{state.route=b.dataset.kaRoute;state.routeOverview=true;render(studio);focusCourse();});
  state.view.querySelector('#ka-extended').onclick=()=>{state.main=false;render(studio);focusCourse();};
 }
 function focusCourse(){
@@ -240,17 +254,55 @@ function designModel(i,e){
 function firstOpen(route){
  if(!route)return 0;
  const pending=route.lessons.findIndex((_,i)=>!exercise(route.id,i).done);
- return pending===-1?0:pending;
+ return pending===-1?route.lessons.length-1:pending;
 }
 function isOpen(route,i){return route.lessons.slice(0,i).every((_,j)=>exercise(route.id,j).done);}
+function levelHint(route){return 'Para avanzar, completá la práctica «'+route.lessons[firstOpen(route)].title+'».';}
+function levelOutline(route,i){
+ return '<nav class="ka-levels" aria-label="Niveles de '+esc(route.title)+'">'+levels(route).map(group=>{
+  const done=route.lessons.slice(group.start,group.end).filter((_,j)=>exercise(route.id,group.start+j).done).length;
+  return '<details class="ka-level" name="ka-course-levels" data-ka-level="'+group.number+'" '+(i>=group.start&&i<group.end?'open':'')+'><summary><span><strong>Nivel '+group.number+' · '+esc(group.name)+'</strong><small data-ka-level-state="'+group.number+'">'+done+'/'+(group.end-group.start)+' · '+(done===group.end-group.start?'Completo':isOpen(route,group.start)?'Disponible':'Bloqueado')+'</small></span></summary><div class="ka-level-body"><p class="ka-mini" data-ka-level-hint="'+group.number+'" '+(isOpen(route,group.start)?'hidden':'')+'>'+esc(levelHint(route))+'</p>'+route.lessons.slice(group.start,group.end).map((x,j)=>{
+   const index=group.start+j,done=exercise(route.id,index).done,open=isOpen(route,index);
+   return '<button class="ka-btn" type="button" data-ka-intro-lesson="'+index+'" data-ka-within="'+(j+1)+'" '+(open?'':'disabled')+' aria-current="'+(i===index?'step':'false')+'">Lección '+(j+1)+' · '+esc(x.title)+'<small>'+ (done?'Completada':open?'Disponible':'Bloqueada')+'</small></button>';
+  }).join('')+'</div></details>';
+ }).join('')+'</nav>';
+}
 function refreshRouteLocks(route){
  state.view.querySelectorAll('[data-ka-intro-lesson]').forEach(b=>{
   const idx=Number(b.dataset.kaIntroLesson),open=isOpen(route,idx),done=exercise(route.id,idx).done;
   b.disabled=!open;
-  if(b.closest('nav')){
-   b.textContent=(done?'✓ ':'')+(idx+1)+'. '+route.lessons[idx].title+(open?'':' · Pendiente');
+  if(b.dataset.kaWithin){
+   const badge=b.querySelector('small');
+   badge.textContent=done?'Completada':open?'Disponible':'Bloqueada';
   }
  });
+ levels(route).forEach(g=>{
+  const el=state.view.querySelector('[data-ka-level-state="'+g.number+'"]');
+  const done=route.lessons.slice(g.start,g.end).filter((_,j)=>exercise(route.id,g.start+j).done).length;
+  if(el)el.textContent=done+'/'+(g.end-g.start)+' · '+(done===g.end-g.start?'Completo':isOpen(route,g.start)?'Disponible':'Bloqueado');
+  const hint=state.view.querySelector('[data-ka-level-hint="'+g.number+'"]');
+  if(hint){hint.hidden=isOpen(route,g.start);hint.textContent=levelHint(route);}
+ });
+}
+function openLesson(studio,route,target){
+ if(!isOpen(route,target))return;
+ state.routeOverview=false;state.routeIndex=target;render(studio);focusCourse();
+}
+function bindOutline(studio,route){
+ state.view.querySelectorAll('[data-ka-intro-lesson]').forEach(b=>b.onclick=()=>openLesson(studio,route,Number(b.dataset.kaIntroLesson)));
+}
+function routePlan(studio,route){
+ const index=firstOpen(route),g=levelFor(route,index),n=tally(route);
+ const complete=n===route.lessons.length,start=n===0?'Empezar Nivel 1':complete?'Ir al desafío final':'Continuar mi curso';
+ state.view.innerHTML='<div class="ka-route-shell"><button class="ka-btn" id="ka-route-back" type="button">← Todos los cursos</button>'+
+ '<div class="ka-route-hero"><span class="ka-eyebrow">CURSO · 4 NIVELES</span><h2>'+esc(route.title)+'</h2><p>'+esc(route.description)+'</p>'+
+ '<div class="ka-track" role="progressbar" aria-label="Avance del curso" aria-valuemin="0" aria-valuemax="'+route.lessons.length+'" aria-valuenow="'+n+'"><i style="width:'+Math.round(100*n/route.lessons.length)+'%"></i></div>'+
+ '<p><b>'+n+' de '+route.lessons.length+' lecciones completadas</b></p><button class="ka-btn primary" id="ka-start-route" type="button">'+start+' →</button>'+
+ '<p class="ka-mini">'+(complete?'Ya podés aplicar lo aprendido en el taller.':'Nivel '+g.number+', lección '+(index-g.start+1)+': '+esc(route.lessons[index].title))+'</p></div>'+
+ '<h3>Plan del curso</h3>'+levelOutline(route,index)+'<p class="ka-mini">Completá una práctica para habilitar la siguiente lección. Tu avance se guarda en este navegador.</p></div>';
+ state.view.querySelector('#ka-route-back').onclick=()=>{state.route=null;render(studio);focusCourse();};
+ state.view.querySelector('#ka-start-route').onclick=()=>openLesson(studio,route,index);
+ bindOutline(studio,route);
 }
 function renderExercise(studio,route,i){
  const pg=state.view.querySelector('#ka-exercise'),e=exercise(route.id,i);
@@ -262,7 +314,7 @@ function renderExercise(studio,route,i){
   renderExercise(studio,route,i);state.view.querySelector(focus)?.focus({preventScroll:true});
   refreshRouteLocks(route);
   const final=state.view.querySelector('#ka-do-practice');if(final)final.disabled=!route.lessons.every((_,j)=>exercise(route.id,j).done);
-  const progress=state.view.querySelector('#ka-route-progress');if(progress)progress.textContent=route.lessons.filter((_,j)=>exercise(route.id,j).done).length+' de '+route.lessons.length+' prácticas comprobadas en este navegador.';
+  const progress=state.view.querySelector('#ka-route-progress');if(progress)progress.textContent=route.lessons.filter((_,j)=>exercise(route.id,j).done).length+' de '+route.lessons.length+' lecciones completadas en este navegador.';
  };
  let body='';
  if(design){
@@ -315,14 +367,15 @@ function introLesson(studio,route){
  const last=i===route.lessons.length-1;
  const count=route.lessons.filter((_,j)=>exercise(route.id,j).done).length;
  const cta=route.id==='diseno'?'Ir a Diseño 3D para crear mi pieza':'Ir a Videojuegos para crear mi juego';
- state.view.innerHTML='<button class="ka-btn" type="button" id="ka-route-back">← Todos los cursos</button><div class="ka-top"><div><p class="ka-eyebrow">'+esc(route.title)+' · MÓDULO '+(i+1)+' DE '+route.lessons.length+'</p><h2 tabindex="-1">'+esc(l.title)+'</h2><p id="ka-route-progress">'+count+' de '+route.lessons.length+' prácticas comprobadas en este navegador.</p><p>Completá este ejemplo para abrir el módulo siguiente. Podés volver a los anteriores para repasar.</p></div></div>'+
- '<div class="ka-layout"><nav class="ka-outline" aria-label="Lecciones de '+esc(route.title)+'">'+route.lessons.map((x,j)=>'<button type="button" data-ka-intro-lesson="'+j+'" aria-current="'+(i===j?'step':'false')+'">'+(j+1)+'. '+esc(x.title)+'</button>').join('')+'</nav>'+
+ const g=levelFor(route,i);
+ state.view.innerHTML='<div class="ka-route-shell"><button class="ka-btn" type="button" id="ka-plan-back">← Plan del curso</button><div class="ka-top ka-lesson-top"><div><p class="ka-eyebrow">'+esc(route.title)+' · NIVEL '+g.number+' · LECCIÓN '+(i-g.start+1)+' DE '+(g.end-g.start)+'</p><h2 tabindex="-1">'+esc(l.title)+'</h2><p id="ka-route-progress">'+count+' de '+route.lessons.length+' lecciones completadas en este navegador.</p></div></div>'+
+ '<details class="ka-lesson-plan"><summary>Ver niveles y lecciones</summary>'+levelOutline(route,i)+'</details>'+
  '<section class="ka-panel"><h3>1. Entendé la idea</h3><p>'+esc(l.theory)+'</p><h3>2. Mirá un ejemplo</h3><p>'+esc(l.example)+'</p><h3>3. Probalo en este ejemplo</h3>'+
  '<div id="ka-exercise"></div>'+
- (last?'<div class="ka-notice"><b>Desafío en el taller</b><p>'+(route.id==='diseno'?'Si es tu primera vez, abrí el molde Casa. En Capa elegí 4. En Color de los bloques elegí una pintura y tocá una casilla del techo. Usá Girar vista para ver el cambio y repetí en otras casillas. Después creá tu propia pieza y llevala a tu juego.':'Abrí Videojuego visual 2D. En Escena mové una pieza, en Reglas decidí cómo se gana y en Probar jugá tu mapa. Pedile a otra persona que lo pruebe antes de guardarlo.')+'</p><button type="button" class="ka-btn primary" id="ka-do-practice" '+(count<route.lessons.length?'disabled':'')+'>'+cta+' →</button><p>Completá las prácticas de esta ruta para habilitar el desafío. El taller sigue disponible desde Talleres.</p></div>':'<button class="ka-btn" type="button" data-ka-intro-lesson="'+(i+1)+'">Siguiente módulo →</button>')+'<p id="ka-status" role="status"></p></section></div>';
+ (last?'<div class="ka-notice"><b>Desafío en el taller</b><p>'+(route.id==='diseno'?'Si es tu primera vez, abrí el molde Casa. En Capa elegí 4. En Color de los bloques elegí una pintura y tocá una casilla del techo. Usá Girar vista para ver el cambio y repetí en otras casillas. Después creá tu propia pieza y llevala a tu juego.':'Abrí Videojuego visual 2D. En Escena mové una pieza, en Reglas decidí cómo se gana y en Probar jugá tu mapa. Pedile a otra persona que lo pruebe antes de guardarlo.')+'</p><button type="button" class="ka-btn primary" id="ka-do-practice" '+(count<route.lessons.length?'disabled':'')+'>'+cta+' →</button><p>Completá las prácticas de esta ruta para habilitar el desafío. El taller sigue disponible desde Talleres.</p></div>':'<button class="ka-btn" type="button" data-ka-intro-lesson="'+(i+1)+'">'+(levelFor(route,i+1).number>g.number?'Ir al nivel '+levelFor(route,i+1).number:'Siguiente lección')+' →</button>')+'<p id="ka-status" role="status"></p></section></div>';
  renderExercise(studio,route,i);refreshRouteLocks(route);
- state.view.querySelector('#ka-route-back').onclick=()=>{state.route=null;render(studio);focusCourse();};
- state.view.querySelectorAll('[data-ka-intro-lesson]').forEach(b=>b.onclick=()=>{const target=Number(b.dataset.kaIntroLesson);if(!isOpen(route,target))return;state.routeIndex=target;render(studio);focusCourse();});
+ state.view.querySelector('#ka-plan-back').onclick=()=>{state.routeOverview=true;render(studio);focusCourse();};
+ bindOutline(studio,route);
  const btn=state.view.querySelector('#ka-do-practice');if(btn)btn.onclick=()=>practice(studio,route.id);
 }
 function overview(studio,id){
@@ -382,7 +435,7 @@ function lesson(studio,c,p){
 function render(studio){
  if(!state.view?.isConnected)return;state.view.className='ks-tool ka';
  const route=introRoutes().find(r=>r.id===state.route);
- if(state.main){if(route)return introLesson(studio,route);return intro(studio);}
+ if(state.main){if(route)return state.routeOverview?routePlan(studio,route):introLesson(studio,route);return intro(studio);}
  const p=progress(studio),c=current(studio);
  if(state.overview){overview(studio,state.overview);return;}
  if(c){lesson(studio,c,p);return;}home(studio);
@@ -390,7 +443,7 @@ function render(studio){
 function mount(studio){
  const panel=document.getElementById('krueka-studio');if(!panel)return;
  if(state.panel!==panel){
-  state.panel=panel;state.overview=null;state.index=0;state.route=null;state.routeIndex=0;restoreExercises(studio);state.main=true;styles();
+  state.panel=panel;state.overview=null;state.index=0;state.route=null;state.routeOverview=false;state.routeIndex=0;restoreExercises(studio);state.main=true;styles();
   const tabs=panel.querySelector('.ks-tabs'),button=document.createElement('button');
   button.className='ks-btn';button.dataset.tab='academy';button.textContent='Cursos';button.type='button';button.setAttribute('aria-pressed','false');button.onclick=()=>studio.showTab('academy');const homeButton=tabs.querySelector('[data-tab="home"]');if(homeButton)homeButton.after(button);else tabs.prepend(button);
   const work=panel.querySelector('.ks-work'),view=document.createElement('section');
