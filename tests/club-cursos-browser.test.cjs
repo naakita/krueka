@@ -69,6 +69,7 @@ const server=http.createServer((req,res)=>{
   await lesson(4);await click('test');await click('toggle');await click('test');
   await lesson(5);await click('test');await click('toggle');await click('test');
   assert.ok(await final.isEnabled());
+  assert.match(await academy.locator('.ka-notice').last().innerText(),/Capa elegí 4.*Color de los bloques.*Girar vista/);
   assert.match(await academy.locator('#ka-route-progress').innerText(),/^6 de 6/);
   assert.deepEqual(await page.evaluate(()=>({id:StudioIA.projectId,files:StudioIA.files})),before,'el curso no modifica un proyecto');
   await page.evaluate(()=>sessionStorage.clear());
