@@ -158,6 +158,26 @@ const presets={
   o.push(terrainCrystal('Cristal del patio izquierdo',-5.6,0,'#93e7d6'),terrainCrystal('Cristal del patio derecho',5.6,-2.5,'#ffd685'),terrainCrystal('Cristal de la fortaleza',0,-9.4,'#d6c2ff'));
   return o;
  }},
+ mirador:{name:'Ciudad Mirador',theme:'forest',lighting:'daylight',
+  starter:{description:'Construí una ciudad desde arriba: rediseñá sus manzanas y mirá cómo los autos recorren tus calles.',cityPlan:true},
+  generate(){
+   const o=[],seen=new Set();
+   function road(x,z){const id=x+':'+z;if(seen.has(id))return;seen.add(id);o.push(terrainPiece('road','Tramo de calle',x,z,1.55,.5,'#35434a'));}
+   for(const x of [-6,0,6])for(const z of [-9,-6,-3,0,3,6,9])road(x,z);
+   for(const z of [-9,0,9])for(const x of [-3,3])road(x,z);
+   for(const [type,label,x,z,size,height,color,scale] of [
+    ['tower','Torre Alameda',-3,-5.8,3.1,4.7,'#6f9bb1',1.65],['tower','Torre Horizonte',3,-5.8,3.05,4.5,'#4f758c',2.05],
+    ['tower','Edificio del Este',8.55,-5.7,2.65,4.35,'#809ca8',1.4],['tower','Torre Mirador',-8.65,-6.2,2.72,4.65,'#5d8198',1.8],
+    ['housing','Residencias del Oeste',-8.7,-2.25,2.55,2.3,'#c8baa1',1],['housing','Vivienda del Bulevar',8.65,-2,2.4,2.5,'#c2b295',1],
+    ['shops','Mercado Central',-3,3,3.3,2.15,'#aa8b6b',1],['shops','Paseo comercial',8.65,3,2.65,2.1,'#a98375',1],
+    ['park','Parque del Lago',3,4.5,3.8,1.55,'#83ad76',1],['housing','Viviendas del Sur',-3,6.55,3.2,3.05,'#afa58b',1],
+    ['housing','Residencia Jardín',-3,-2.45,1.96,2.75,'#aeb5a3',1],['shops','Galería del Centro',3,-2.35,1.95,1.85,'#bf9679',1],
+    ['housing','Barrio de los Tilos',-8.65,3,2.65,2.4,'#b8ac90',1],['park','Plaza del Sur',8.65,7.25,2.85,1.65,'#91b886',1]
+   ])o.push({...terrainPiece('house',label,x,z,size,height,color),cityStyle:type,...(scale!==1?{transform:{sy:scale}}:{})});
+   for(const [x,z] of [[-9.5,7],[-9.5,8.6],[9.5,10.7],[3,-11.3],[-9.6,-10],[9.7,-10]])
+    o.push(terrainPiece('tree','Árbol urbano',x,z,1.2,1.9,'#63945f'));
+   return o;
+ }},
  district:{name:'Barrio en construcción',theme:'station',lighting:'sunset',
   starter:{description:'Planeá una plaza y conectá las manzanas con calles anchas. Recogé dos fichas de obra.',guide:'Capataz de la plaza',style:'constructora',x:2.6,z:8.5,hint:'Juntá las dos fichas de obra: una está en la entrada de la plaza y otra al final de la avenida. Después probá agregar un camino sin cerrar el paso.',untimed:true},
   generate(){
@@ -250,7 +270,7 @@ const resources=[
  {name:'Babylon.js',url:'https://www.babylonjs.com/',detail:'Motor 3D avanzado gratuito, Apache-2.0 · aún no incorporado al motor propio'}
 ];
 function makeObject(spec,i){
- return {id:'kit-'+i+'-'+spec.type,type:spec.type,label:spec.label||spec.type,x:spec.x,z:spec.z,size:spec.size||1,height:spec.height||1.5,color:spec.color||'#67e8f9'};
+ return {id:'kit-'+i+'-'+spec.type,type:spec.type,label:spec.label||spec.type,x:spec.x,z:spec.z,size:spec.size||1,height:spec.height||1.5,color:spec.color||'#67e8f9',...(spec.cityStyle?{cityStyle:spec.cityStyle}:{}),...(spec.transform?{transform:spec.transform}:{})};
 }
 function template(id){const p=presets[id];if(!p)return null;return {theme:p.theme,lighting:p.lighting,objects:p.generate().slice(0,MAX).map(makeObject)};}
 const zoneOf=o=>o.zone||0;
@@ -380,8 +400,8 @@ function exportObj(raw){
  }
  return out.join('\n')+'\n';
 }
-async function characterEngine(studio){
- const candidate=studio.files['game.js'],latest=Studio3D.create()['game.js'];
+async function characterEngine(studio,city=false){
+ const candidate=studio.files['game.js'],latest=Studio3D.create(false,city)['game.js'];
  if(candidate===latest||Studio3D.canUpgradePieceEngine(candidate))return latest;
  if(typeof candidate!=='string'||!globalThis.crypto?.subtle)throw Error('Este juego usa un motor distinto. Creá un Mundo 3D nuevo para usar esta herramienta sin cambiar tu código.');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate));
@@ -391,7 +411,8 @@ async function characterEngine(studio){
 }
 async function commitScene(studio,next,selectedId,upgrade=false){
  const previous=studio.files,code=previous['game.js'],level=previous['game-config.js'],project=studio.projectId,owner=studio.sid?.();
- const game=upgrade||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio):null;
+ const city=next.cityPlan===true||next.objects.some(o=>o.cityStyle);
+ const game=upgrade||city||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio,city):null;
  if(studio.files!==previous||studio.files['game.js']!==code||studio.files['game-config.js']!==level||studio.projectId!==project||studio.sid?.()!==owner)throw Error('Cambió el proyecto. Repetí la acción en el mundo que estás editando.');
  return set(studio,next,selectedId,game);
 }
@@ -428,7 +449,14 @@ const item=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,colo
 const starterCatalog=Object.freeze(Object.entries(presets).filter(([,p])=>p.starter).map(([id,p])=>Object.freeze({id,title:p.name,description:p.starter.description})));
 function starterWorld(id){
  if(!Object.hasOwn(presets,id)||!presets[id].starter)return null;
- const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(),model=avatars[starter.style],guideStyle=starter.guideStyle||starter.style;
+ const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(false,starter.cityPlan===true);
+ if(starter.cityPlan){
+  const cfg=Studio3D.normalise({...terrain,title:name,cityPlan:true,camera:'orbit',quality:'high',untimed:true,jumpEnabled:false});
+  files['game-config.js']=StudioKits.configFile(cfg);files['tipo-club.txt']='juegos';files[MINE]='[]';
+  files['LEEME.md']='# Ciudad Mirador\n\n1. Elegí una pieza. Para una manzana, cambiá Uso urbano, color o altura.\n2. Para construir una calle, agregá un Camino y ubicá X/Z en múltiplos de 3 a tres pasos de otra calle.\n3. Tocá Jugar. Cada auto usa solo calles unidas. Cambiá un cruce y mirá qué pasa.\n4. Guardá tu proyecto.\n';
+  return files;
+ }
+ const model=avatars[starter.style],guideStyle=starter.guideStyle||starter.style;
  const guide={id:'guia-del-reto',...item('character',starter.guide,starter.x,starter.z,.94,1.95,avatars[guideStyle].color),avatarStyle:guideStyle};
  const crystals=terrain.objects.filter(o=>o.type==='crystal').length;
  const level=Studio3D.normalise({...terrain,title:name,avatarStyle:starter.style,avatarColor:model.color,untimed:starter.untimed===true,landscape3d:starter.landscape3d,seconds:120,objects:[...terrain.objects,guide],
@@ -442,7 +470,7 @@ function starterWorld(id){
 const piece=(category,name,settings={},objects=[])=>({version:1,category,name,settings,objects});
 function library(){
  const aliases={city:'Barrio con avenida',forest:'Bosque con sendero',track:'Circuito de práctica'};
- const components=Object.entries(presets).map(([id,preset])=>{
+ const components=Object.entries(presets).filter(([,p])=>!p.starter?.cityPlan).map(([id,preset])=>{
   const {theme,lighting,objects}=template(id);
   // Library pieces decorate the current zone without adding new objectives.
   return piece('ambiente',aliases[id]||preset.name,{theme,lighting},objects.filter(o=>!['crystal','drone'].includes(o.type)).map(({id,...o})=>o));
@@ -595,6 +623,14 @@ function readCarDesign(panel){
  if(panel.hidden)return undefined;
  return Studio3D.cleanCarDesign(Object.fromEntries([...panel.querySelectorAll('[data-car]')].map(input=>[input.dataset.car,input.type==='checkbox'?input.checked:input.value])));
 }
+function cityStylePanel(source,city){
+ const panel=document.createElement('fieldset');panel.className='k3d-transform-group';
+ panel.hidden=!(city&&source.type==='house');
+ panel.innerHTML='<legend>Diseño de la manzana</legend><label>Uso urbano<select data-city-style><option value="">Casa del catálogo</option><option value="housing">Vivienda</option><option value="shops">Comercio</option><option value="tower">Torre de oficinas</option><option value="park">Parque con fuente</option></select></label>';
+ panel.querySelector('select').value=Studio3D.cityStyle(source.cityStyle)??'';
+ return panel;
+}
+function readCityStyle(panel){return panel.hidden?undefined:Studio3D.cityStyle(panel.querySelector('select').value);}
 function pieceEditor(studio,source,{existing=false}={}){
  const app=document.getElementById('krueka-studio'),dock=app?.querySelector('#ks-create');
  if(!dock||studio.busy||!studio.cloudReady||app.querySelector('#k3d-piece-editor'))return;
@@ -626,21 +662,21 @@ function pieceEditor(studio,source,{existing=false}={}){
   try{suggested=freeCharacterSpot(local);}catch(e){suggested={x:3,z:4};}
  }
  for(const [id,[name]] of Object.entries(sceneTypes))fields.type.add(new Option(name,id));
- const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,appearance:source.appearance,...suggested};
+ const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,appearance:source.appearance,cityStyle:source.cityStyle,...suggested};
  avatarOptions(fields.avatarStyle);
  for(const [key,field] of Object.entries(fields))field.value=draft[key];
  const x=q('place-x'),z=q('place-z');x.value=draft.x;z.value=draft.z;
  const transforms=q('piece-xyz');transforms.innerHTML=pieceTransformInputs(draft,{includeXZ:false});
- const carDesign=carDesignPanel(draft);transforms.before(carDesign);
- const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input'),...carDesign.querySelectorAll('[data-car]')];
+ const carDesign=carDesignPanel(draft),urbanDesign=cityStylePanel(draft,cfg.cityPlan);transforms.before(carDesign,urbanDesign);
+ const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input'),...carDesign.querySelectorAll('[data-car]'),urbanDesign.querySelector('select')];
  const shape=()=>Studio3D.normalise({objects:[{
   ...draft,...readPieceTransform(transforms,draft),type:fields.type.value,label:fields.label.value.trim()||draft.label,
   size:Number.isFinite(fields.size.valueAsNumber)?fields.size.valueAsNumber:draft.size,
   height:Number.isFinite(fields.height.valueAsNumber)?fields.height.valueAsNumber:draft.height,
-  avatarStyle:fields.avatarStyle.value,color:fields.color.value,appearance:readCarDesign(carDesign)
+  avatarStyle:fields.avatarStyle.value,color:fields.color.value,appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign)
  }]}).objects[0];
  const model=()=>{
-  carDesign.hidden=fields.type.value!=='car';
+  carDesign.hidden=fields.type.value!=='car';urbanDesign.hidden=!cfg.cityPlan||fields.type.value!=='house';
   const o=shape();
   q('piece-title').textContent=o.label;
   q('piece-style-row').hidden=o.type!=='character';
@@ -827,15 +863,15 @@ function scenePanel(studio,section,cfg){
    el.value=o[name]??(type==='model'?'robot':'');inputs[name]=el;label.append(el);fields.append(label);return label;
   }
   field('label','Nombre','text');field('color','Color','color');field('type','Molde','kind');
-  const avatar=field('avatarStyle','Modelo del personaje','model'),carDesign=carDesignPanel(o);
-  avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';carDesign.hidden=inputs.type.value!=='car';};
+  const avatar=field('avatarStyle','Modelo del personaje','model'),carDesign=carDesignPanel(o),urbanDesign=cityStylePanel(o,cfg.cityPlan);
+  avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';carDesign.hidden=inputs.type.value!=='car';urbanDesign.hidden=!cfg.cityPlan||inputs.type.value!=='house';};
   field('size','Tamaño base','number',.4,4);field('height','Altura base','number',.5,5);
   const transforms=document.createElement('div');transforms.className='k3d-transform-fields';transforms.innerHTML=pieceTransformInputs(o);
   const actions=document.createElement('div');actions.className='k3d-command';
   actions.append(btn('Aplicar cambios',()=>{
    if(![...Object.values(inputs),...transforms.querySelectorAll('input')].every(input=>input.reportValidity()))return;
    const patch=Object.fromEntries(Object.entries(inputs).map(([key,el])=>[key,el.type==='number'?el.valueAsNumber:el.value]));
-   move({...patch,...readPieceTransform(transforms,o),appearance:readCarDesign(carDesign),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
+   move({...patch,...readPieceTransform(transforms,o),appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
   }),btn('Escala uniforme desde X',()=>{
    const x=transforms.querySelector('[data-k3d-transform=sx]');if(!x.reportValidity())return;
    const v=x.valueAsNumber;
@@ -853,7 +889,24 @@ function scenePanel(studio,section,cfg){
   if(['crystal','character','drone'].includes(o.type)){
    const note=document.createElement('small');note.textContent='La altura, rotación y escala cambian cómo se ve. En el juego, la interacción sigue tomando X y Z.';form.append(note);
   }
-  form.append(carDesign,transforms,actions);
+  form.append(carDesign,urbanDesign,transforms,actions);
+  if(cfg.cityPlan&&o.type==='road'){
+   const roads=atZone(cfg,zone).filter(p=>p.type==='road'),graph=Studio3D.cityGraph(roads),current=graph.byId.get(o.id);
+   if(current){
+    const nextStreet=document.createElement('fieldset');nextStreet.className='k3d-transform-group';
+    const legend=document.createElement('legend');legend.textContent='Extender calle';nextStreet.append(legend);
+    const row=document.createElement('div');row.className='k3d-command';
+    for(const [label,dx,dz] of [['Oeste',-3,0],['Este',3,0],['Norte',0,-3],['Sur',0,3]]){
+     const x=current.x+dx,z=current.z+dz,b=btn(label,()=>{
+      const added={...o,id:unique(),x,z,transform:undefined,zone,label:'Tramo de calle'};
+      update({...cfg,objects:[...cfg.objects,added]},added.id,'✓ Calle conectada. Probá el tráfico.');
+     });
+     b.disabled=local.length>=MAX||x< -9||x>9||z< -12||z>12||local.some(other=>Math.hypot(x-other.x,z-other.z)<(other.type==='road'?.2:other.size*.50+.74));
+     row.append(b);
+    }
+    nextStreet.append(row);form.append(nextStreet);
+   }
+  }
   form.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();actions.firstElementChild.click();}};
  }
  function move(patch,msg){
@@ -1069,6 +1122,7 @@ function builder(studio,el,cfg){
  timerNote.textContent=cfg.untimed===true?'El objetivo y las vidas siguen activos.':lowerBound>cfg.seconds?'La salida queda demasiado lejos para el tiempo actual, incluso yendo en línea recta. Activá esta opción o ajustá el recorrido.':'Opcional para recorridos largos. No cambia las vidas ni el objetivo.';
  const result=document.createElement('p');result.setAttribute('role','status');timer.append(label,timerNote,result);
  section.querySelector('#k3d-zone-slot').after(timer);
+ if(cfg.cityPlan)timer.hidden=true;
  toggle.onchange=async()=>{
   toggle.disabled=true;
   try{await commitScene(studio,{...read(cfg,studio),untimed:toggle.checked},null,true);}
@@ -1101,8 +1155,10 @@ function builder(studio,el,cfg){
    (keys.length?'Ajusta: '+keys.map(k=>labels[k]).join(', ')+'. ':'')+
    (p.category==='vehiculo'||p.category==='prop'?'Decorativo: no se conduce ni activa acciones.':'Los objetos que ya tenés se conservan.');
  }
- const check=validate(cfg);
- query('diagnostico').replaceChildren(...[cfg.objects.length+' objetos en '+zonesOf(cfg).length+' zona'+(cfg.zones.length?'s':'')+' · '+check.crystals+' cristales',...(check.warnings.length?check.warnings:['Sin alertas básicas. Probá con las flechas y llegá al portal.'])].map(text=>{
+ const check=cfg.cityPlan?null:validate(cfg),roads=cfg.cityPlan?atZone(cfg,activeZone(studio,cfg)).filter(o=>o.type==='road'):null;
+ const graph=roads?Studio3D.cityGraph(roads):null;
+ const advice=graph?[graph.edges+' conexiones en este distrito. Para unir dos calles, usá X/Z en múltiplos de 3 y dejá tres unidades entre ellas. Mantené Y en 0 y no inclines la calle.',...(graph.nodes.length<roads.length?['Hay '+(roads.length-graph.nodes.length)+' tramos superpuestos, elevados o fuera de la cuadrícula. No tienen tráfico.']:[])]:[cfg.objects.length+' objetos en '+zonesOf(cfg).length+' zona'+(cfg.zones.length?'s':'')+' · '+check.crystals+' cristales',...(check.warnings.length?check.warnings:['Sin alertas básicas. Probá con las flechas y llegá al portal.'])];
+ query('diagnostico').replaceChildren(...advice.map(text=>{
   const p=document.createElement('p');p.textContent=text;return p;
  }));
  if(studio.builderNotice){say(studio.builderNotice);studio.builderNotice='';}

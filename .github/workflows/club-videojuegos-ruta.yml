@@ -15,6 +15,8 @@ on:
       - 'tests/club-mundo-inspector-derecha-browser.test.cjs'
       - 'tests/club-mundo-transform-xyz-browser.test.cjs'
       - 'tests/studio-3d-transform-xyz.test.cjs'
+      - 'tests/club-ciudad-mirador-browser.test.cjs'
+      - 'tests/studio-3d-ciudad.test.cjs'
       - 'tests/club-manipuladores-3d-browser.test.cjs'
       - 'club/club-studio-layout.css'
       - 'js/club-studio-layout.js'
@@ -38,10 +40,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: node --test tests/club-lab-portal.test.cjs tests/club-videojuegos-ruta.test.cjs tests/club-web-sin-instalar.test.cjs tests/studio-3d-transform-xyz.test.cjs
+      - run: node --test tests/club-lab-portal.test.cjs tests/club-videojuegos-ruta.test.cjs tests/club-web-sin-instalar.test.cjs tests/studio-3d-transform-xyz.test.cjs tests/studio-3d-ciudad.test.cjs
       - run: npm install --prefix "$RUNNER_TEMP/club-browser" --ignore-scripts playwright-core@1.56.1
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" node tests/club-videojuegos-ruta-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-escenas-visuales-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-mundo-inspector-derecha-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-mundo-transform-xyz-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-manipuladores-3d-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-ciudad-mirador-browser.test.cjs
