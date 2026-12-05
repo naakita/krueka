@@ -282,7 +282,14 @@ const StudioIA={__loaded:true,
     panel.querySelector('#ks-refresh').onclick=()=>this.playCurrent();
     panel.querySelectorAll('[data-world-action]').forEach(button=>button.onclick=()=>{
      const frame=panel.querySelector('#ks-frame'),revision=frame?.dataset.worldRevision;
-     if(revision&&!frame.classList.contains('off'))frame.contentWindow?.postMessage({type:'krueka-world-action',revision,action:button.dataset.worldAction},'*');
+     if(!revision||frame.classList.contains('off'))return;
+     // A last edit may already be replacing this iframe. Play the latest scene,
+     // instead of losing the click when the old preview disappears.
+     const loading=previewTransition?.frame===frame&&(previewTransition.pending||previewTransition.active);
+     if(button.dataset.worldAction==='mode'&&button.textContent.includes('Jugar')&&loading?.project===this.projectId){
+      loading.play=true;return;
+     }
+     frame.contentWindow?.postMessage({type:'krueka-world-action',revision,action:button.dataset.worldAction},'*');
     });
     panel.querySelector('#ks-code-btn').onclick=()=>this.toggleCode();
     panel.querySelector('#ks-projects').onclick=()=>this.showProjects();
