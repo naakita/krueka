@@ -1,0 +1,208 @@
+{
+  "source": {
+    "title": "Creación de modelos 3D para entornos virtuales · Capacítate para el empleo",
+    "url": "https://capacitateparaelempleo.org/cursos/view/100071"
+  },
+  "scope": "Recordatorios didácticos originales de Krueka, basados en las fichas públicas de cada video. No son transcripciones ni sustituyen los videos. Se omitieron los tres videos de instalación porque el curso de Krueka funciona en el navegador.",
+  "levels": [
+    {
+      "id": "arranque",
+      "title": "Nivel 1 · Prepará y guardá",
+      "notes": [
+        {
+          "id": "seguridad",
+          "title": "Una mesa y una pantalla cómodas",
+          "reminder": "Dejá libre el área de trabajo y acomodá pantalla y manos antes de empezar. Si un cable está suelto, avisá al profe."
+        },
+        {
+          "id": "equipo",
+          "title": "Comprobá que el equipo responde",
+          "reminder": "Abrí una pieza liviana, girala y probá guardar una copia; anotá qué paso falla antes de culpar al modelo."
+        },
+        {
+          "id": "proyecto",
+          "title": "Cada proyecto tiene sus propias piezas",
+          "reminder": "Usá un nombre reconocible y separá la escena de prueba de tu creación. Reabrí el proyecto para confirmar el guardado."
+        }
+      ]
+    },
+    {
+      "id": "malla",
+      "title": "Nivel 2 · Construí y editá formas",
+      "notes": [
+        {
+          "id": "atajos",
+          "title": "Atajos para tareas que repetís",
+          "reminder": "Identificá primero la herramienta; después practicá un atajo que haga lo mismo sin quitarte el control."
+        },
+        {
+          "id": "navegacion",
+          "title": "La cámara no mueve la pieza",
+          "reminder": "Girar, acercar y desplazar la vista cambia lo que observás, no la posición real del modelo."
+        },
+        {
+          "id": "forma",
+          "title": "Una forma simple como punto de partida",
+          "reminder": "Elegí la figura que más se parece a la base que necesitás; la personalizás después."
+        },
+        {
+          "id": "primitiva",
+          "title": "Ajustá las proporciones iniciales",
+          "reminder": "Compará cómo cambia la silueta si aumentás el ancho, la altura o la profundidad de una forma base."
+        },
+        {
+          "id": "superficie",
+          "title": "Dale forma a una superficie",
+          "reminder": "Seleccioná solo la parte plana que querés cambiar; después mirá desde otro lado qué quedó unido a ella."
+        },
+        {
+          "id": "arista",
+          "title": "El borde une dos puntos",
+          "reminder": "Al mover una arista, se acomodan las caras vecinas. Compará el efecto antes de mover el objeto entero."
+        },
+        {
+          "id": "vertice",
+          "title": "Una punta cambia solo una zona",
+          "reminder": "Cambiar un vértice deforma las caras que lo comparten; conviene mirar la silueta desde dos direcciones."
+        },
+        {
+          "id": "extrusion",
+          "title": "Una cara puede crecer hacia afuera",
+          "reminder": "La extrusión desplaza una cara y crea las paredes que unen su borde original con su posición nueva."
+        },
+        {
+          "id": "subdivision",
+          "title": "Dividí donde precises más control",
+          "reminder": "Agregá partes en la zona que vas a editar; llenar toda la pieza de divisiones no mejora por sí solo la forma."
+        },
+        {
+          "id": "extrusion-escala",
+          "title": "Altura y ancho son decisiones distintas",
+          "reminder": "Extruir crea un tramo; escalar su extremo permite estrecharlo o ensancharlo sin bajar el tramo."
+        },
+        {
+          "id": "editar-borde",
+          "title": "Controlá la silueta moviendo un borde",
+          "reminder": "Desplazá una arista y observá cuánto cambia el perfil y qué caras se arrastran con ella."
+        },
+        {
+          "id": "mas-aristas",
+          "title": "Un borde adicional permite un detalle local",
+          "reminder": "Agregar una arista de control ayuda a que un cambio se quede cerca de la zona que querés editar."
+        },
+        {
+          "id": "bisel",
+          "title": "Un bisel suaviza una arista dura",
+          "reminder": "Reemplazá la esquina por una banda inclinada y compará cómo se ve sin perder la forma general."
+        },
+        {
+          "id": "editar-vertice",
+          "title": "Afiná una esquina sin rehacer la pieza",
+          "reminder": "Mové un punto, revisá las superficies vecinas y deshacé si se cruzan o se deforman más de lo buscado."
+        },
+        {
+          "id": "editar-cara",
+          "title": "Elegí qué cara se modifica",
+          "reminder": "Editá solo la cara útil para tu idea y compará con una copia intacta, desde varios ángulos."
+        },
+        {
+          "id": "normales",
+          "title": "Cada cara tiene un lado al que mira",
+          "reminder": "Su normal marca hacia afuera o hacia adentro; invertirla cambia la orientación, no rellena ni agrega una cara."
+        },
+        {
+          "id": "hueco",
+          "title": "Cerrá solo la abertura que sobra",
+          "reminder": "Un borde abierto puede taparse con una cara nueva; no cierres una abertura que forma parte del diseño."
+        },
+        {
+          "id": "extruir-borde",
+          "title": "Extendé un borde abierto",
+          "reminder": "Prolongar una arista abierta añade una franja conectada al contorno, en vez de estirar todo el objeto."
+        },
+        {
+          "id": "unir",
+          "title": "Uní piezas o caras según el propósito",
+          "reminder": "Combinar piezas para moverlas juntas no borra por sí solo la unión; combinar caras es un cambio de la superficie."
+        },
+        {
+          "id": "espejo",
+          "title": "Repetí con un eje de simetría",
+          "reminder": "Usá un centro común y verificá si el lado opuesto quedó a la misma distancia. Después podés romper la simetría a propósito."
+        }
+      ]
+    },
+    {
+      "id": "relaciones",
+      "title": "Nivel 3 · Relacioná objetos y transformaciones",
+      "notes": [
+        {
+          "id": "aim",
+          "title": "Apuntá en tres dimensiones",
+          "reminder": "Orientá una pieza hacia una referencia y comprobá que su centro no se movió al cambiar la meta."
+        },
+        {
+          "id": "look-at",
+          "title": "La mirada sigue al objetivo",
+          "reminder": "El objeto puede girar hacia la meta sin acercarse; un eje mal elegido hace que apunte con el lado incorrecto."
+        },
+        {
+          "id": "parent",
+          "title": "Una base puede arrastrar otra pieza",
+          "reminder": "Probá que la pieza asociada siga el desplazamiento y giro, conservando su separación de la base."
+        },
+        {
+          "id": "position",
+          "title": "Seguí la posición sin copiar el giro",
+          "reminder": "Cambiá las coordenadas del objeto guía y observá si el seguidor se traslada sin cambiar su orientación."
+        },
+        {
+          "id": "rotation",
+          "title": "Copiá el giro sin trasladarte",
+          "reminder": "Hacé que el seguidor gire con la guía mientras su punto de apoyo permanece donde estaba."
+        },
+        {
+          "id": "scale",
+          "title": "La escala cambia tamaño, no distancia",
+          "reminder": "Aumentá o reducí el tamaño y verificá que no se confunda con mover la pieza hacia la cámara."
+        }
+      ]
+    },
+    {
+      "id": "entorno",
+      "title": "Nivel 4 · Armá un entorno y compartilo",
+      "notes": [
+        {
+          "id": "relieve",
+          "title": "El terreno define el recorrido",
+          "reminder": "Levantá el suelo en unos sectores y bajalo o alisalo en otros; revisá que el camino principal se entienda."
+        },
+        {
+          "id": "recursos",
+          "title": "Traé recursos con un propósito",
+          "reminder": "Usá piezas reutilizables donde tengan sentido, y revisá origen, tamaño y posición antes de llenar la escena."
+        },
+        {
+          "id": "arbol",
+          "title": "La forma del árbol empieza en tronco y ramas",
+          "reminder": "Armá primero el tronco y las ramas que dan dirección; después completá la silueta con la copa."
+        },
+        {
+          "id": "hojas",
+          "title": "La copa y el acabado se deciden por separado",
+          "reminder": "Variá el volumen y apariencia de las hojas; cambiar el material no mueve ni remodela la copa por sí solo."
+        },
+        {
+          "id": "viento",
+          "title": "El movimiento depende del recurso",
+          "reminder": "Compará la vegetación con y sin viento. No todos los modelos o archivos conservan ese comportamiento al exportar."
+        },
+        {
+          "id": "exportar",
+          "title": "Probá la copia en el destino",
+          "reminder": "Identificá el formato que acepta el otro programa e importá una copia; verificá qué datos viajaron de verdad."
+        }
+      ]
+    }
+  ]
+}

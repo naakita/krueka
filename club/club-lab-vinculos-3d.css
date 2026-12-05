@@ -1,0 +1,35 @@
+:root{color-scheme:dark;--bg:#091626;--panel:#11243a;--ink:#eef7ff;--muted:#bdd1e6;--line:#33506e;--mint:#72e7b7;--violet:#d7b1ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{width:min(100% - 2rem,1160px);margin:1.3rem auto 3rem}
+header{margin:1.25rem 0 1.45rem}
+.brand{font-size:.76rem;letter-spacing:.18em;font-weight:800;color:var(--mint)}
+h1{font-size:clamp(1.75rem,4vw,3rem);line-height:1.05;margin:.4rem 0}
+h2{font-size:1.19rem;margin:0 0 .62rem}
+p{margin:.48rem 0;color:var(--muted)}
+.home{color:var(--mint);font-weight:700;display:inline-block;padding:.45rem 0}
+.layout{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);gap:1rem;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:.8rem;padding:1rem;min-width:0}
+.visual{position:sticky;top:1rem}
+.controls label,.controls legend{font-weight:680}
+select,button{font:inherit;color:var(--ink);background:#102137;border:1px solid #57799c;border-radius:.48rem;padding:.54rem .65rem;min-height:44px}
+select{display:block;width:100%;margin:.27rem 0 .6rem}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+fieldset{border:1px solid var(--line);border-radius:.6rem;padding:.7rem .7rem .36rem;margin:1rem 0;min-width:0}
+legend{padding:0 .35rem}
+.range{display:flex;justify-content:space-between;gap:.55rem;align-items:baseline;margin-top:.1rem;font-size:.93rem}
+output{color:var(--violet);font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{display:block;width:100%;height:27px;margin:0 0 .44rem;accent-color:var(--violet)}
+svg{display:block;width:100%;height:auto;background:#0a192a;border-radius:.55rem}
+svg text{font-family:system-ui,sans-serif;font-size:17px;font-weight:800}
+.results{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0 0}
+.results div{flex:1 1 126px;background:#0a192a;border-radius:.45rem;padding:.52rem .64rem}
+dt{color:var(--muted);font-size:.83rem}
+dd{color:var(--mint);font-weight:750;font-variant-numeric:tabular-nums;margin:.05rem 0 0}
+.hint{font-size:.95rem;min-height:2.4em;color:#ccdef0}
+.challenge{margin-top:1rem}
+ol{padding-inline-start:1.4em}
+li{margin:.48rem 0}
+@media(max-width:750px){.layout{grid-template-columns:1fr}.visual{position:static}}
+@media(max-width:360px){main{width:calc(100% - 1rem)}.card{padding:.75rem}fieldset{padding:.55rem .48rem .25rem}}

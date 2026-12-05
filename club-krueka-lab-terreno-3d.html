@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laboratorio de terreno 3D · Krueka</title>
+<link rel="stylesheet" href="club/club-lab-terreno-3d.css?v=1">
+<script src="js/club-lab-terreno-3d.js?v=1" defer></script>
+</head>
+<body>
+<main>
+<header><a href="club-krueka.html#studio-code">← Volver al Club Krueka</a><div class="tag">LABORATORIO · MODELADO 3D</div>
+<h1>Construí un terreno</h1>
+<p>Levantá una colina, dejá una zona plana y plantá árboles. Compará el relieve desde otra vista.</p></header>
+<div class="layout">
+<section class="panel controls" aria-labelledby="tools">
+<h2 id="tools">1. Elegí qué cambiar</h2>
+<label for="tool">Herramienta</label>
+<select id="tool"><option value="raise">Subir terreno</option><option value="lower">Bajar terreno</option><option value="smooth">Suavizar con los vecinos</option><option value="flatten">Aplanar al nivel inicial</option><option value="tree">Plantar o quitar un árbol</option></select>
+<label for="leaf">Material de copa de los árboles nuevos</label>
+<select id="leaf"><option value="green">Hoja verde</option><option value="gold">Hoja dorada</option><option value="pine">Hoja de pino</option></select>
+<h2 id="map-title">2. Tocá una casilla del mapa</h2>
+<p id="grid-help">Usá las flechas para recorrerlo y Enter o Espacio para editar. La altura inicial es 2.</p>
+<div id="grid" class="grid" role="group" aria-labelledby="map-title" aria-describedby="grid-help"></div>
+<p id="status" role="status"></p>
+<button type="button" id="undo" disabled>Deshacer</button>
+<button type="button" id="reset">Restablecer práctica</button>
+</section>
+<section class="panel preview" aria-labelledby="view-title">
+<h2 id="view-title">3. Revisá la vista 3D</h2>
+<canvas id="scene" width="800" height="540" role="img" aria-label="Vista isométrica interactiva del terreno"></canvas>
+<div class="row"><button type="button" id="orbit">Girar vista</button><label for="wind">Viento en las copas</label>
+<select id="wind"><option value="0">Sin viento</option><option value="1">Suave</option><option value="2">Fuerte</option></select></div>
+<p class="hint">El viento anima las copas en esta vista. No cambia la altura del suelo o la geometría exportada.</p>
+</section></div>
+<section class="panel save">
+<h2>Guardá tu terreno</h2>
+<div class="row"><button type="button" id="save">Descargar terreno JSON</button><button type="button" id="obj">Exportar malla del suelo OBJ</button>
+<label for="load">Reabrir terreno JSON</label><input type="file" id="load" accept=".json,application/json"></div>
+<p>El JSON conserva el terreno, la vegetación y el ajuste de viento de este laboratorio. El OBJ contiene la geometría del suelo, sin árboles ni color. Esta versión no importa el terreno automáticamente a Mundo 3D.</p>
+</section>
+</main>
+</body></html>

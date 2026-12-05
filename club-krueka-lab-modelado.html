@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es-PY">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'">
+  <title>Laboratorio de mallas · Club Krueka</title>
+  <link rel="stylesheet" href="club/club-lab-modelado.css?v=2">
+  <script defer src="js/club-lab-modelado.js?v=2"></script>
+</head>
+<body>
+  <main>
+    <nav aria-label="Navegación"><a href="club-krueka.html#studio-code">← Volver a los cursos de Krueka</a></nav>
+    <header>
+      <p class="kml-kicker">KRUEKA / DISEÑO 3D / LABORATORIO</p>
+      <h1>De una cara a una forma</h1>
+      <p>Probá cómo cambia una malla real al agregar altura, cambiar ancho, dividir caras o revisar sus bordes.</p>
+    </header>
+    <div class="kml-layout">
+      <section class="kml-panel kml-viewport" aria-labelledby="view-title">
+        <h2 id="view-title">Vista 3D</h2>
+        <div class="kml-stage">
+          <svg id="mesh-view" viewBox="0 0 480 340" role="img" aria-label="Vista de la malla 3D desde arriba y un costado">
+            <title>Vista de la malla</title>
+            <g id="mesh-ground" aria-hidden="true"></g>
+            <g id="mesh-faces" aria-hidden="true"></g>
+            <g id="mesh-points" aria-hidden="true"></g>
+          </svg>
+          <span id="selection-tag" class="kml-tag">Sin selección</span>
+        </div>
+        <div class="kml-row" role="group" aria-label="Girar la vista">
+          <button type="button" id="turnLeft">↶ Izquierda</button>
+          <button type="button" id="turnRight">Derecha ↷</button>
+          <button type="button" id="turnUp">Ver desde arriba</button>
+          <button type="button" id="turnDown">Ver de costado</button>
+        </div>
+        <dl class="kml-stats" aria-label="Cantidad de elementos en la malla">
+          <div><dt>Vértices</dt><dd id="vertexTotal">8</dd></div>
+          <div><dt>Aristas</dt><dd id="edgeTotal">12</dd></div>
+          <div><dt>Caras</dt><dd id="faceTotal">6</dd></div>
+          <div><dt>Aristas libres</dt><dd id="boundaryTotal">0</dd></div>
+        </dl>
+      </section>
+      <section class="kml-panel" aria-labelledby="tools-title">
+        <h2 id="tools-title">Herramientas</h2>
+        <fieldset>
+          <legend>1. Prepará la figura</legend>
+          <label for="primitive">Figura inicial</label>
+          <select id="primitive">
+            <option value="4">Prisma de base cuadrada</option>
+            <option value="3">Prisma triangular</option>
+            <option value="6">Prisma hexagonal</option>
+          </select>
+          <label for="inspect">Qué mostrar</label>
+          <select id="inspect">
+            <option value="faces">Caras · superficies</option>
+            <option value="edges">Aristas · líneas de unión</option>
+            <option value="vertices">Vértices · puntos de unión</option>
+          </select>
+        </fieldset>
+        <fieldset>
+          <legend>2. Cambiá la malla</legend>
+          <p class="kml-hint">Seleccioná la tapa con el botón o tocándola en la vista.</p>
+          <button type="button" id="select-cap" aria-pressed="false">Seleccionar tapa</button>
+          <div class="kml-row">
+            <button class="kml-main" type="button" id="extrude">Extruir +0,5</button>
+            <button type="button" id="scaleIn">Angostar</button>
+            <button type="button" id="scaleOut">Ensanchar</button>
+            <button type="button" id="divide">Dividir en triángulos</button>
+            <button type="button" id="bevel">Bisel arriba</button>
+          </div>
+          <div class="kml-row" role="group" aria-label="Revisar la superficie">
+            <button type="button" id="hole">Abrir hueco</button>
+            <button type="button" id="flip">Invertir normal</button>
+          </div>
+          <details>
+            <summary>Editar un punto o borde de arriba</summary>
+            <label for="local-target">Parte de la tapa</label>
+            <select id="local-target"></select>
+            <div class="kml-row">
+              <button type="button" id="cornerIn">Acercar al centro</button>
+              <button type="button" id="cornerOut">Alejar del centro</button>
+            </div>
+          </details>
+          <p id="mesh-status" class="kml-status" role="status">Elegí la tapa para empezar.</p>
+        </fieldset>
+        <fieldset>
+          <legend>3. Revisá o llevate una copia</legend>
+          <div class="kml-row">
+            <button type="button" id="undo">Deshacer</button>
+            <button type="button" id="reset">Restablecer figura</button>
+            <button type="button" id="download">Descargar OBJ</button>
+          </div>
+          <p class="kml-hint">OBJ exporta la geometría, sin colores ni materiales. No reemplaza el formato de proyectos de Krueka.</p>
+        </fieldset>
+      </section>
+    </div>
+    <section class="kml-panel kml-task" aria-labelledby="task-title">
+      <h2 id="task-title">Probá y explicá</h2>
+      <ol>
+        <li>Con el prisma cuadrado, pasá de Caras a Vértices. Señalá qué cuentan 6 y 8.</li>
+        <li>Seleccioná la tapa y extruí una vez. Deberían aparecer cuatro caras laterales nuevas.</li>
+        <li>Angostá la tapa y girá la vista: cambió la silueta sin cambiar la cantidad de caras.</li>
+        <li>Dividí la tapa, compará los números y deshacé. ¿Qué cambió aunque la silueta siguiera igual?</li>
+        <li>Hacé un bisel arriba para suavizar el borde. Elegí un vértice o arista de la tapa y movelo hacia el centro; compará con un cambio de escala de toda la tapa.</li>
+      </ol>
+      <h2 id="repair-title">Arreglá la superficie</h2>
+      <ol aria-labelledby="repair-title">
+        <li>Abrí y cerrá el hueco: vas a ver aristas libres cuando falta una cara. Al cerrarlo deben volver a cero.</li>
+        <li>Invertí la normal de la tapa. Mirá por qué deja de verse desde arriba aunque el contador de caras no baje. Restaurá su orientación antes de descargar.</li>
+      </ol>
+      <p>Las reparaciones de este laboratorio trabajan la tapa de un prisma. No hace falta instalar nada para practicar. Podés desplazar vértices y aristas de la tapa hacia dentro y fuera, pero no editarlos libremente en todos los ejes.</p>
+    </section>
+  </main>
+</body>
+</html>
