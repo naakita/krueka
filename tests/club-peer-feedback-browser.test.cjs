@@ -81,6 +81,7 @@ window.XMLHttpRequest=function(){
   assert.equal(await page.locator('#ck-gallery-cards').getByText('fixture-two').count(),0,'No aparece la identidad');
   await play('El puente de prueba').click();
   await frame.getByRole('button',{name:'Avanzar'}).click();
+  await frame.locator('#result').getByText('Llegaste a la otra orilla',{exact:true}).waitFor();
   assert.equal(await frame.locator('#result').innerText(),'Llegaste a la otra orilla');
   assert.equal(await frame.locator('body').getAttribute('data-isolated'),'yes');
   assert.equal(await page.locator('#ck-viewer-frame').getAttribute('sandbox'),'allow-scripts');
