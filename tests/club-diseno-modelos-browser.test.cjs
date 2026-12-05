@@ -31,6 +31,7 @@ const server=http.createServer((req,res)=>{
   await card.click();
   const picker=page.getByRole('dialog',{name:'Diseño 3D'});
   assert.equal(await picker.locator('[data-design-template]').count(),5);
+  assert.equal(await picker.locator('[data-design-starter]').count(),2);
   await picker.locator('[data-design-template=guardian]').click();
   const editor=page.locator('#kd-editor'),grid=editor.locator('#kd-grid'),read=()=>page.evaluate(()=>JSON.parse(StudioIA.files['modelo-3d.json']));
   await editor.waitFor();
@@ -53,7 +54,7 @@ const server=http.createServer((req,res)=>{
   assert.match(await panel.innerText(),/no importa esqueletos ni anima tu pieza/);
   assert.equal(await guide.getByRole('link',{name:/Universidad Americana/}).getAttribute('href'),'https://tufuturo.americana.edu.py/online/licendisenoanimacion.html');
   assert.match(await guide.innerText(),/sin aval ni afiliación institucional/);
-  for(const [i,to] of [[0,'[data-kd-color="0"]'],[1,'#kd-mirror'],[2,'#kd-turn'],[3,'#kd-use']]){
+  for(const [i,to] of [[0,'[data-kd-brush="cell"]'],[1,'#kd-mirror'],[2,'#kd-turn'],[3,'#kd-use']]){
    if(i)await guide.locator('summary').click();
    await lessons.nth(i).click();await panel.locator('[data-kd-jump]').click();
    assert.equal(await guide.getAttribute('open'),null,'el acceso cierra la guía para dejar espacio');
@@ -87,6 +88,10 @@ const server=http.createServer((req,res)=>{
   assert.ok(grown.bloques.some(b=>b.x===7&&b.y===0&&b.z===3&&b.color==='#46a171'),'bloque previo arriba no se reemplaza');
   const perspective=await editor.locator('#kd-preview').innerHTML();
   await editor.getByRole('button',{name:/Girar vista/}).click();assert.notEqual(await editor.locator('#kd-preview').innerHTML(),perspective);
+  const turned=await editor.locator('#kd-preview').innerHTML();
+  await editor.getByRole('button',{name:'Cambiar luz'}).click();
+  assert.notEqual(await editor.locator('#kd-preview').innerHTML(),turned);
+  assert.deepEqual(await read(),grown,'la luz cambia la vista, no el diseño');
   const model=await read();
   await editor.getByRole('button',{name:'Guardar diseño'}).click();await editor.getByText('Diseño guardado en Krueka.').waitFor();
   const downloadPromise=page.waitForEvent('download');await editor.getByRole('button',{name:'Descargar diseño JSON'}).click();
@@ -152,7 +157,48 @@ const server=http.createServer((req,res)=>{
   await lessons.nth(3).click();await panel.locator('[data-kd-jump]').click();
   await panel.getByRole('status').getByText(/agregá al menos un bloque/).waitFor();
   assert.equal(await editor.locator('#kd-use').isDisabled(),true);
+  await guide.locator('summary').click();
+  // Real controls on a blank canvas: ghost preview, stamp, grow a volume, erase.
+  const shapes=editor.getByRole('group',{name:'Formas',exact:true});
+  await shapes.getByRole('button',{name:'Disco'}).click();
+  await grid.locator('[data-kd-cell="27"]').hover();
+  assert.equal(await grid.locator('[data-kd-stamp]').count(),21);
+  assert.equal((await read()).bloques.length,0,'resaltar no pinta');
+  await grid.locator('[data-kd-cell="27"]').click();
+  assert.equal((await read()).bloques.length,21);
+  await editor.getByRole('button',{name:'Copiar capa arriba'}).click();
+  const disk=await read();assert.equal(disk.bloques.filter(b=>b.z===1).length,21);
+  await editor.getByRole('button',{name:'Borrar',exact:true}).click();
+  await grid.locator('[data-kd-cell="27"]').click();
+  assert.equal((await read()).bloques.filter(b=>b.z===1).length,0);
+  assert.deepEqual((await read()).bloques,disk.bloques.filter(b=>b.z===0),'el borrado solo se aplica a la capa seleccionada');
+  await editor.getByRole('button',{name:'Pintar',exact:true}).click();
+  await shapes.getByRole('button',{name:'Cuadrado'}).click();
+  await editor.getByRole('button',{name:'Simetría X'}).click();
+  await grid.locator('[data-kd-cell="0"]').focus();
+  await page.keyboard.press('Enter');
+  await editor.locator('#kd-status').getByText(/El borde recortó la forma/).waitFor();
+  assert.equal((await read()).bloques.filter(b=>b.z===1).length,8,'cuadrado recortado y reflejado');
+  await editor.getByRole('button',{name:'Simetría X'}).click();
+  await shapes.getByRole('button',{name:'Barra'}).click();
+  await grid.locator('[data-kd-cell="27"]').click();
+  const free=await read(),freeId=await page.evaluate(()=>StudioIA.projectId);
+  assert.equal(free.bloques.filter(b=>b.z===1&&b.y===3).length,3);
+  await editor.getByRole('button',{name:'Guardar diseño'}).click();
+  await editor.getByText('Diseño guardado en Krueka.').waitFor();
+  await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
+  await page.locator('#ks-projects').click();await page.locator('[data-project="'+freeId+'"]').click();
+  await editor.waitFor();assert.deepEqual(await read(),free,'los sellos guardados reabren como bloques editables');
+  for(const [which,title] of [['cofre','Cofre'],['robot','Robot']]){
+   await page.getByRole('button',{name:/Nuevo proyecto/}).click();
+   await home.getByRole('button',{name:'Diseñar',exact:true}).click();await card.click();
+   await picker.locator('[data-design-starter="'+which+'"]').click();await editor.waitFor();
+   const preset=await read();assert.equal(preset.titulo,title);assert.ok(preset.bloques.length>10);
+   await editor.getByRole('button',{name:'Coral',exact:true}).click();
+   await grid.locator('[data-kd-cell="0"]').click();
+   assert.ok((await read()).bloques.some(b=>b.x===0&&b.y===0&&b.z===0&&b.color==='#e56458'));
+  }
   assert.deepEqual(errors,[]);
-  console.log('PASS · Guía con seis clases, navegación, modelo vacío y controles reales; moldes, JSON, transferencia, colisión, regla y original intacto.');
+  console.log('PASS · Guía con seis clases, formas desde cero, plantillas Cofre/Robot, luz, guardado, JSON, transferencia, colisión y original intacto.');
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1});
