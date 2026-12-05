@@ -1,0 +1,608 @@
+{
+  "id": "modelado-3d-completo",
+  "title": "De la primera forma a un mundo 3D",
+  "source": {
+    "title": "Creación de modelos 3D para entornos virtuales · Capacítate para el empleo",
+    "url": "https://capacitateparaelempleo.org/cursos/view/100071"
+  },
+  "levels": [
+    {
+      "id": "arranque",
+      "title": "Nivel 1 · Prepará y guardá",
+      "lessons": [
+        {
+          "id": "01",
+          "title": "Prepará el lugar y comprobá el equipo",
+          "minutes": 60,
+          "summary": "Antes de modelar, comprobá que podés leer, mover la vista y guardar sin perder lo hecho. Así distinguís un problema del equipo de uno del diseño.",
+          "topics": [
+            "Cuidado del espacio de trabajo",
+            "Preparación del equipo",
+            "Prueba de apertura, fluidez y guardado"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Navegador del Club",
+            "Diseño 3D → Desde cero",
+            "Girar vista",
+            "Guardar diseño",
+            "Mis proyectos"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Ordená el espacio. Dejá despejados el mouse y el teclado, acomodá la pantalla y avisá al profe si hay un cable flojo."
+            },
+            {
+              "minutes": 25,
+              "text": "Abrí Diseño 3D → Desde cero. Poné dos bloques separados, girá la vista y borrá uno. Si el navegador tarda o no responde, anotá en qué paso pasó."
+            },
+            {
+              "minutes": 15,
+              "text": "Poné un nombre inventado y guardá. Salí al listado Mis proyectos y abrí de nuevo la pieza. Si es una PC compartida, no uses la sesión de otra persona."
+            },
+            {
+              "minutes": 10,
+              "text": "Compará lo reabierto con lo que recordabas y explicá qué probarías primero si el editor carga pero no responde."
+            }
+          ],
+          "check": "Se ve la pieza con su nombre después de reabrirla, o tenés anotado el paso exacto donde la PC no respondió."
+        },
+        {
+          "id": "02",
+          "title": "Separá escenas, piezas y copias",
+          "minutes": 60,
+          "summary": "Un proyecto reúne lo que creaste. Una copia te deja probar cambios sin alterar el modelo de partida. El taller de diseño y la escena de juego cumplen funciones distintas.",
+          "topics": [
+            "Abrir el taller en el navegador",
+            "Crear y nombrar proyectos",
+            "Proyecto, escena y archivos",
+            "Copias de trabajo"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Diseño 3D → Desde cero",
+            "Mis proyectos",
+            "Guardar diseño",
+            "Usar en un videojuego"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Distinguí un diseño suelto de una escena donde pueden aparecer varios diseños."
+            },
+            {
+              "minutes": 20,
+              "text": "Creá dos diseños con nombres inventados distintos. Poné una forma en uno y dos en el otro; comprobá que no son la misma copia."
+            },
+            {
+              "minutes": 20,
+              "text": "Llevá una copia de uno de los diseños a un Mundo 3D de prueba. Mové la pieza y volvé a Mis proyectos para comparar el original."
+            },
+            {
+              "minutes": 10,
+              "text": "Reabrí ambos diseños y explicá qué se conserva en la pieza y qué pertenece a la escena."
+            }
+          ],
+          "check": "Podés recuperar los dos diseños y mostrar que mover una copia en una escena no cambió su original."
+        }
+      ]
+    },
+    {
+      "id": "malla",
+      "title": "Nivel 2 · Construí y editá formas",
+      "lessons": [
+        {
+          "id": "03",
+          "title": "Ubicá las ventanas, ajustes y atajos",
+          "minutes": 60,
+          "summary": "La vista muestra la forma, la lista ayuda a encontrar piezas y las propiedades permiten ajustar valores concretos. Compará el teclado y el mouse para saber cuál te deja trabajar mejor.",
+          "topics": [
+            "Ventanas y configuración del editor",
+            "Atajos de teclado",
+            "Vista y propiedades"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Diseño 3D: cuadrícula y vista",
+            "Mundo 3D: escena e inspector",
+            "Flechas y Enter"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Señalá el lugar donde modelás, la vista donde girás y el inspector de un objeto en Mundo 3D. No son tres proyectos."
+            },
+            {
+              "minutes": 20,
+              "text": "En un diseño, movete por la cuadrícula con las flechas. Usá Enter para colocar una forma. Después hacé lo mismo con el mouse y compará precisión."
+            },
+            {
+              "minutes": 20,
+              "text": "En Mundo 3D seleccioná dos piezas por turno. Leé en el inspector qué valores pertenecen a la pieza y cuáles describen tu mirada."
+            },
+            {
+              "minutes": 10,
+              "text": "Dibujá dónde buscarías la herramienta para colocar una forma, un valor del objeto y el control de cámara."
+            }
+          ],
+          "check": "Distinguís vista y propiedades, completás una acción usando teclado y explicás dónde buscarías un ajuste de la pieza."
+        },
+        {
+          "id": "04",
+          "title": "Mové la vista sin mover el modelo",
+          "minutes": 60,
+          "summary": "Podés mirar una pieza desde otro lado sin cambiar su posición. Si movés la pieza, en cambio, cambia la coordenada que leerá el juego. X, Y y Z son tres direcciones del espacio.",
+          "topics": [
+            "Navegación 3D",
+            "Ejes X, Y y Z",
+            "Órbita, acercamiento y desplazamiento",
+            "Posición de la pieza frente a vista"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Diseño 3D: Girar vista",
+            "Mundo 3D: zoom y cámara",
+            "Inspector: posición XYZ"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Dibujá una flecha hacia el costado, otra hacia arriba y otra hacia el fondo. Marcá cuál usarías para subir una pieza del suelo."
+            },
+            {
+              "minutes": 20,
+              "text": "En Diseño 3D, colocá una marca de color en la parte que querés llamar frente. Usá Girar vista hasta volver al inicio; la marca seguirá en la misma cara del modelo."
+            },
+            {
+              "minutes": 20,
+              "text": "En un Mundo 3D de prueba, hacé zoom y mové la vista. Después elegí una pieza y cambiá solo su altura Y en el inspector. Leé el valor antes y después."
+            },
+            {
+              "minutes": 10,
+              "text": "Mostrá un caso donde cambie solo la mirada y otro donde cambie la ubicación del objeto."
+            }
+          ],
+          "check": "Tu compañero identifica qué acción no cambió coordenadas y qué eje elevó la pieza."
+        },
+        {
+          "id": "05",
+          "title": "Partí de una forma y creá una silueta propia",
+          "minutes": 60,
+          "summary": "Las figuras simples sirven de punto de partida. Los sellos del taller son formas de bloques; en el laboratorio también podés explorar prismas con caras planas.",
+          "topics": [
+            "Primitivas y figuras",
+            "Propiedades: ancho, alto y profundidad",
+            "Crear una forma (New Shape)",
+            "Editar proporciones"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Diseño 3D: Bloque, Barra, Cuadrado y Disco",
+            "Capas",
+            "Copiar capa arriba",
+            "Laboratorio de malla: prisma de 3, 4 o 6 lados"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Bocetá una lámpara, un árbol o un robot. Separá el dibujo en dos o tres partes grandes y anticipá qué forma sirve para cada una."
+            },
+            {
+              "minutes": 25,
+              "text": "Abrí Desde cero. Poné una base con un sello y usá al menos dos capas. Agregá ancho con piezas juntas o altura con Copiar capa arriba."
+            },
+            {
+              "minutes": 15,
+              "text": "Girá la vista y comprobá que se entiende de más de un lado. En el laboratorio, cambiá entre un prisma de 3, 4 y 6 lados y compará qué forma de base cambia."
+            },
+            {
+              "minutes": 10,
+              "text": "Compará tu variante con el boceto inicial. Nombrá qué proporción cambió y por qué."
+            }
+          ],
+          "check": "La figura usa dos formas y dos alturas; explicás qué cambiarías para convertirla en otro objeto.",
+          "lab": "club-krueka-lab-modelado.html"
+        },
+        {
+          "id": "06",
+          "title": "Elegí la parte exacta: cara, borde o punta",
+          "minutes": 60,
+          "summary": "Un vértice es una punta de la malla, una arista une dos vértices y una cara ocupa una superficie. El laboratorio permite ver los tres componentes y editar de forma acotada los puntos y aristas de la tapa.",
+          "topics": [
+            "Caras y superficies",
+            "Aristas",
+            "Vértices",
+            "Inspección de componentes",
+            "Edición acotada de la tapa"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio de malla: Qué mostrar (Caras, Aristas y Vértices)",
+            "Seleccionar tapa y Editar un punto o borde de arriba",
+            "Acercar al centro o Alejar del centro"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Dibujá un dado en perspectiva. Marcá una cara, una arista y un vértice con tres colores."
+            },
+            {
+              "minutes": 20,
+              "text": "En el laboratorio, alterná Caras, Aristas y Vértices. Girá la vista y compará los conteos al cambiar de prisma."
+            },
+            {
+              "minutes": 20,
+              "text": "Activá Editar un punto o borde de arriba. Seleccioná un punto de la tapa y acercalo al centro. Luego probá con un borde: observá que cambian dos extremos, no toda la pieza."
+            },
+            {
+              "minutes": 10,
+              "text": "Explicá por qué añadir una sección a una cara no es lo mismo que mover todo el modelo."
+            }
+          ],
+          "check": "Identificás los tres componentes y mostrás la diferencia entre editar un punto y editar los dos extremos de un borde.",
+          "lab": "club-krueka-lab-modelado.html"
+        },
+        {
+          "id": "07",
+          "title": "Sacá volumen y hacelo más ancho o angosto",
+          "minutes": 60,
+          "summary": "Extruir una cara crea una cara desplazada y paredes que la conectan con el borde original. Escalar la cara nueva cambia su tamaño sin ocupar el lugar de subirla. Copiar capas en un molde es otra forma, más simple, de practicar volumen.",
+          "topics": [
+            "Extrusión de cara (Extrude)",
+            "Extrusión más escala",
+            "Cara superior y paredes añadidas",
+            "Comparación con apilar por capas"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio de malla de Krueka: extruir y escalar",
+            "Diseño 3D: Copiar capa arriba como comparación"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Imaginá una caja a la que le sacás un cuello. Indicá qué parte subiría y dónde aparecerían paredes nuevas."
+            },
+            {
+              "minutes": 25,
+              "text": "En el laboratorio, extruí la parte superior una vez. Girá la vista y buscá las paredes del tramo nuevo. Después cambiá la escala de la parte de arriba para que termine más angosta."
+            },
+            {
+              "minutes": 15,
+              "text": "Restablecé y probá otra variante, más ancha. Compará el resultado con un diseño por capas y fijate qué parte se nota más escalonada."
+            },
+            {
+              "minutes": 10,
+              "text": "Explicá por separado qué hizo Extruir y qué hizo Escalar. Mostrá una aplicación, como una taza, una torre delgada o la cabeza de un robot."
+            }
+          ],
+          "check": "Mostrás un volumen añadido con paredes nuevas y dos resultados que solo se distinguen por el ancho de su tramo nuevo.",
+          "lab": "club-krueka-lab-modelado.html"
+        },
+        {
+          "id": "08",
+          "title": "Dividí una superficie donde haga falta",
+          "minutes": 60,
+          "summary": "Dividir una cara en triángulos agrega aristas sin cambiar por sí solo su silueta ni suavizarla. En Krueka se triangula la tapa y se editan sus bordes con movimientos acotados.",
+          "topics": [
+            "Subdivisión (Subdivide)",
+            "Agregar aristas",
+            "Conteos de geometría",
+            "Modificar aristas: comparación en dibujo"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio de malla: Seleccionar tapa y Dividir en triángulos",
+            "Qué mostrar: Aristas",
+            "Papel"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Dibujá dos cuadrados iguales. Cruzá uno con una diagonal: cambian sus partes, no su contorno."
+            },
+            {
+              "minutes": 20,
+              "text": "En el laboratorio, mirá el conteo de caras y aristas del prisma. Elegí Seleccionar tapa y Dividir en triángulos. Mirá los conteos nuevos."
+            },
+            {
+              "minutes": 20,
+              "text": "Alterná Caras y Aristas para encontrar las divisiones. Luego seleccioná un borde exterior de la tapa y movelo hacia el centro. Diferenciá las divisiones internas de un cambio deliberado del contorno."
+            },
+            {
+              "minutes": 10,
+              "text": "Mostrá qué línea nueva es interna y explicá dónde tendría sentido agregar detalle."
+            }
+          ],
+          "check": "Registrás qué conteos suben al dividir la tapa y verificás que el contorno no cambia hasta que se deforma la geometría.",
+          "lab": "club-krueka-lab-modelado.html"
+        },
+        {
+          "id": "09",
+          "title": "Suavizá el borde de arriba con un bisel",
+          "minutes": 60,
+          "summary": "Un bisel añade una franja inclinada en el borde. Cambiar un vértice modifica una punta; no es la misma operación. El laboratorio bisela la parte de arriba, no cualquier arista de una malla.",
+          "topics": [
+            "Biseles (Bevel)",
+            "Modificación de aristas",
+            "Modificación de vértices",
+            "Silueta y transiciones"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio de malla: Bisel arriba",
+            "Editar un punto o borde de arriba",
+            "Deshacer"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Bocetá el borde de una caja. Marcá el vértice de una esquina vista en perfil."
+            },
+            {
+              "minutes": 20,
+              "text": "En el laboratorio, elegí Bisel arriba. Girá la vista y buscá la franja inclinada que aparece en el perímetro."
+            },
+            {
+              "minutes": 20,
+              "text": "Deshacé el bisel y editá un solo punto de la tapa. Compará con el borde biselado: la silueta cambia solo cerca del punto."
+            },
+            {
+              "minutes": 10,
+              "text": "Explicá cuál simula un bisel y qué partes cambiarían al tocar solo una punta."
+            }
+          ],
+          "check": "Mostrás el borde inclinado del bisel y lo distinguís del cambio local al mover un vértice.",
+          "lab": "club-krueka-lab-modelado.html"
+        },
+        {
+          "id": "10",
+          "title": "Repará la tapa y entendé su dirección",
+          "minutes": 60,
+          "summary": "La normal dice hacia qué lado mira una cara. Invertirla cambia la orientación; cerrar un hueco crea una cara que no estaba. Extender cualquier arista abierta es otra operación y acá se compara con un dibujo.",
+          "topics": [
+            "Edición de caras",
+            "Invertir normales (Flip Normals)",
+            "Rellenar huecos (Fill Hole)",
+            "Extender una arista abierta: concepto"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio de malla: Seleccionar tapa",
+            "Abrir hueco y Cerrar hueco",
+            "Invertir normal y Restaurar orientación"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Dibujá una caja abierta. Marcá un hueco y una flecha hacia afuera en una cara."
+            },
+            {
+              "minutes": 20,
+              "text": "Seleccioná la tapa del prisma. Usá Abrir hueco y girá la vista; luego tocá Cerrar hueco y compará el conteo de caras."
+            },
+            {
+              "minutes": 20,
+              "text": "Invertí la normal y observá la tapa desde arriba y desde otro lado. Restaurá la orientación. En papel, dibujá cómo saldría una franja desde una arista abierta."
+            },
+            {
+              "minutes": 10,
+              "text": "Mostrá qué operación añadió una cara y cuál solo cambió la dirección hacia la que mira."
+            }
+          ],
+          "check": "Podés elegir entre cerrar e invertir, verificar el resultado desde dos lados y explicar qué sería extender un borde.",
+          "lab": "club-krueka-lab-modelado.html"
+        },
+        {
+          "id": "11",
+          "title": "Reflejá partes y juntá lo que deba viajar unido",
+          "minutes": 60,
+          "summary": "Espejar repite una forma desde el otro lado del eje. Krueka permite dibujar con espejo y mover una copia como conjunto, pero eso no suelda caras ni une mallas poligonales.",
+          "topics": [
+            "Espejo (Mirror)",
+            "Unión de objetos (Merge Objects): concepto",
+            "Unión de caras (Merge Faces): concepto",
+            "Centro y eje de simetría",
+            "Diferencia entre agrupar y soldar"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Diseño 3D: Simetría X",
+            "Mundo 3D: colocar una copia de un diseño como pieza",
+            "Papel: esquemas de unión de caras"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Elegí algo repetido dos veces: ruedas, brazos, orejas o alas. Dibujá el eje como línea central."
+            },
+            {
+              "minutes": 20,
+              "text": "Colocá la primera parte con Simetría X y observá dónde aparece la opuesta. Desactivá el espejo y sumá un detalle de un solo lado."
+            },
+            {
+              "minutes": 20,
+              "text": "Llevá una copia al mundo y mové el conjunto. En un dibujo, compará dos objetos agrupados con dos caras contiguas reunidas en una superficie. No borres los bordes del dibujo si representan una esquina real."
+            },
+            {
+              "minutes": 10,
+              "text": "Mostrá el detalle reflejado y explicá por qué mover todo junto no demuestra que se soldó la geometría."
+            }
+          ],
+          "check": "La pieza muestra simetría elegida y un detalle libre, y distinguís agrupar de unir caras."
+        }
+      ]
+    },
+    {
+      "id": "relaciones",
+      "title": "Nivel 3 · Relacioná objetos y transformaciones",
+      "lessons": [
+        {
+          "id": "12",
+          "title": "Hacé que una pieza siga a otra",
+          "minutes": 60,
+          "summary": "Una restricción deja que una pieza siga una propiedad de otra. Seguir la posición no copia el giro; seguir la rotación no traslada la pieza; seguir la escala no mueve su base. Padre sigue posición y giro sin copiar escala en esta práctica.",
+          "topics": [
+            "Restricciones de modelos 3D",
+            "Posición (Position)",
+            "Rotación (Rotation)",
+            "Escala uniforme (Scale)",
+            "Padre (Parent): posición y rotación",
+            "Objeto guía y seguidor"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio de vínculos 3D: Posición, Rotación, Escala y Padre",
+            "Controles XYZ, giro e indicador del seguidor"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Imaginá una plataforma con un farol. Identificá cuál guía y cuál sigue."
+            },
+            {
+              "minutes": 20,
+              "text": "Abrí el laboratorio, activá Posición y trasladá la guía. Luego activá Rotación y girala. Compará qué cambia y qué queda igual en los valores del seguidor."
+            },
+            {
+              "minutes": 20,
+              "text": "Probá Escala y Padre. Modificá una variable por vez. En Padre, verificá que el seguidor se traslada y gira, manteniendo la separación prevista sin copiar el aumento de escala."
+            },
+            {
+              "minutes": 10,
+              "text": "Describí con qué vínculo harías que un farol gire junto con su plataforma, y cuál elegirías si solo debe cambiar de tamaño."
+            }
+          ],
+          "check": "Predecís qué propiedades cambian en las cuatro pruebas y verificás tu predicción con los valores del seguidor.",
+          "lab": "club-krueka-lab-vinculos-3d.html"
+        },
+        {
+          "id": "13",
+          "title": "Orientá una pieza hacia su objetivo",
+          "minutes": 60,
+          "summary": "Un giro manual deja una orientación fija. Apuntar en 3D actualiza giro e inclinación cuando se mueve la meta; Mirar en horizontal solo gira hacia los lados. Ninguno acerca la pieza al objetivo.",
+          "topics": [
+            "Apuntar 3D (Aim)",
+            "Mirar horizontal: versión de práctica de Look At",
+            "Frente y dirección del objeto",
+            "Altura del objetivo frente a posición propia",
+            "Diferencia entre apuntar y trasladar"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio de vínculos 3D: Apuntar 3D y Mirar horizontal",
+            "Controles XYZ e indicador del seguidor"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Dibujá una flecha en un punto fijo y elegí otro punto como meta."
+            },
+            {
+              "minutes": 20,
+              "text": "Activá Apuntar 3D. Mové la meta a los lados, arriba y abajo. Compará la inclinación y el giro sin mover la base del seguidor."
+            },
+            {
+              "minutes": 20,
+              "text": "Activá Mirar horizontal y repetí un cambio de altura. Observá qué parámetro ya no cambia en esta variante simplificada."
+            },
+            {
+              "minutes": 10,
+              "text": "Mostrá un caso de orientación sin traslado y explicá cuándo te conviene bloquear la inclinación."
+            }
+          ],
+          "check": "Mostrás dos modos de mirar y comprobás que mover la meta no traslada a la pieza que apunta.",
+          "lab": "club-krueka-lab-vinculos-3d.html"
+        }
+      ]
+    },
+    {
+      "id": "entorno",
+      "title": "Nivel 4 · Armá un entorno y compartilo",
+      "lessons": [
+        {
+          "id": "14",
+          "title": "Construí terreno y ubicá vegetación",
+          "minutes": 60,
+          "summary": "El terreno da relieve y organiza caminos. La vegetación sirve para marcar zonas y mostrar escala. El viento se ve en las copas y no viaja al OBJ del suelo. El laboratorio coloca árboles preparados: no talla ramas ni trae modelos externos.",
+          "topics": [
+            "Relieve y modelado de terrenos",
+            "Recursos de vegetación",
+            "Colocación de árboles",
+            "Forma de tronco, copa y hojas",
+            "Color de superficies",
+            "Viento de la vista previa"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Laboratorio: Subir terreno, Bajar terreno y Suavizar con los vecinos",
+            "Plantar o quitar un árbol y tipo de hoja",
+            "Viento en las copas",
+            "Girar vista"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Bocetá una parte alta, una parte baja, un camino y dos grupos de árboles. Dejá un paso claro."
+            },
+            {
+              "minutes": 20,
+              "text": "Usá Subir terreno y Bajar terreno. Suavizá una franja para el camino: el laboratorio no pinta senderos, así que se distingue por su relieve."
+            },
+            {
+              "minutes": 20,
+              "text": "Usá Plantar o quitar un árbol y probá Hoja verde, Hoja dorada u Hoja de pino. Compará Sin viento y Fuerte. Girá la vista y dibujá una variante propia del tronco y las ramas."
+            },
+            {
+              "minutes": 10,
+              "text": "Mostrá dónde pasarías y qué elementos cambiarías para que el jugador no confunda vegetación con camino."
+            }
+          ],
+          "check": "Se reconocen dos alturas, un camino y un grupo de árboles; explicás qué cambia con el viento y qué es parte fija del diseño.",
+          "lab": "club-krueka-lab-terreno-3d.html"
+        },
+        {
+          "id": "15",
+          "title": "Exportá una copia y comprobá que se recupera",
+          "minutes": 60,
+          "summary": "Exportar prepara una copia. La forma, los materiales, el viento y las reglas no necesariamente viajan juntos. Usá el formato que acepta el destino y volvé a abrirlo para comprobarlo.",
+          "topics": [
+            "Exportación e importación",
+            "Recursos reutilizables",
+            "Archivo de geometría frente a proyecto",
+            "Prueba de recuperación",
+            "Autoría y permisos"
+          ],
+          "mode": "krueka",
+          "tools": [
+            "Diseño 3D: Descargar diseño JSON",
+            "Mundo 3D: Importar diseño 3D",
+            "Laboratorio de malla: Descargar OBJ",
+            "Laboratorio de terreno: guardado e importación"
+          ],
+          "steps": [
+            {
+              "minutes": 10,
+              "text": "Elegí una pieza nueva, diferente del ejemplo del curso. Poné un nombre inventado y anotá adónde querés llevarla."
+            },
+            {
+              "minutes": 20,
+              "text": "Descargá el JSON de tu diseño y llevá la copia a Mundo 3D. Jugá junto a ella y verificá que el original guardado no se movió."
+            },
+            {
+              "minutes": 20,
+              "text": "En malla, descargá OBJ para guardar la geometría. En terreno, elegí Descargar terreno JSON y reabrilo en ese mismo laboratorio. El OBJ del suelo no contiene árboles, viento ni vínculos. No uses un OBJ donde se espera JSON."
+            },
+            {
+              "minutes": 10,
+              "text": "Mostrá una copia reabierta y anotá qué dato no viajó a otro entorno, como viento, reglas o materiales."
+            }
+          ],
+          "check": "Podés recuperar una copia y explicar para qué sirven los formatos sin confundir una malla con una escena completa.",
+          "lab": "club-krueka-lab-modelado.html"
+        }
+      ]
+    }
+  ]
+}

@@ -11,6 +11,12 @@ on:
       - 'js/club-studio-game-builder.js'
       - 'tests/club-videojuegos-ruta*.test.cjs'
       - 'tests/club-cursos-browser.test.cjs'
+      - 'club-krueka-lab-*3d.html'
+      - 'club-krueka-lab-modelado.html'
+      - 'club/club-lab-*.css'
+      - 'js/club-lab-*.js'
+      - 'tests/club-lab-*-browser.test.cjs'
+      - 'data/krueka-modelado-*.json'
       - 'js/club-studio-academy.js'
       - 'tests/club-lab-portal.test.cjs'
       - 'tests/club-escenas-visuales-browser.test.cjs'
@@ -74,3 +80,6 @@ jobs:
       - run: node --test tests/studio-3d-casa-cedro.test.cjs tests/studio-3d-toolbox.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-casa-cedro-browser.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-edificios-costa-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-lab-modelado-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-lab-vinculos-3d-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-lab-terreno-3d-browser.test.cjs

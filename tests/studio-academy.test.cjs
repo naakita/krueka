@@ -40,5 +40,11 @@ assert.deepEqual(teacherLinks,[
  'https://capacitateparaelempleo.org/cursos/view/100071',
  'https://capacitateparaelempleo.org/cursos/view/100840'
 ],'solo enlaces docentes oficiales explícitos');
-assert.equal(/https?:\/\/|\b(?:fetch|import|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\s*\(/.test(noReferenceAnchors),false,'sin CDNs ni API nuevas');
+assert.ok(noReferenceAnchors.includes("const modelProgramURL='data/krueka-modelado-programa.json?v=2';"));
+const staticModelRead="fetch(modelProgramURL,{credentials:'omit',referrerPolicy:'no-referrer'})";
+assert.equal(noReferenceAnchors.split(staticModelRead).length,2,'solo una lectura del programa estático, sin credenciales');
+assert.ok(noReferenceAnchors.includes("const modelVideosURL='data/krueka-modelado-videos.json?v=1';"));
+const staticVideosRead="fetch(modelVideosURL,{credentials:'omit',referrerPolicy:'no-referrer'})";
+assert.equal(noReferenceAnchors.split(staticVideosRead).length,2,'solo una lectura de la guía estática, sin credenciales');
+assert.equal(/https?:\/\/|\b(?:fetch|import|XMLHttpRequest|WebSocket|EventSource|sendBeacon)\s*\(/.test(noReferenceAnchors.replace(staticModelRead,'').replace(staticVideosRead,'')),false,'sin CDNs ni API nuevas');
 console.log('PASS: academia Krueka, 53 lecciones, progreso por proyecto, entradas privadas, sin terceros nuevos.');

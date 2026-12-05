@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Krueka · Laboratorio de vínculos 3D</title>
+<link rel="stylesheet" href="club/club-lab-vinculos-3d.css">
+<script defer src="js/club-lab-vinculos-3d.js"></script>
+</head>
+<body>
+<main>
+<a class="home" href="club-krueka.html#studio-code">← Volver a Club Krueka</a>
+<header>
+<p class="brand">KRUEKA / DISEÑO 3D / NIVEL 3</p>
+<h1>Cuando un objeto sigue a otro</h1>
+<p>Mové el objetivo violeta. Mirá qué copia la flecha verde y qué no cambia.</p>
+</header>
+<div class="layout">
+<section class="card visual" aria-labelledby="viewTitle">
+<h2 id="viewTitle">Vista de la escena</h2>
+<svg id="scene" viewBox="0 0 650 390" role="img" aria-labelledby="sceneTitle sceneDescription">
+<title id="sceneTitle">Flecha verde y objetivo violeta en el espacio</title>
+<desc id="sceneDescription">El estado exacto del vínculo aparece debajo de la figura.</desc>
+<g id="grid" aria-hidden="true"></g>
+<g id="models" aria-hidden="true"></g>
+</svg>
+<dl class="results">
+<div><dt>Posición de la flecha (X, Y, Z)</dt><dd id="outPosition"></dd></div>
+<div><dt>Giro (horizontal, vertical)</dt><dd id="outRotation"></dd></div>
+<div><dt>Tamaño de la flecha</dt><dd id="outScale"></dd></div>
+</dl>
+<p id="status" class="hint"></p>
+</section>
+<section class="card controls" aria-labelledby="controlTitle">
+<h2 id="controlTitle">Herramientas</h2>
+<label for="mode">Tipo de vínculo</label>
+<select id="mode">
+<option value="none">Sin vínculo · para comparar</option>
+<option value="aim">Aim · Apuntar en 3D</option>
+<option value="look">Look At · Mirar en horizontal</option>
+<option value="parent">Parent · Seguir como hijo</option>
+<option value="position">Position · Copiar posición</option>
+<option value="rotation">Rotation · Copiar giro</option>
+<option value="scale">Scale · Copiar tamaño</option>
+</select>
+<p id="rule" class="hint"></p>
+<fieldset>
+<legend>Cambiá el objetivo violeta</legend>
+<label class="range" for="x"><span>X · izquierda/derecha</span><output id="xValue" for="x"></output></label><input id="x" type="range" min="-4" max="4" step="0.5" value="2">
+<label class="range" for="y"><span>Y · altura</span><output id="yValue" for="y"></output></label><input id="y" type="range" min="0" max="4" step="0.5" value="2">
+<label class="range" for="z"><span>Z · profundidad</span><output id="zValue" for="z"></output></label><input id="z" type="range" min="-4" max="4" step="0.5" value="1">
+<label class="range" for="yaw"><span>Giro horizontal</span><output id="yawValue" for="yaw"></output></label><input id="yaw" type="range" min="-180" max="180" step="15" value="0">
+<label class="range" for="pitch"><span>Giro vertical</span><output id="pitchValue" for="pitch"></output></label><input id="pitch" type="range" min="-60" max="60" step="15" value="0">
+<label class="range" for="scale"><span>Tamaño</span><output id="scaleValue" for="scale"></output></label><input id="scale" type="range" min="0.5" max="2" step="0.25" value="1">
+</fieldset>
+<button id="reset" type="button">Reiniciar escena</button>
+</section>
+</div>
+<section class="card challenge">
+<h2>Probá y explicá</h2>
+<ol>
+<li>Elegí <strong>Aim</strong> y subí Y. Mirá el giro vertical. Repetí con <strong>Look At</strong>: en esta práctica la flecha no se inclina.</li>
+<li>Compará <strong>Parent</strong> con <strong>Position</strong>: girá el objetivo 90° sin moverlo. ¿Cuál lleva la flecha alrededor del objetivo?</li>
+<li>Probá <strong>Rotation</strong> y <strong>Scale</strong>. Identificá qué valores cambian y cuáles se quedan iguales.</li>
+</ol>
+<p>Esta práctica usa un vínculo a la vez. Look At se limita al giro horizontal; Parent conserva un desplazamiento local y copia posición y giro, pero no tamaño. No modifica ni guarda tus proyectos.</p>
+</section>
+<noscript><p>Activá JavaScript para usar la práctica en el navegador.</p></noscript>
+</main>
+</body>
+</html>

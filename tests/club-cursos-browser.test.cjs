@@ -3,7 +3,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),asse
 const {chromium}=require(process.env.STUDIO_USE_PLAYWRIGHT==='1'?'playwright':'playwright-core');
 const root=path.resolve(__dirname,'..');
 const fixture=fs.readFileSync(path.join(__dirname,'studio-classroom-browser.test.cjs'),'utf8');
-const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]).replace(/^Storage\.prototype.*$/m,'');
+const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]).replace(/^Storage\.prototype.*$/m,'').replace('window.fetch=async(url,options)=>{',"const publicFetch=window.fetch.bind(window);window.fetch=async(url,options)=>{if(['data/krueka-modelado-programa.json?','data/krueka-modelado-videos.json?'].some(p=>String(url).startsWith(p)))return publicFetch(url,options);");
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
 const server=http.createServer((req,res)=>{
  const p=new URL(req.url,'http://localhost').pathname;
@@ -259,7 +259,72 @@ const server=http.createServer((req,res)=>{
   await academy.getByRole('button',{name:/Ir al desafío final/}).click();
   assert.match(await academy.locator('.ka-reuse').innerText(),/Techo pintado de azul para retomar la práctica/);
   assert.ok(await final.isEnabled());
+  // The advanced continuation neither modifies the open student project nor the initial six marks.
+  const prog=JSON.parse(fs.readFileSync(path.join(root,'data','krueka-modelado-programa.json'),'utf8'));
+  const all=prog.levels.flatMap(l=>l.lessons);
+  const programTitle=page.locator('#ka-model-title'),programProgress=page.locator('#ka-model-progress');
+  let blockStatic=true,staticFetches=0,videoFetches=0;
+  await page.route('**/data/krueka-modelado-videos.json?*',r=>{videoFetches++;assert.equal(r.request().headers().referer,undefined);return r.continue();});
+  await page.route('**/data/krueka-modelado-programa.json?*',r=>{
+   staticFetches++;
+   const request=r.request();
+   assert.equal(request.method(),'GET');
+   assert.equal(request.postData(),null);
+   assert.equal(request.headers().authorization,undefined);
+   assert.equal(request.headers().referer,undefined);
+   if(blockStatic)return r.abort();return r.continue();
+  });
+  const projectBeforeProgram=await page.evaluate(()=>[StudioIA.projectId,StudioIA.files]);
+  await academy.getByRole('button',{name:/Plan del curso/}).click();
+  const openAdvanced=()=>academy.getByRole('button',{name:/Abrir programa completo de Modelado 3D/}).click();
+  await openAdvanced();
+  await academy.getByText(/No se pudo abrir el programa completo/).waitFor();
+  blockStatic=false;await academy.getByRole('button',{name:'Volver a intentar'}).click();
+  await programTitle.waitFor();
+  assert.equal(await programTitle.innerText(),all[0].title);
+  assert.equal(await programProgress.innerText(),'0 de '+all.length+' prácticas hechas');
+  assert.equal(await academy.locator('nav details[data-ka-model-level]').count(),4);
+  assert.equal(staticFetches,2);
+  const mark=academy.locator('#ka-model-mark'),proof=academy.locator('#ka-model-proof');
+  assert.equal(await mark.isEnabled(),false);
+  await proof.check();await mark.click();
+  assert.match(await programProgress.innerText(),/^1 de /);
+  const labLinks=['club-krueka-lab-modelado.html','club-krueka-lab-vinculos-3d.html','club-krueka-lab-terreno-3d.html'];
+  assert.ok(all.every(l=>['krueka','conceptual'].includes(l.mode)),'el curso no exige apps externas');
+  for(const lab of labLinks){
+   const labLesson=all.find(l=>l.lab===lab);
+   assert.ok(labLesson,'cada laboratorio se aplica en alguna clase');
+   const which=prog.levels.findIndex(l=>l.lessons.includes(labLesson))+1;
+   const group=academy.locator('details[data-ka-model-level="'+which+'"]');
+   if(!(await group.evaluate(el=>el.open)))await group.locator('summary').click();
+   await group.locator('[data-ka-model-lesson="'+labLesson.id+'"]').click();
+   assert.equal(await academy.locator('[data-ka-model-lab]').getAttribute('href'),lab);
+   assert.equal(await academy.locator('[data-ka-model-lab]').getAttribute('rel'),'noopener noreferrer');
+   assert.match(await academy.locator('.ka-panel .ka-notice').innerText(),/No hace falta instalar nada/);
+  }
+  const videoGuide=academy.locator('#ka-model-videos');
+  assert.equal(videoFetches,0,'las fichas no se cargan sin abrirlas');
+  await videoGuide.locator(':scope>summary').click();
+  await videoGuide.locator('details[data-ka-video-level]').first().waitFor();
+  assert.equal(videoFetches,1);
+  const vid=JSON.parse(fs.readFileSync(path.join(root,'data','krueka-modelado-videos.json'),'utf8'));
+  assert.equal(await videoGuide.locator('details[data-ka-video-level]').count(),vid.levels.length);
+  assert.equal(await videoGuide.locator('[data-ka-video-note]').count(),vid.levels.flatMap(l=>l.notes).length);
+  await videoGuide.locator('details[data-ka-video-level]').first().locator('summary').click();
+  assert.ok(await videoGuide.locator('[data-ka-video-note]').first().isVisible());
+  await page.setViewportSize({width:390,height:820});
+  await page.waitForFunction(()=>{const a=document.getElementById('ks-academy');return a&&a.clientWidth<=390&&a.scrollWidth===a.clientWidth;});
+  await academy.getByRole('button',{name:'Volver a Diseño 3D'}).click();
+  assert.ok(await academy.getByText('6 de 6 lecciones completadas',{exact:true}).isVisible(),'el programa no altera la ruta anterior');
+  assert.deepEqual(await page.evaluate(()=>[StudioIA.projectId,StudioIA.files]),projectBeforeProgram,'el curso no modifica el proyecto abierto');
+  await page.evaluate(()=>sessionStorage.clear());await page.reload();await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);
+  await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+  await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();await openAdvanced();
+  await programProgress.waitFor();assert.match(await programProgress.innerText(),/^1 de /,'el avance vuelve en este navegador');
+  await page.evaluate(()=>StudioIA.close());await page.evaluate(()=>KruekaStudioAccess.login('TEST02'));
+  await home.getByRole('button',{name:/Cursos · Empezá acá/}).click();await academy.getByRole('button',{name:/Abrir curso de Diseño 3D/}).click();await openAdvanced();
+  await programProgress.waitFor();assert.match(await programProgress.innerText(),/^0 de /,'la otra cuenta no recibe el avance');
   assert.deepEqual(errors,[]);
-  console.log('PASS: rutas Casa/Cofre/Robot y Videojuegos, geometría distinta, reto libre, taller, avance anterior, recarga, aislamiento y vista móvil.');
+  console.log('PASS: rutas Casa/Cofre/Robot, Videojuegos y Modelado completo (móvil, recuperación, privacidad, laboratorio y avance separado).');
  }finally{await browser?.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
