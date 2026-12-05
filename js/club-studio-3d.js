@@ -1944,6 +1944,7 @@ function withCityPlan(game){
     part(-.111,.33,.15,.07,.029,.017,'#ffeeac',true);part(.111,.33,.15,.07,.029,.017,'#ffeeac',true);
     part(0,-.33,.15,.22,.029,.017,'#824e53');
    }
+   canvas.dataset.cityRunning=String(!paused&&!editing);
    canvas.dataset.cityRoads=String(group.graph.nodes.length);
    canvas.dataset.cityLinks=String(group.graph.edges);
    canvas.dataset.cityCars=group.cars.map(c=>{const p=cityCarPose(c);return p.x.toFixed(3)+':'+p.z.toFixed(3);}).join(',');

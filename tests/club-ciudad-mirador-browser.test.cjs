@@ -54,7 +54,7 @@ const server=http.createServer((req,res)=>{
    await play();await frame.locator('#mode').getByText(/Editar escena/).waitFor({state:'attached'});await motion();
    if(!compatible){
     const projection=()=>arena.evaluate(c=>{const gl=c.getContext('webgl'),p=gl.getParameter(gl.CURRENT_PROGRAM);return [...gl.getUniform(p,gl.getUniformLocation(p,'uVP'))];});
-    const original=await projection();
+    const original=await projection(),source=await p.evaluate(()=>StudioIA.files['game-config.js']);
     const slider=frame.getByRole('slider',{name:'Ajustar zoom'});await slider.fill('128');
     for(let i=0;i<15&&JSON.stringify(await projection())===JSON.stringify(original);i++)await new Promise(r=>setTimeout(r,90));
     assert.notDeepEqual(await projection(),original,'El zoom cambia el render de la ciudad durante Jugar');
@@ -62,11 +62,13 @@ const server=http.createServer((req,res)=>{
     const b=await arena.boundingBox(),last=await projection(),point={x:b.x+b.width*.47,y:b.y+b.height*.46};
     await p.mouse.move(point.x,point.y);await p.mouse.down({button:'right'});await p.mouse.move(point.x,point.y+80,{steps:8});await p.mouse.up({button:'right'});
     assert.notDeepEqual(await projection(),last,'Arrastrar vertical con botón derecho inclina la vista');
+    assert.equal(await p.evaluate(()=>StudioIA.files['game-config.js']),source,'La cámara no cambia los objetos ni el proyecto');
     await frame.getByRole('button',{name:'Centrar',exact:true}).click();
    }
    await p.locator('[data-world-action=pause]').click();
    await p.getByRole('button',{name:'Continuar',exact:true}).waitFor();
-   await new Promise(r=>setTimeout(r,150));const frozen=await poses();await new Promise(r=>setTimeout(r,250));assert.equal(await poses(),frozen);
+   await frame.locator('#arena[data-city-running="false"]').waitFor({state:'attached'});
+   const frozen=await poses();await new Promise(r=>setTimeout(r,250));assert.equal(await poses(),frozen);
    if(process.env.CITY_CAPTURE&&!compatible)await arena.screenshot({path:process.env.CITY_CAPTURE+'/Ciudad_Mirador_Juego.png'});
    await p.getByRole('button',{name:'Continuar',exact:true}).click();await motion();
    await stop();await pick(await scenePart(0,0));
