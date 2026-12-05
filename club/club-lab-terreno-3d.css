@@ -32,3 +32,14 @@ button:disabled { opacity: .55; }
 .hint, #grid-help, .save p { color: #bfd2e3; }
 @media (max-width: 725px) { .layout { grid-template-columns: minmax(0,1fr); } }
 @media (prefers-reduced-motion) { *, *::before, *::after { scroll-behavior: auto !important; } }
+
+.grid.faces { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.grid button[hidden] { display: none; }
+.grid button.brushed:not(.selected) { outline: 1px dashed #a4ddd5; outline-offset: -3px; }
+.grid button.hole { background: #101b2e; border-color: #b1a2c6; }
+.brush { margin: .15rem 0 .85rem; border: 1px solid #345670; padding: .3rem .5rem; border-radius: .5rem; }
+.brush summary { cursor: pointer; font-weight: 700; }
+.brush-controls { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 0 .42rem; margin-top: .4rem; }
+.brush-controls label { font-size: .78rem; }
+.brush-controls select { margin-bottom: .35rem; }
+#brush-help { font-size: .86rem; margin: .2rem 0; }

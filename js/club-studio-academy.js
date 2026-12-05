@@ -418,7 +418,7 @@ function designTrackPicker(){
   return '<button class="ka-btn" type="button" data-ka-design-track="'+id+'" aria-pressed="'+(id===state.designTrack)+'"><span><b>'+m.name+'</b> · '+m.type+'<small>'+m.description+' · '+done+'/6</small></span></button>';
  }).join('')+'</div><p class="ka-mini">Hacés las mismas lecciones con una figura distinta. Podés cambiar de modelo sin perder tu avance en el anterior.</p></section>';
 }
-const modelProgramURL='data/krueka-modelado-programa.json?v=2';
+const modelProgramURL='data/krueka-modelado-programa.json?v=3';
 const modelVideosURL='data/krueka-modelado-videos.json?v=1';
 const modelLabLabels={
  'club-krueka-lab-modelado.html':'Abrir laboratorio de malla',

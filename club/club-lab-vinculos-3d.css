@@ -33,3 +33,9 @@ ol{padding-inline-start:1.4em}
 li{margin:.48rem 0}
 @media(max-width:750px){.layout{grid-template-columns:1fr}.visual{position:static}}
 @media(max-width:360px){main{width:calc(100% - 1rem)}.card{padding:.75rem}fieldset{padding:.55rem .48rem .25rem}}
+
+.check{display:flex;gap:.55rem;align-items:center;min-height:38px;cursor:pointer}
+.check input{width:19px;height:19px;flex:0 0 19px;accent-color:var(--mint);margin:0}
+.check:has(input:disabled){opacity:.66;cursor:default}
+.offset-hint{font-size:.89rem}
+input[type=range]:disabled{opacity:.56}

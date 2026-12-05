@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'">
   <title>Laboratorio de mallas · Club Krueka</title>
-  <link rel="stylesheet" href="club/club-lab-modelado.css?v=2">
-  <script defer src="js/club-lab-modelado.js?v=2"></script>
+  <link rel="stylesheet" href="club/club-lab-modelado.css?v=3">
+  <script defer src="js/club-lab-modelado.js?v=3"></script>
 </head>
 <body>
   <main>
@@ -19,20 +19,33 @@
     <div class="kml-layout">
       <section class="kml-panel kml-viewport" aria-labelledby="view-title">
         <h2 id="view-title">Vista 3D</h2>
-        <div class="kml-stage">
+        <div class="kml-stage" id="mesh-stage" tabindex="0" aria-label="Visor 3D interactivo" aria-describedby="view-controls-help">
           <svg id="mesh-view" viewBox="0 0 480 340" role="img" aria-label="Vista de la malla 3D desde arriba y un costado">
             <title>Vista de la malla</title>
             <g id="mesh-ground" aria-hidden="true"></g>
             <g id="mesh-faces" aria-hidden="true"></g>
             <g id="mesh-points" aria-hidden="true"></g>
+            <g id="mesh-axes" aria-hidden="true" pointer-events="none"></g>
           </svg>
           <span id="selection-tag" class="kml-tag">Sin selección</span>
+        </div>
+        <p class="kml-hint kml-view-help" id="view-controls-help"><b>Ratón:</b> Alt + arrastrá con el botón izquierdo para orbitar; botón central o modo Desplazar para mover la vista; rueda para zoom. <b>Teclado en el visor:</b> flechas para orbitar, Mayús + flechas para desplazar, +/− para zoom y 0 para centrar.</p>
+        <div class="kml-row" role="group" aria-label="Modo de navegación">
+          <button type="button" id="mode-orbit" aria-pressed="true">Orbitar</button>
+          <button type="button" id="mode-pan" aria-pressed="false">Desplazar</button>
+          <button type="button" id="view-grid" aria-pressed="true">Mostrar cuadrícula</button>
         </div>
         <div class="kml-row" role="group" aria-label="Girar la vista">
           <button type="button" id="turnLeft">↶ Izquierda</button>
           <button type="button" id="turnRight">Derecha ↷</button>
           <button type="button" id="turnUp">Ver desde arriba</button>
           <button type="button" id="turnDown">Ver de costado</button>
+        </div>
+        <div class="kml-row" role="group" aria-label="Zoom y encuadre">
+          <button type="button" id="zoom-in" aria-label="Acercar vista">Zoom +</button>
+          <button type="button" id="zoom-out" aria-label="Alejar vista">Zoom −</button>
+          <button type="button" id="view-reset">Centrar vista</button>
+          <output id="view-zoom" aria-label="Nivel de zoom">100 %</output>
         </div>
         <dl class="kml-stats" aria-label="Cantidad de elementos en la malla">
           <div><dt>Vértices</dt><dd id="vertexTotal">8</dd></div>
@@ -50,6 +63,8 @@
             <option value="4">Prisma de base cuadrada</option>
             <option value="3">Prisma triangular</option>
             <option value="6">Prisma hexagonal</option>
+            <option value="12">Cilindro facetado · 12 lados</option>
+            <option value="cone">Cono truncado · 12 lados</option>
           </select>
           <label for="inspect">Qué mostrar</label>
           <select id="inspect">
@@ -98,7 +113,8 @@
     <section class="kml-panel kml-task" aria-labelledby="task-title">
       <h2 id="task-title">Probá y explicá</h2>
       <ol>
-        <li>Con el prisma cuadrado, pasá de Caras a Vértices. Señalá qué cuentan 6 y 8.</li>
+        <li>Con el prisma cuadrado, orbitá, desplazá la vista y acercate. Volvé a centrar: las caras y los vértices no cambiaron.</li>
+        <li>Pasá de Caras a Vértices. Señalá qué cuentan 6 y 8.</li>
         <li>Seleccioná la tapa y extruí una vez. Deberían aparecer cuatro caras laterales nuevas.</li>
         <li>Angostá la tapa y girá la vista: cambió la silueta sin cambiar la cantidad de caras.</li>
         <li>Dividí la tapa, compará los números y deshacé. ¿Qué cambió aunque la silueta siguiera igual?</li>
