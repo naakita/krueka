@@ -1,0 +1,93 @@
+/* Studio integration: synthetic classroom only; no real data or accounts. */
+const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict'),vm=require('node:vm'),http=require('node:http');
+const {chromium}=require(process.env.STUDIO_USE_PLAYWRIGHT==='1'?'playwright':'playwright-core');
+const root=path.resolve(__dirname,'..');
+const fixture=fs.readFileSync(path.join(__dirname,'studio-classroom-browser.test.cjs'),'utf8');
+const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smoke=/)[1]);
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png'};
+const server=http.createServer((req,res)=>{
+ const p=new URL(req.url,'http://localhost').pathname;
+ // Only for isolated local testing before the root integration commit.
+ const split=process.env.STUDIO_BRIDGE_FIXTURE_ROOT;
+ const base=split&&['/js/club-studio-3d.js','/js/club-studio-3d-toolbox.js'].includes(p)?path.resolve(split):root;
+ const target=path.resolve(base,'.'+p);
+ if(!target.startsWith(base+path.sep)||!fs.existsSync(target)||!fs.statSync(target).isFile()){res.writeHead(404).end();return;}
+ res.setHeader('content-type',mime[path.extname(target)]||'application/octet-stream');
+ if(p==='/club-krueka.html')return res.end(fs.readFileSync(target,'utf8').replace('<head>','<head>'+setup));
+ if(split&&p==='/js/club-studio-access.js')return res.end(fs.readFileSync(target,'utf8').replace("'club-studio-creative.js',","'club-studio-diseno-modelos.js','club-studio-creative.js',"));
+ fs.createReadStream(target).pipe(res);
+});
+(async()=>{
+ let browser;
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
+ try{
+  browser=await chromium.launch({executablePath:process.env.STUDIO_CHROMIUM||'/usr/bin/chromium',headless:true,args:['--no-sandbox','--no-zygote']});
+  const page=await browser.newPage({viewport:{width:1440,height:960},acceptDownloads:true}),errors=[];
+  page.on('pageerror',e=>errors.push(e.message));await page.route(/^https?:/,r=>r.request().url().startsWith(base)?r.continue():r.abort());
+  await page.goto(base+'/club-krueka.html');await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
+  const home=page.locator('#ks-creative-home'),card=home.getByRole('button',{name:/Diseño 3D/});
+  await home.getByRole('button',{name:'Diseñar',exact:true}).click();
+  assert.equal(await card.isVisible(),true);
+  await card.click();
+  const picker=page.getByRole('dialog',{name:'Diseño 3D'});
+  assert.equal(await picker.locator('[data-design-template]').count(),5);
+  await picker.locator('[data-design-template=guardian]').click();
+  const editor=page.locator('#kd-editor'),grid=editor.locator('#kd-grid'),read=()=>page.evaluate(()=>JSON.parse(StudioIA.files['modelo-3d.json']));
+  await editor.waitFor();
+  const id=await page.evaluate(()=>StudioIA.projectId),original=await read();
+  assert.ok(original.bloques.length>12);
+  await editor.getByLabel('Nombre del modelo').fill('Figura propia');
+  await editor.getByLabel('Nombre del modelo').press('Tab');
+  await editor.getByRole('button',{name:'Capa 4'}).click();
+  await editor.getByRole('button',{name:'Verde',exact:true}).click();
+  await grid.locator('[data-kd-cell="7"]').click();
+  assert.ok((await read()).bloques.some(b=>b.x===7&&b.y===0&&b.z===3&&b.color==='#46a171'));
+  await editor.getByRole('button',{name:'Capa 1'}).click();
+  await editor.getByRole('button',{name:'Coral',exact:true}).click();
+  await editor.getByRole('button',{name:'Simetría X'}).click();
+  await grid.locator('[data-kd-cell="8"]').click();
+  assert.equal((await read()).bloques.filter(b=>b.y===1&&b.z===0&&[0,7].includes(b.x)&&b.color==='#e56458').length,2);
+  await editor.getByRole('button',{name:'Simetría X'}).click();
+  await editor.getByRole('button',{name:'Borrar',exact:true}).click();
+  await grid.locator('[data-kd-cell="8"]').click();
+  assert.equal((await read()).bloques.filter(b=>b.y===1&&b.z===0&&[0,7].includes(b.x)).length,1);
+  await editor.getByRole('button',{name:'Pintar',exact:true}).click();
+  await editor.getByRole('button',{name:'Capa 3'}).click();
+  await editor.getByRole('button',{name:'Amarillo',exact:true}).click();
+  await grid.locator('[data-kd-cell="7"]').click();
+  await grid.locator('[data-kd-cell="6"]').click();
+  await editor.getByRole('button',{name:'Copiar capa arriba'}).click();
+  const grown=await read();
+  assert.ok(grown.bloques.some(b=>b.x===6&&b.y===0&&b.z===3&&b.color==='#f4d95c'));
+  assert.ok(grown.bloques.some(b=>b.x===7&&b.y===0&&b.z===3&&b.color==='#46a171'),'bloque previo arriba no se reemplaza');
+  const perspective=await editor.locator('#kd-preview').innerHTML();
+  await editor.getByRole('button',{name:/Girar vista/}).click();assert.notEqual(await editor.locator('#kd-preview').innerHTML(),perspective);
+  const model=await read();
+  await editor.getByRole('button',{name:'Guardar diseño'}).click();await editor.getByText('Diseño guardado en Krueka.').waitFor();
+  const downloadPromise=page.waitForEvent('download');await editor.getByRole('button',{name:'Descargar diseño JSON'}).click();
+  const download=await downloadPromise;
+  const file=path.join(os.tmpdir(),'studio-model-test-'+Date.now()+'.json');await download.saveAs(file);assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')),model);fs.unlinkSync(file);
+
+  await editor.getByRole('button',{name:'Usar en un videojuego'}).click();
+  await page.getByRole('button',{name:'Abrir un mundo nuevo'}).click();
+  const piece=page.locator('#k3d-piece-editor');await piece.getByText('Figura propia',{exact:true}).waitFor();
+  assert.notEqual(await page.evaluate(()=>StudioIA.projectId),id);
+  assert.equal(await page.evaluate(()=>StudioKits.read(StudioIA.files).objects.some(o=>o.voxelModel)),false,'abrir el diálogo no coloca el modelo');
+  await piece.getByRole('button',{name:/Elegir dónde colocar/}).click();
+  await piece.locator('#k3d-place-x').fill('-6');await piece.locator('#k3d-place-z').fill('3');
+  await piece.getByRole('button',{name:'Colocar en el mundo',exact:true}).click();await piece.waitFor({state:'detached'});
+  const inspector=page.locator('#k3d-inspector');await inspector.getByText('Diseño 3D importado',{exact:true}).waitFor();
+  const expected=await page.evaluate(raw=>Krueka3DToolbox.parseDesign3D(raw).voxelModel.cells,model);
+  assert.equal(await page.evaluate(()=>StudioKits.read(StudioIA.files).objects.find(o=>o.voxelModel).voxelModel.cells),expected);
+  await inspector.locator('[data-k3d-transform=ry]').fill('90');
+  await inspector.getByRole('button',{name:'Aplicar cambios'}).click();
+  await page.waitForFunction(()=>StudioKits.read(StudioIA.files).objects.find(o=>o.voxelModel)?.transform?.ry===90);
+  await page.locator('#k3d-save').click();
+  await page.evaluate(async()=>{await StudioIA.close();await KruekaStudioAccess.login('TEST01');});
+  await page.locator('#ks-projects').click();await page.locator('[data-project="'+id+'"]').click();
+  await editor.waitFor();
+  assert.deepEqual(await read(),model,'el modelo original queda intacto después de editar su copia');
+  assert.deepEqual(errors,[]);
+  console.log('PASS · Diseño 3D: filtro, plantilla, capas, simetría, giro, JSON, guardado, puente directo y original intacto.');
+ }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
+})().catch(e=>{console.error(e);process.exitCode=1});

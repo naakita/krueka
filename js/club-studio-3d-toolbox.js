@@ -297,7 +297,7 @@ function appendZone(raw,id,source=0,direction){
 function validate(raw){
  const cfg=Studio3D.normalise(raw),map=Studio3D.layout(cfg),objs=cfg.objects;
  const positions=new Map(objs.map(o=>[o.id,map.point(o)]));
- const obstacles=objs.filter(o=>['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type)||o.type.startsWith('village-')&&!['village-field','village-square'].includes(o.type))
+ const obstacles=objs.filter(o=>!o.voxelModel||o.voxelModel.solid).filter(o=>['crate','pillar','tree','house','car','wall','rock','lamp','mountain','airplane'].includes(o.type)||o.type.startsWith('village-')&&!['village-field','village-square'].includes(o.type))
   .map(o=>Studio3D.pieceBounds(o,positions.get(o.id))).filter(o=>o.top>.1&&o.bottom<1.35);
  const blocks=(x,z)=>obstacles.some(o=>Math.abs(x-o.x)<o.hx+.3&&Math.abs(z-o.z)<o.hz+.3);
  if(map.zones.length>16){
@@ -403,8 +403,8 @@ function exportObj(raw){
  }
  return out.join('\n')+'\n';
 }
-async function characterEngine(studio,city=false){
- const candidate=studio.files['game.js'],latest=Studio3D.create(false,city)['game.js'];
+async function characterEngine(studio,city=false,voxel=false){
+ const candidate=studio.files['game.js'],latest=Studio3D.create(false,city,voxel)['game.js'];
  if(candidate===latest||Studio3D.canUpgradePieceEngine(candidate))return latest;
  if(typeof candidate!=='string'||!globalThis.crypto?.subtle)throw Error('Este juego usa un motor distinto. Creá un Mundo 3D nuevo para usar esta herramienta sin cambiar tu código.');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate));
@@ -415,7 +415,8 @@ async function characterEngine(studio,city=false){
 async function commitScene(studio,next,selectedId,upgrade=false){
  const previous=studio.files,code=previous['game.js'],level=previous['game-config.js'],project=studio.projectId,owner=studio.sid?.();
  const city=next.cityPlan===true||next.objects.some(o=>o.cityStyle);
- const game=upgrade||city||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio,city):null;
+ const voxel=next.objects.some(o=>o.voxelModel);
+ const game=upgrade||city||voxel||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio,city,voxel):null;
  if(studio.files!==previous||studio.files['game.js']!==code||studio.files['game-config.js']!==level||studio.projectId!==project||studio.sid?.()!==owner)throw Error('Cambió el proyecto. Repetí la acción en el mundo que estás editando.');
  return set(studio,next,selectedId,game);
 }
@@ -634,6 +635,51 @@ function cityStylePanel(source,city){
  return panel;
 }
 function readCityStyle(panel){return panel.hidden?undefined:Studio3D.cityStyle(panel.querySelector('select').value);}
+function parseDesign3D(raw){
+ if(!raw||typeof raw!=='object'||typeof raw.titulo!=='string'||raw.titulo.length>80||!Array.isArray(raw.bloques))
+  throw Error('Elegí el JSON descargado en Taller de diseño 3D. No reemplaza tu escena.');
+ if(!raw.bloques.length||raw.bloques.length>256)throw Error('El diseño debe tener entre 1 y 256 bloques.');
+ const palette=Studio3D.voxelPalette(),cells=Array(256).fill('.');let maxHeight=-1,minHeight=4,minX=8,maxX=-1,minZ=8,maxZ=-1;
+ for(const block of raw.bloques){
+  const color=palette.indexOf(block?.color);
+  if(!block||![block.x,block.y,block.z].every(n=>Number.isInteger(n)&&n>=0)||block.x>=8||block.y>=8||block.z>=4||color<0)throw Error('El diseño tiene un bloque fuera de la cuadrícula o un color no permitido.');
+  const i=block.x+block.y*8+block.z*64;
+  if(cells[i]!=='.')throw Error('El diseño tiene dos bloques en la misma posición.');
+  cells[i]=String(color);
+  minX=Math.min(minX,block.x);maxX=Math.max(maxX,block.x);minZ=Math.min(minZ,block.y);maxZ=Math.max(maxZ,block.y);minHeight=Math.min(minHeight,block.z);maxHeight=Math.max(maxHeight,block.z);
+ }
+ const size=Math.max(maxX-minX+1,maxZ-minZ+1)*.5,height=(maxHeight-minHeight+1)*.5;
+ return {type:'crate',label:raw.titulo.trim().slice(0,32)||'Diseño importado',size,height,color:raw.bloques[0].color,voxelModel:{cells:cells.join(''),solid:false}};
+}
+function voxelControls(source,city=false){
+ const panel=document.createElement('fieldset');panel.className='k3d-transform-group';
+ if(!source.voxelModel){panel.hidden=true;return panel;}
+ const legend=document.createElement('legend');legend.textContent='Diseño 3D importado';panel.append(legend);
+ const count=document.createElement('p');count.textContent=(source.voxelModel.cells.match(/[0-5]/g)||[]).length+' bloques · una sola pieza. Conserva los colores del diseño original.';
+ panel.append(count);
+ if(!city){
+  const label=document.createElement('label'),solid=document.createElement('input');solid.type='checkbox';solid.dataset.voxelSolid='';solid.checked=source.voxelModel.solid;
+  label.append(solid,document.createTextNode(' Usar como obstáculo sólido'));panel.append(label);
+  const help=document.createElement('small');help.textContent='Sin marcar, funciona como decoración. Como obstáculo, cuenta la caja completa, incluso los huecos.';panel.append(help);
+ }
+ return panel;
+}
+function readVoxelControls(source,panel){
+ return source.voxelModel?{...source.voxelModel,solid:panel.querySelector('[data-voxel-solid]')?.checked??source.voxelModel.solid}:undefined;
+}
+function captureDesign3DTarget(studio){
+ if(studio!==window.StudioIA||!studio?.cloudReady||studio.busy||!studio.projectId||!studio.sid?.())return null;
+ if(StudioKits.read(studio.files)?.kind!=='explore3d'||!document.getElementById('k3d-builder'))return null;
+ return Object.freeze({owner:studio.sid(),projectId:studio.projectId,config:studio.files['game-config.js']});
+}
+function openDesign3D(studio,raw,target){
+ const current=captureDesign3DTarget(studio);
+ if(!target||!current||target.owner!==current.owner||target.projectId!==current.projectId||target.config!==current.config)
+  throw Error('Cambió el proyecto o la sesión. Volvé a elegir el Mundo 3D donde querés colocar tu diseño.');
+ const model=parseDesign3D(raw);
+ if(!pieceEditor(studio,model))throw Error('No se abrió la pieza. Cerrá la edición actual y comprobá que haya espacio en esta zona.');
+ return true;
+}
 function pieceEditor(studio,source,{existing=false}={}){
  const app=document.getElementById('krueka-studio'),dock=app?.querySelector('#ks-create');
  if(!dock||studio.busy||!studio.cloudReady||app.querySelector('#k3d-piece-editor'))return;
@@ -665,18 +711,19 @@ function pieceEditor(studio,source,{existing=false}={}){
   try{suggested=freeCharacterSpot(local);}catch(e){suggested={x:3,z:4};}
  }
  for(const [id,[name]] of Object.entries(sceneTypes))fields.type.add(new Option(name,id));
- const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,appearance:source.appearance,cityStyle:source.cityStyle,...suggested};
+ const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,appearance:source.appearance,cityStyle:source.cityStyle,voxelModel:source.voxelModel,...suggested};
+ if(draft.voxelModel){fields.type.disabled=true;fields.type.closest('label').hidden=true;fields.color.closest('label').hidden=true;}
  avatarOptions(fields.avatarStyle);
  for(const [key,field] of Object.entries(fields))field.value=draft[key];
  const x=q('place-x'),z=q('place-z');x.value=draft.x;z.value=draft.z;
  const transforms=q('piece-xyz');transforms.innerHTML=pieceTransformInputs(draft,{includeXZ:false});
- const carDesign=carDesignPanel(draft),urbanDesign=cityStylePanel(draft,cfg.cityPlan);transforms.before(carDesign,urbanDesign);
- const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input'),...carDesign.querySelectorAll('[data-car]'),urbanDesign.querySelector('select')];
+ const carDesign=carDesignPanel(draft),urbanDesign=cityStylePanel(draft,cfg.cityPlan),voxel=voxelControls(draft,cfg.cityPlan);transforms.before(carDesign,urbanDesign,voxel);
+ const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input'),...carDesign.querySelectorAll('[data-car]'),urbanDesign.querySelector('select'),...voxel.querySelectorAll('input')];
  const shape=()=>Studio3D.normalise({objects:[{
   ...draft,...readPieceTransform(transforms,draft),type:fields.type.value,label:fields.label.value.trim()||draft.label,
   size:Number.isFinite(fields.size.valueAsNumber)?fields.size.valueAsNumber:draft.size,
   height:Number.isFinite(fields.height.valueAsNumber)?fields.height.valueAsNumber:draft.height,
-  avatarStyle:fields.avatarStyle.value,color:fields.color.value,appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign)
+  avatarStyle:fields.avatarStyle.value,color:fields.color.value,appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign),voxelModel:readVoxelControls(draft,voxel)
  }]}).objects[0];
  const model=()=>{
   carDesign.hidden=fields.type.value!=='car';urbanDesign.hidden=!cfg.cityPlan||fields.type.value!=='house';
@@ -689,7 +736,7 @@ function pieceEditor(studio,source,{existing=false}={}){
  };
  for(const field of draftInputs){field.addEventListener('input',model);field.addEventListener('change',model);}
  fields.type.onchange=()=>{if(!existing&&fields.label.value===draft.label){draft.label=sceneTypes[fields.type.value][0];fields.label.value=draft.label;model();}};
- frame.dataset.riberaAssetTarget='yes';frame.onload=model;frame.srcdoc=Studio3D.piecePreview(true);
+ frame.dataset.riberaAssetTarget='yes';frame.onload=model;frame.srcdoc=Studio3D.piecePreview(true,!!draft.voxelModel);
  function mark(text,x,z,tag,color){
   const point=document.createElement('span');const [left,top]=worldPosition(x,z);
   point.style.left=left+'%';point.style.top=top+'%';if(color)point.style.setProperty('--dot',color);
@@ -754,6 +801,7 @@ function pieceEditor(studio,source,{existing=false}={}){
  }
  q('place-commit').onclick=()=>place(false);q('place-play').onclick=()=>place(true);
  fields.label.focus({preventScroll:true});
+ return true;
 }
 
 function pieceTransformInputs(source,{includeXZ=true}={}){
@@ -856,7 +904,7 @@ function scenePanel(studio,section,cfg){
    for(const onMap of [false,true]){
     const b=btn(onMap?symbol:o.label,()=>select(o,onMap));b.dataset.k3dId=o.id;b.setAttribute('aria-pressed',String(o.id===selected?.id));
     if(onMap){b.classList.add('k3d-point');b.style.setProperty('--object-color',o.color);b.title=o.label;b.setAttribute('aria-label',o.label);place(b,o.x,o.z);map.append(b);}
-    else{const type=document.createElement('small');type.textContent=kind;b.append(type);list.append(b);}
+    else{const type=document.createElement('small');type.textContent=o.voxelModel?'Diseño 3D':kind;b.append(type);list.append(b);}
    }
   }
   if(!visible.length)list.textContent=local.length?'No hay objetos que coincidan con el filtro.':'Todavía no agregaste objetos a esta zona.';
@@ -876,8 +924,8 @@ function scenePanel(studio,section,cfg){
    else{el.type=type;if(type==='text'){el.maxLength=32;el.required=true;}if(type==='number'){el.min=min;el.max=max;el.step='any';el.required=true;}}
    el.value=o[name]??(type==='model'?'robot':'');inputs[name]=el;label.append(el);fields.append(label);return label;
   }
-  field('label','Nombre','text');field('color','Color','color');field('type','Molde','kind');
-  const avatar=field('avatarStyle','Modelo del personaje','model'),carDesign=carDesignPanel(o),urbanDesign=cityStylePanel(o,cfg.cityPlan);
+  field('label','Nombre','text');field('color','Color','color').hidden=!!o.voxelModel;field('type','Molde','kind').hidden=!!o.voxelModel;
+  const avatar=field('avatarStyle','Modelo del personaje','model'),carDesign=carDesignPanel(o),urbanDesign=cityStylePanel(o,cfg.cityPlan),voxel=voxelControls(o,cfg.cityPlan);
   avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';carDesign.hidden=inputs.type.value!=='car';urbanDesign.hidden=!cfg.cityPlan||inputs.type.value!=='house';};
   field('size','Tamaño base','number',.4,4);field('height','Altura base','number',.5,5);
   const transforms=document.createElement('div');transforms.className='k3d-transform-fields';transforms.innerHTML=pieceTransformInputs(o);
@@ -885,7 +933,7 @@ function scenePanel(studio,section,cfg){
   actions.append(btn('Aplicar cambios',()=>{
    if(![...Object.values(inputs),...transforms.querySelectorAll('input')].every(input=>input.reportValidity()))return;
    const patch=Object.fromEntries(Object.entries(inputs).map(([key,el])=>[key,el.type==='number'?el.valueAsNumber:el.value]));
-   move({...patch,...readPieceTransform(transforms,o),appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
+   move({...patch,...readPieceTransform(transforms,o),appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign),voxelModel:readVoxelControls(o,voxel),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
   }),btn('Escala uniforme desde X',()=>{
    const x=transforms.querySelector('[data-k3d-transform=sx]');if(!x.reportValidity())return;
    const v=x.valueAsNumber;
@@ -903,7 +951,7 @@ function scenePanel(studio,section,cfg){
   if(['crystal','character','drone'].includes(o.type)){
    const note=document.createElement('small');note.textContent='La altura, rotación y escala cambian cómo se ve. En el juego, la interacción sigue tomando X y Z.';form.append(note);
   }
-  form.append(carDesign,urbanDesign,transforms,actions);
+  form.append(carDesign,urbanDesign,voxel,transforms,actions);
   if(cfg.cityPlan&&o.type==='road'){
    const roads=atZone(cfg,zone).filter(p=>p.type==='road'),graph=Studio3D.cityGraph(roads),current=graph.byId.get(o.id);
    if(current){
@@ -1148,7 +1196,7 @@ function builder(studio,el,cfg){
  if(identity!==draftOwner){draftOwner=identity;draftCode='';draftOpen=false;studio.builderCategory='ambiente';}
  const section=document.createElement('section');section.id='k3d-builder';section.className='ks-settings';
  section.innerHTML='<div class="ks-section-label">TU PROYECTO DE VIDEOJUEGO</div><h2>Construí tu mundo por partes</h2><p>Editá una pieza en primer plano, elegí dónde colocarla y probá el mundo. Nada cambia hasta confirmar.</p>'+
-  '<div class="ks-scene-actions"><button type="button" class="ks-btn" id="k3d-new">＋ Nuevo mundo 3D</button><button type="button" class="ks-btn" id="k3d-projects">Mis proyectos</button><button type="button" class="ks-btn" id="k3d-save">Guardar proyecto</button><button type="button" class="ks-btn primary" id="k3d-play">▶ Probar mundo</button><button type="button" class="ks-btn" id="k3d-test-zone">Probar desde esta zona</button><button type="button" class="ks-btn" id="k3d-starters">Retos 3D</button><button type="button" class="ks-btn" id="k3d-edit">Editar una pieza</button></div>'+
+  '<div class="ks-scene-actions"><button type="button" class="ks-btn" id="k3d-new">＋ Nuevo mundo 3D</button><button type="button" class="ks-btn" id="k3d-projects">Mis proyectos</button><button type="button" class="ks-btn" id="k3d-save">Guardar proyecto</button><button type="button" class="ks-btn primary" id="k3d-play">▶ Probar mundo</button><button type="button" class="ks-btn" id="k3d-test-zone">Probar desde esta zona</button><button type="button" class="ks-btn" id="k3d-starters">Retos 3D</button><button type="button" class="ks-btn" id="k3d-edit">Editar una pieza</button><button type="button" class="ks-btn" id="k3d-import-design">Importar diseño 3D</button><input id="k3d-file-design" type="file" accept=".json,application/json" hidden></div>'+
   '<p class="ks-tip">Antes de salir, tocá «Guardar proyecto» y esperá la confirmación. La próxima clase, entrá con tu mismo código y abrilo en «Mis proyectos».</p><div id="k3d-zone-slot"></div><div id="k3d-scene-slot"></div><details open><summary>1. Elegí una plantilla</summary><label>Categoría <select id="k3d-category"></select></label><label>Plantilla <select id="k3d-piece"></select></label><p id="k3d-about"></p>'+
   '<div class="ks-scene-actions"><button type="button" class="ks-btn primary" id="k3d-apply-part">Agregar al mundo</button><button type="button" class="ks-btn" id="k3d-copy-code">Copiar plantilla</button><button type="button" class="ks-btn" id="k3d-hero" hidden>Usar como protagonista</button></div></details>'+
   '<details id="k3d-paste-panel"><summary>2. Pegar o editar una plantilla</summary><label>Código de la plantilla<textarea id="k3d-paste-code" rows="7" maxlength="16000" spellcheck="false"></textarea></label><p>Para cambiar un color, editá <code>color</code>. Para cambiar un molde, elegí antes otra plantilla o editá el tipo con un valor de la misma categoría. Pegá JSON, no JavaScript.</p><div class="ks-scene-actions"><button type="button" class="ks-btn primary" id="k3d-apply-paste">Revisar y agregar</button><button type="button" class="ks-btn" id="k3d-save-part">Guardar en mis plantillas</button></div></details>'+
@@ -1174,6 +1222,19 @@ function builder(studio,el,cfg){
  scenePanel(studio,section.querySelector('#k3d-scene-slot'),cfg);
  const query=id=>section.querySelector('#k3d-'+id);
  const say=msg=>{query('build-result').textContent=msg;};
+ const designBtn=query('import-design'),designFile=query('file-design');
+ designBtn.onclick=()=>{if(studio.cloudReady&&!studio.busy)designFile.click();};
+ designFile.onchange=async()=>{
+  const file=designFile.files[0];designFile.value='';if(!file)return;
+  const target=captureDesign3DTarget(studio);
+  try{
+   if(!file.name.toLowerCase().endsWith('.json')||file.size>64000)throw Error('Elegí un archivo JSON del Taller de diseño 3D de hasta 64 KB.');
+   let raw;try{raw=JSON.parse(await file.text());}catch(_error){throw Error('El archivo no contiene un JSON válido.');}
+   if(!section.isConnected)return;
+   openDesign3D(studio,raw,target);
+  }catch(error){if(section.isConnected)say('No se pudo importar: '+error.message);}
+ };
+
  const built=library(),saved=customParts(studio);
  const all=[...built,...saved.map(p=>({...p,saved:true}))];
  const cat=query('category'),selector=query('piece'),paste=query('paste-code'),pastePanel=query('paste-panel');
@@ -1348,6 +1409,6 @@ async function applyAxis(studio,id,key,value){
  const patch=key==='x'||key==='z'?{[key]:value}:{transform:Studio3D.cleanPieceTransform({...o.transform,[key]:value})};
  await commitScene(studio,{...cfg,objects:cfg.objects.map(piece=>piece.id===id?{...piece,...patch}:piece)},id);
 }
-window.Krueka3DToolbox={editSelection:focusPieceInspector,focusHero:focusHeroInspector,applyAxis,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
+window.Krueka3DToolbox={editSelection:focusPieceInspector,focusHero:focusHeroInspector,applyAxis,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,parseDesign3D,captureDesign3DTarget,openDesign3D,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
 install();
 })();

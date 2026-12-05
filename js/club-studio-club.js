@@ -15,6 +15,7 @@ const categories=[
  {id:'animes',icon:'✨',name:'Anime original',desc:'Creá escenas animadas propias.'},
  {id:'flyers',icon:'📣',name:'Flyers y afiches',desc:'Diseñá publicidad y carteles.'},
  {id:'dibujos',icon:'🎨',name:'Dibujos',desc:'Componé ilustraciones digitales.'},
+ {id:'diseno-3d',icon:'⬡',name:'Diseño 3D',desc:'Modelá edificios y personajes por capas. Guardá el diseño y usalo en videojuegos.'},
  {id:'animaciones',icon:'🎞️',name:'Animaciones',desc:'Dale movimiento a tus personajes.',kit:'animation'},
  {id:'videos',icon:'🎬',name:'Videos',desc:'Editá escenas y exportá tu trabajo.',kit:'video-edit'}
 ];
@@ -181,7 +182,7 @@ function mount(s){
   feedback.querySelector('#ck-feedback-status').textContent='';
   const manual=feedback.querySelector('#ck-feedback-manual');manual.hidden=true;manual.querySelector('textarea').value='';
  });
- const chips=[{id:'todos',name:'Todos',icon:'🌟'},...categories];
+ const chips=[{id:'todos',name:'Todos',icon:'🌟'},...categories.filter(c=>c.id!=='diseno-3d')];
  gallery.querySelector('#ck-filters').replaceChildren(...chips.map(c=>{
   const btn=document.createElement('button');btn.type='button';btn.textContent=c.icon+' '+c.name;btn.dataset.category=c.id;btn.onclick=()=>{closeViewer();filter=c.id;renderCards(s);};return btn;
  }));
@@ -480,7 +481,8 @@ studio.createKit=async function(id){
 };
 studio.switchProject=async function(id){
  await originalSwitch.apply(this,arguments);
- if(this.projectId===id&&isCreative(this))this.showTab('club-work');
+ if(this.projectId===id&&window.StudioDisenoModelos?.isDesign(this))this.showTab('create');
+ else if(this.projectId===id&&isCreative(this))this.showTab('club-work');
 };
 studio.close=async function(){clearTimeout(pending);galleryLoad=null;closeViewer();items=[];panel=null;work=null;gallery=null;return originalClose.apply(this,arguments);};
 window.ClubKrueka={categories,build,normalized,isCreative,load};
