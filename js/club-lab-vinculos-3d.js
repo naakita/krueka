@@ -23,14 +23,14 @@ function rotate([x,y,z],yaw,pitch){
  const up=y*Math.cos(b)+z*Math.sin(b),forward=z*Math.cos(b)-y*Math.sin(b);
  return [x*Math.cos(a)+forward*Math.sin(a),up,forward*Math.cos(a)-x*Math.sin(a)];
 }
-function resolve(mode,{x,y,z,yaw,pitch,scale}){
+function resolve(mode,{x,y,z,yaw,pitch,scale},localOffset=offset){
  const t=[x,y,z],result={position:[...initialPosition],yaw:0,pitch:0,scale:1};
  if(mode==='aim'||mode==='look'){
   const [dx,dy,dz]=sub(t,initialPosition),ground=Math.hypot(dx,dz);
   if(ground>eps)result.yaw=Math.atan2(dx,dz)*deg;
   if(mode==='aim'&&Math.hypot(ground,dy)>eps)result.pitch=Math.atan2(dy,ground)*deg;
  }else if(mode==='parent'){
-  result.position=add(t,rotate(offset,yaw,pitch));result.yaw=yaw;result.pitch=pitch;
+  result.position=add(t,rotate(localOffset,yaw,pitch));result.yaw=yaw;result.pitch=pitch;
  }else if(mode==='position')result.position=t;
  else if(mode==='rotation'){result.yaw=yaw;result.pitch=pitch;}
  else if(mode==='scale')result.scale=scale;
@@ -39,7 +39,8 @@ function resolve(mode,{x,y,z,yaw,pitch,scale}){
 if(typeof module!=='undefined'&&module.exports)module.exports={resolve,rotate,defaults,initialPosition,offset};
 if(typeof document==='undefined')return;
 const $=id=>document.getElementById(id);
-const ids=Object.keys(defaults);
+const ids=Object.keys(defaults),offsetIds=['offsetX','offsetY','offsetZ'];
+let lastPose=resolve('none',defaults),frozenPose=null;
 const svgNs='http://www.w3.org/2000/svg';
 const fmt=new Intl.NumberFormat('es-PY',{maximumFractionDigits:2});
 const num=n=>fmt.format(Math.abs(n)<1e-6?0:n);
@@ -88,6 +89,10 @@ function shadow(group,p,c){
 function draw(mode,input,s){
  const models=$('models');models.replaceChildren();
  const t=[input.x,input.y,input.z];
+ const coords=[project(t),project(s.position)];
+ const x0=Math.min(0,...coords.map(p=>p[0]-50)),y0=Math.min(0,...coords.map(p=>p[1]-50));
+ const x1=Math.max(650,...coords.map(p=>p[0]+50)),y1=Math.max(390,...coords.map(p=>p[1]+50));
+ $('scene').setAttribute('viewBox',[x0,y0,x1-x0,y1-y0].join(' '));
  shadow(models,t,'#c997ff');shadow(models,s.position,'#65dfaa');
  if(mode!=='none')line(models,s.position,t,{stroke:'#f4e6ff','stroke-width':1.6,'stroke-opacity':.62,'stroke-dasharray':'6 5'});
  const targetFaces=makeFaces(block,solid,t,input.yaw,input.pitch,input.scale,['#dfbaff','#ba83f0','#6f419d','#8756c2','#a871dc','#a16fcf']);
@@ -102,10 +107,15 @@ function draw(mode,input,s){
 }
 function update(){
  const input=Object.fromEntries(ids.map(k=>[k,Number($(k).value)]));
- const mode=$('mode').value;
+ const selected=$('mode').value, active=$('active').checked,mode=active?selected:'none';
+ $('active').disabled=selected==='none';
+ $('parentOffset').hidden=selected!=='parent';
+ const localOffset=offsetIds.map(id=>Number($(id).value));
  for(const id of ids)$(id+'Value').textContent=num(input[id])+(['yaw','pitch'].includes(id)?'°':id==='scale'?'×':'');
- const source=resolve(mode,input);
- $('rule').textContent=rules[mode];
+ offsetIds.forEach((id,i)=>{$(id+'Value').textContent=num(localOffset[i]);$(id).disabled=$('locked').checked;});
+ const source=active?resolve(mode,input,localOffset):frozenPose||lastPose;
+ lastPose=source;
+ $('rule').textContent=(!active?'Vínculo desactivado: la flecha queda en su última posición, giro y tamaño. Elegido: ':'')+rules[selected];
  $('outPosition').textContent=source.position.map(num).join(' / ');
  $('outRotation').textContent=num(source.yaw)+'° / '+num(source.pitch)+'°';
  $('outScale').textContent=num(source.scale)+'×';
@@ -115,9 +125,17 @@ function update(){
 }
 drawGrid();
 for(const k of ids)$(k).addEventListener('input',update);
-$('mode').addEventListener('change',update);
+for(const k of offsetIds)$(k).addEventListener('input',update);
+$('locked').addEventListener('change',update);
+$('active').addEventListener('change',()=>{frozenPose=$('active').checked?null:lastPose;update();});
+$('mode').addEventListener('change',()=>{
+ if($('mode').value==='none'){$('active').checked=true;frozenPose=null;}
+ update();
+});
 $('reset').addEventListener('click',()=>{
  for(const k of ids)$(k).value=defaults[k];
+ offsetIds.forEach((k,i)=>{$(k).value=offset[i];});
+ $('active').checked=true;$('locked').checked=true;frozenPose=null;
  $('mode').value='none';update();$('mode').focus();
 });
 update();

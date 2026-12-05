@@ -3,7 +3,10 @@
  'use strict';
  const MAX_RINGS=8, UP=0.5, MIN_RADIUS=.34, MAX_RADIUS=2.3;
  const bound=(val,min,max)=>Math.min(max,Math.max(min,val));
- const initial=(sides=4)=>({sides:[3,4,6].includes(sides)?sides:4,rings:[{y:0,s:1},{y:1,s:1}],divided:false,openCap:false,invertCap:false});
+ function initial(choice=4){
+  const cone=choice==='cone',sides=cone?12:[3,4,6,12].includes(Number(choice))?Number(choice):4;
+  return {preset:cone?'cone':sides,sides,rings:[{y:0,s:1},{y:1,s:cone?.53:1}],divided:false,openCap:false,invertCap:false};
+ }
  function edit(model,action,target=null){
   const rings=model.rings.map(r=>({...r,...(r.corner?{corner:[...r.corner]}:{})})), last=rings.at(-1);
   if(action==='hole')return {...model,rings,openCap:!model.openCap,invertCap:false};
@@ -20,7 +23,8 @@
    const corner=last.corner||Array(model.sides).fill(1);
    let changed=false;
    for(const i of touched){
-    const next=bound(corner[i]+(action==='cornerIn'?-.08:.08),.86,1.14);
+    const limit=model.sides>=12?.06:.14;
+    const next=bound(corner[i]+(action==='cornerIn'?-.08:.08),1-limit,1+limit);
     changed=changed||next!==corner[i];corner[i]=next;
    }
    if(!changed)return null;last.corner=corner;
@@ -77,7 +81,17 @@
  const doc=root.document,$=id=>doc.getElementById(id);
  const svg=$('mesh-view');
  if(!svg)return;
- let model=initial(),history=[],selected=false,yaw=-.32,pitch=.55;
+ const stage=$('mesh-stage'),startView={yaw:-.32,pitch:.55,panX:0,panY:0,zoom:1};
+ let model=initial(),history=[],selected=false,viewState={...startView},navMode='orbit',gridVisible=true,gesture=null,ignoreClick=false;
+ function updateView({orbitX=0,orbitY=0,dx=0,dy=0,zoom=1}={}){
+  viewState.yaw=(viewState.yaw+orbitX)%(Math.PI*2);
+  viewState.pitch=bound(viewState.pitch+orbitY,.1,1.35);
+  viewState.panX=bound(viewState.panX+dx,-360,360);
+  viewState.panY=bound(viewState.panY+dy,-280,280);
+  viewState.zoom=bound(viewState.zoom*zoom,.45,3.2);
+  render();
+ }
+ function resetView(){viewState={...startView};render();}
  const ns='http://www.w3.org/2000/svg';
  function currentTarget(){
   const [kind,index]=$('local-target').value.split(':');
@@ -101,15 +115,16 @@
  const points=list=>list.map(p=>p.slice(0,2).map(numeric).join(',')).join(' ');
  function render(){
   const {vertices,faces,edgeMap}=geometry(model),maxHeight=model.rings.at(-1).y;
-  const ground=$('mesh-ground'),g=$('mesh-faces'),dots=$('mesh-points');
-  ground.replaceChildren();g.replaceChildren();dots.replaceChildren();
-  const s=51*Math.min(1,2.4/Math.max(maxHeight,...model.rings.map(r=>r.s)));
+  const ground=$('mesh-ground'),g=$('mesh-faces'),dots=$('mesh-points'),axes=$('mesh-axes');
+  ground.replaceChildren();g.replaceChildren();dots.replaceChildren();axes.replaceChildren();
+  const {yaw,pitch,panX,panY,zoom}=viewState;
+  const s=51*zoom*Math.min(1,2.4/Math.max(maxHeight,...model.rings.map(r=>r.s)));
   const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch),center=maxHeight*.48;
   const projection=([x,y,z])=>{
    const ry=y-center, rz=x*sy+z*cy;
-   return [240+(x*cy-z*sy)*s,176-(ry*cp-rz*sp)*s,ry*sp+rz*cp];
+   return [240+panX+(x*cy-z*sy)*s,176+panY-(ry*cp-rz*sp)*s,ry*sp+rz*cp];
   };
-  for(let a=-3;a<=3;a++){
+  if(gridVisible)for(let a=-3;a<=3;a++){
    for(const plane of [[[a,0,-3],[a,0,3]],[[-3,0,a],[3,0,a]]]){
     const [p,q]=plane.map(projection);
     add(ground,'line',{x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:'#6ba0a0','stroke-opacity':a===0?.56:.25,'stroke-width':1});
@@ -145,6 +160,14 @@
    const [cx,cy]=projected[i];
    add(dots,'circle',{cx,cy,r:4,fill:'#fff2b2',stroke:'#102231','stroke-width':1.5,'data-vertex':i,'pointer-events':'none'});
   }
+  const origin=projection([0,0,0]);
+  for(const [letter,color,axis] of [['X','#ff8d87',[1,0,0]],['Y','#91edab',[0,1,0]],['Z','#9cb6ff',[0,0,1]]]){
+   const q=projection(axis),x=435+22*(q[0]-origin[0])/s,y=294+22*(q[1]-origin[1])/s;
+   add(axes,'line',{x1:435,y1:294,x2:x,y2:y,stroke:color,'stroke-width':2});
+   add(axes,'text',{x,y:y-3,fill:color,'font-size':10,'font-weight':700,'text-anchor':'middle'}).textContent=letter;
+  }
+  $('view-zoom').textContent=Math.round(zoom*100)+' %';
+  $('zoom-in').disabled=zoom>=3.2;$('zoom-out').disabled=zoom<=.45;
   $('vertexTotal').textContent=vertices.length;$('edgeTotal').textContent=edgeMap.size;$('faceTotal').textContent=faces.length;
   $('selection-tag').textContent=model.openCap?'Hueco abierto':model.invertCap?'Normal invertida':selected?(model.divided?'Tapa · dividida':'Tapa seleccionada'):'Sin selección';
   $('boundaryTotal').textContent=[...edgeMap.values()].filter(n=>n===1).length;
@@ -161,11 +184,57 @@
   selected=active;render();say(active?(model.openCap?'Borde seleccionado. Podés cerrar el hueco.':'Tapa seleccionada. Podés darle altura, ancho o dividirla.'):'Selección quitada.');
  }
  $('select-cap').addEventListener('click',()=>select(!selected));
- svg.addEventListener('click',e=>{if(e.target.getAttribute('data-kind')==='cap')select(true);});
+ svg.addEventListener('click',e=>{if(!ignoreClick&&!e.altKey&&e.target.getAttribute('data-kind')==='cap')select(true);ignoreClick=false;});
+ stage.addEventListener('pointerdown',e=>{
+  if(gesture||![0,1].includes(e.button))return;
+  ignoreClick=false;
+  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,mode:e.altKey&&e.button===0?'orbit':e.button===1?'pan':navMode};
+  if(e.button===1)e.preventDefault();
+ });
+ stage.addEventListener('pointermove',e=>{
+  if(!gesture||e.pointerId!==gesture.id)return;
+  const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+  if(!gesture.moved&&Math.hypot(dx,dy)<4)return;
+  if(!gesture.moved){
+   gesture.moved=true;stage.setPointerCapture(e.pointerId);stage.dataset.dragging='true';
+  }
+  gesture.x=e.clientX;gesture.y=e.clientY;
+  const box=svg.getBoundingClientRect(),pixel=1/Math.min(box.width/480,box.height/340);
+  if(gesture.mode==='pan')updateView({dx:dx*pixel,dy:dy*pixel});
+  else updateView({orbitX:dx*.009,orbitY:dy*.009});
+  e.preventDefault();
+ });
+ function finishGesture(e){
+  if(!gesture||e.pointerId!==gesture.id)return;
+  ignoreClick=gesture.moved;gesture=null;delete stage.dataset.dragging;
+  if(stage.hasPointerCapture(e.pointerId))stage.releasePointerCapture(e.pointerId);
+ }
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(name,finishGesture);
+ root.addEventListener('pointerup',finishGesture);
+ stage.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+ stage.addEventListener('wheel',e=>{
+  e.preventDefault();const d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?240:1);updateView({zoom:Math.exp(-bound(d,-190,190)*.0024)});
+ },{passive:false});
+ stage.addEventListener('keydown',e=>{
+  const arrows={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+  if(arrows[e.key]){
+   const [x,y]=arrows[e.key];
+   if(e.shiftKey)updateView({dx:x*20,dy:y*20});else updateView({orbitX:x*.18,orbitY:-y*.15});
+  }else if(['+','=','-'].includes(e.key))updateView({zoom:e.key==='-'?1/1.2:1.2});
+  else if(e.key==='0')resetView();
+  else return;
+  e.preventDefault();
+ });
+ for(const mode of ['orbit','pan'])$('mode-'+mode).addEventListener('click',()=>{
+  navMode=mode;for(const option of ['orbit','pan'])$('mode-'+option).setAttribute('aria-pressed',String(option===mode));
+ });
+ $('view-grid').addEventListener('click',()=>{gridVisible=!gridVisible;$('view-grid').setAttribute('aria-pressed',String(gridVisible));render();});
+ for(const [id,zoom] of [['zoom-in',1.2],['zoom-out',1/1.2]])$(id).addEventListener('click',()=>updateView({zoom}));
+ $('view-reset').addEventListener('click',resetView);
  $('inspect').addEventListener('change',render);
  $('local-target').addEventListener('change',render);
- $('primitive').addEventListener('change',e=>{model=initial(Number(e.target.value));history=[];initTargets();select(false);say('Figura inicial cambiada.');});
- $('reset').addEventListener('click',()=>{model=initial(model.sides);history=[];initTargets();yaw=-.32;pitch=.55;select(false);say('Figura restablecida.');});
+ $('primitive').addEventListener('change',e=>{model=initial(e.target.value);history=[];initTargets();select(false);say('Figura inicial cambiada.');});
+ $('reset').addEventListener('click',()=>{model=initial(model.preset);history=[];initTargets();viewState={...startView};select(false);say('Figura restablecida.');});
  $('undo').addEventListener('click',()=>{if(!history.length)return;model=history.pop();render();say('Deshiciste el último cambio de la malla.');});
  const labels={extrude:'Extruiste la tapa. Aparecieron nuevas paredes.',scaleIn:'Angostaste la tapa sin agregar caras.',scaleOut:'Ensanchaste la tapa sin agregar caras.',divide:'Dividiste la tapa en triángulos. La forma exterior no cambió.',bevel:'Agregaste una franja inclinada en el borde de arriba: un bisel local.',cornerIn:'Acercaste al centro la parte elegida de la tapa.',cornerOut:'Alejaste del centro la parte elegida de la tapa.',hole:next=>next.openCap?'Quitaste la tapa. Contá las aristas libres del hueco.':'Cerraste el hueco. Volvieron a cero las aristas libres.',flip:next=>next.invertCap?'Invertiste la normal al cambiar el orden de los vértices. Desde arriba no se dibuja esa cara, pero no la borraste.':'Restauraste la orientación de la tapa.'};
  for(const action of Object.keys(labels))$(action).addEventListener('click',()=>{
@@ -173,7 +242,7 @@
   history.push(model);if(history.length>24)history.shift();model=next;render();say(typeof labels[action]==='function'?labels[action](next):labels[action]);
  });
  for(const [id,dy,dp] of [['turnLeft',-.24,0],['turnRight',.24,0],['turnUp',0,.17],['turnDown',0,-.17]])$(id).addEventListener('click',()=>{
-  yaw+=dy;pitch=bound(pitch+dp,.1,1.35);render();say('Cambió la vista. La geometría está igual.');
+  updateView({orbitX:dy,orbitY:dp});say('Cambió la vista. La geometría está igual.');
  });
  $('download').addEventListener('click',()=>{
   const link=doc.createElement('a'),url=root.URL.createObjectURL(new Blob([obj(model)],{type:'text/plain'}));

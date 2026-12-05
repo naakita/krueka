@@ -18,7 +18,7 @@ function assertClosed({vertices,faces,edgeMap}){
  assert.ok([...orientation.values()].every(n=>n===0),'las caras están orientadas consistentemente');
 }
 test('Extrusión, escala, subdivisión y OBJ producen una malla cerrada',()=>{
- for(const n of [3,4,6]){
+ for(const n of [3,4,6,12]){
   const m=initial(n),taller=edit(m,'extrude'),narrow=edit(taller,'scaleIn'),split=edit(narrow,'divide');
   assert.deepEqual(counts(geometry(m)),[2*n,3*n,n+2]);
   assert.deepEqual(counts(geometry(taller)),[3*n,5*n,2*n+2]);
@@ -52,6 +52,9 @@ test('Extrusión, escala, subdivisión y OBJ producen una malla cerrada',()=>{
   assert.notEqual(obj(one),obj(edge));
   for(const candidate of [bevel,one,edge,edit(edge,'extrude'),edit(edge,'divide')])assertClosed(geometry(candidate));
  }
+ const cone=initial('cone'),cylinder=initial(12);
+ assert.equal(cone.rings[1].s,.53);assert.notEqual(obj(cone),obj(cylinder));
+ assertClosed(geometry(cone));assertClosed(geometry(edit(cone,'extrude')));
 });
 test('Lab en Chromium: selección, edición, deshacer, descarga y ancho 320–1280',async()=>{
  const server=http.createServer((req,res)=>{
@@ -67,7 +70,7 @@ test('Lab en Chromium: selección, edición, deshacer, descarga y ancho 320–12
   const base='http://127.0.0.1:'+server.address().port;
   for(const width of [1280,390,320]){
    const context=await browser.newContext({viewport:{width,height:900},acceptDownloads:true});
-   const page=await context.newPage(),external=[],errors=[];
+   const page=await context.newPage(),external=[],errors=[];page.setDefaultTimeout(8000);
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():(external.push(r.request().url()),r.abort()));
    await page.goto(base+baseRoute);
@@ -79,7 +82,41 @@ test('Lab en Chromium: selección, edición, deshacer, descarga y ancho 320–12
    if(width===320)await btn('Seleccionar tapa').press('Enter');
    else await page.locator('polygon[data-kind="cap"]').first().click();
    assert.equal(await btn('Quitar selección').getAttribute('aria-pressed'),'true');
+   const stage=page.locator('#mesh-stage'),first=page.locator('#mesh-faces polygon').first(),zoom=page.locator('#view-zoom');
+   async function pointer(){await stage.scrollIntoViewIfNeeded();const box=await stage.boundingBox();return [box.x+box.width*.29,box.y+box.height*.40];}
+   const baseline=await first.getAttribute('points');
+   async function drag(button,withAlt=false){
+    const [x,y]=await pointer();if(withAlt)await page.keyboard.down('Alt');
+    await page.mouse.move(x,y);await page.mouse.down({button});
+    await page.mouse.move(x+35,y+14,{steps:5});await page.mouse.up({button});
+    if(withAlt)await page.keyboard.up('Alt');
+   }
+   await btn('Desplazar').click();
+   await drag('left',true);
+   assert.notEqual(await first.getAttribute('points'),baseline,'Alt + arrastrar orbita incluso en modo Desplazar ('+width+')');
+   const afterOrbit=await first.getAttribute('points');
+   await drag('left');assert.notEqual(await first.getAttribute('points'),afterOrbit,'modo Desplazar mueve la vista');
+   const afterPan=await first.getAttribute('points');
+   await drag('middle');assert.notEqual(await first.getAttribute('points'),afterPan,'el botón central también desplaza');
+   await page.mouse.move(...await pointer());await page.mouse.wheel(0,-110);
+   await page.waitForFunction(()=>document.getElementById('view-zoom').textContent!=='100 %');
+   assert.match(await zoom.textContent(),/^130 %$/);
+   assert.equal(await btn('Quitar selección').getAttribute('aria-pressed'),'true','navegar no pierde la selección');
+   assert.deepEqual(await getCounts(),[8,12,6],'navegar no cambia el modelo');
+   await btn('Centrar vista').click();assert.equal(await first.getAttribute('points'),baseline);
+   assert.equal(await zoom.textContent(),'100 %');
+   await stage.press('ArrowRight');assert.notEqual(await first.getAttribute('points'),baseline);
+   const afterKey=await first.getAttribute('points');
+   await stage.press('Shift+ArrowDown');assert.notEqual(await first.getAttribute('points'),afterKey);
+   await stage.press('+');assert.equal(await zoom.textContent(),'120 %');
+   await stage.press('0');assert.equal(await zoom.textContent(),'100 %');
+   await btn('Mostrar cuadrícula').click();assert.equal(await page.locator('#mesh-ground line').count(),0);
+   assert.deepEqual(await page.locator('#mesh-axes text').allTextContents(),['X','Y','Z']);
+   await btn('Mostrar cuadrícula').click();assert.equal(await page.locator('#mesh-ground line').count(),14);
+   await btn('Orbitar').click();
    await btn('Extruir +0,5').click();assert.deepEqual(await getCounts(),[12,20,10]);
+   await page.getByRole('button',{name:'Acercar vista'}).click();
+   await btn('Centrar vista').click();assert.deepEqual(await getCounts(),[12,20,10],'centrar solo modifica la cámara');
    const faces=page.locator('#mesh-faces'),before=await faces.innerHTML();
    await btn('Angostar').click();assert.deepEqual(await getCounts(),[12,20,10]);assert.notEqual(await faces.innerHTML(),before);
    await btn('Dividir en triángulos').click();assert.deepEqual(await getCounts(),[13,24,13]);
@@ -128,6 +165,12 @@ test('Lab en Chromium: selección, edición, deshacer, descarga y ancho 320–12
    await btn('Deshacer').click();assert.equal(await faces.innerHTML(),beforePoint);
    await btn('Deshacer').click();assert.deepEqual(await getCounts(),[8,12,6]);
    await page.getByLabel('Figura inicial').selectOption('3');assert.deepEqual(await getCounts(),[6,9,5]);
+   await page.getByLabel('Figura inicial').selectOption('12');assert.deepEqual(await getCounts(),[24,36,14]);
+   const cylinder=await faces.innerHTML();
+   await page.getByLabel('Figura inicial').selectOption('cone');assert.deepEqual(await getCounts(),[24,36,14]);
+   const cone=await faces.innerHTML();assert.notEqual(cone,cylinder);
+   await btn('Seleccionar tapa').click();await btn('Extruir +0,5').click();assert.deepEqual(await getCounts(),[36,60,26]);
+   await btn('Restablecer figura').click();assert.equal(await faces.innerHTML(),cone,'reinicio conserva el perfil de cono truncado');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
    if(width===1280&&process.env.MESH_SCREENSHOT)await page.screenshot({path:process.env.MESH_SCREENSHOT,fullPage:true});

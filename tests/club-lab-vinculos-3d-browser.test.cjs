@@ -23,6 +23,9 @@ test('Los seis vínculos cambian solo los componentes indicados',()=>{
  steady.position.forEach((v,i)=>approx(v,[1-1.3,3,2+.55][i]));
  turned.position.forEach((v,i)=>approx(v,[1+.55,3,2+1.3][i]));
  assert.equal(turned.scale,1);
+ const custom=resolve('parent',{...t,pitch:0},[1,0,0]);
+ custom.position.forEach((v,i)=>approx(v,[1,3,1][i]));
+ assert.equal(custom.scale,1);
 });
 test('Chromium: controles, vista, perspectiva, flujo sin red externa a 320 y 1280',async()=>{
  const server=http.createServer((req,res)=>{
@@ -38,6 +41,7 @@ test('Chromium: controles, vista, perspectiva, flujo sin red externa a 320 y 128
   for(const width of [320,1280]){
    const context=await browser.newContext({viewport:{width,height:900}});
    const page=await context.newPage(),errors=[],external=[];
+   page.setDefaultTimeout(5000);
    page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>r.request().url().startsWith(base+'/')?r.continue():(external.push(r.request().url()),r.abort()));
    await page.goto(base+route);
@@ -50,10 +54,26 @@ test('Chromium: controles, vista, perspectiva, flujo sin red externa a 320 y 128
    await pick('look');assert.match(await r(),/\/ 0°$/);assert.equal(await p(),original);
    await pick('position');assert.notEqual(await p(),original);
    await pick('parent');const beforeOrbit=await p();await page.locator('#yaw').press('End');assert.notEqual(await p(),beforeOrbit);assert.match(await r(),/^180°/);
+   const toggle=page.getByRole('checkbox',{name:'Activar vínculo'});
+   const parentPose=await p(),parentRotation=await r();
+   await toggle.uncheck();
+   await page.locator('#x').press('End');
+   assert.equal(await p(),parentPose);assert.equal(await r(),parentRotation);
+   assert.equal(await page.locator('#mode').inputValue(),'parent');
+   await toggle.check();assert.notEqual(await p(),parentPose);
+   assert.equal(await page.locator('#offsetX').isDisabled(),true);
+   const parentWithDefault=await p(),lock=page.getByRole('checkbox',{name:'Fijar desplazamiento'});
+   await lock.uncheck();await page.locator('#offsetX').press('End');
+   const newParent=await p();assert.notEqual(newParent,parentWithDefault);
+   await lock.check();assert.equal(await page.locator('#offsetX').isDisabled(),true);assert.equal(await p(),newParent);
    await pick('rotation');assert.equal(await p(),original);assert.match(await r(),/^180°/);
+   assert.equal(await page.locator('#parentOffset').isVisible(),false);
+   await pick('parent');assert.equal(await p(),newParent);
+   await pick('rotation');
    await pick('scale');await page.locator('#scale').press('End');assert.equal(await s(),'2×');assert.equal(await p(),original);assert.equal(await r(),'0° / 0°');
    await page.getByRole('button',{name:'Reiniciar escena'}).click();assert.equal(await page.locator('#mode').inputValue(),'none');
    assert.equal(await s(),'1×');assert.equal(await cad(),figure);
+   await pick('parent');assert.equal(await page.locator('#offsetX').inputValue(),'-1.3');assert.equal(await lock.isChecked(),true);
    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    if(width===1280&&process.env.VINCULOS_SCREENSHOT)await page.screenshot({path:process.env.VINCULOS_SCREENSHOT,fullPage:true});

@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),{test}=require('node:test');
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path');
 const {chromium}=require('playwright-core');
-const {makeTerrain,readTerrain,changeTerrain,terrainObj}=require('../js/club-lab-terreno-3d.js');
+const {makeTerrain,readTerrain,changeTerrain,brushFootprint,windVector,terrainFaces,terrainObj}=require('../js/club-lab-terreno-3d.js');
 
 test('Terreno: suavizado local, límites, materiales y OBJ de 49 vértices / 72 triángulos',()=>{
   const scene=makeTerrain();
@@ -27,6 +27,34 @@ test('Terreno: suavizado local, límites, materiales y OBJ de 49 vértices / 72 
   assert.equal(lines.filter(l=>l.startsWith('f ')).length,72);
   assert.ok(lines.includes('v 0 1.2 0'));
   assert.ok(lines.filter(l=>l.startsWith('f ')).every(l=>l.split(' ').slice(1).every(i=>Number(i)>=1&&Number(i)<=49)));
+});
+
+test('La huella del pincel gira, espacia, recorta bordes y conserva proyectos anteriores',()=>{
+  assert.deepEqual(brushFootprint(3,3,7),[24]);
+  assert.equal(brushFootprint(3,3,7,3).length,9);
+  assert.equal(brushFootprint(3,3,7,5).length,21);
+  assert.equal(brushFootprint(3,3,7,5,'round',0,2).length,5);
+  assert.ok(brushFootprint(0,0,7,5).length<21);
+  const hz=brushFootprint(3,3,7,5,'oval',0), vt=brushFootprint(3,3,7,5,'oval',90);
+  assert.ok(hz.includes(22)&&!vt.includes(22)&&vt.includes(10)&&!hz.includes(10));
+  const model=makeTerrain();
+  delete model.holes;delete model.windMode;
+  const loaded=readTerrain(model);
+  assert.equal(loaded.windMode,'directional');
+  assert.deepEqual(loaded.holes,Array(36).fill(false));
+  assert.throws(()=>readTerrain({...model,holes:[true]}),/formato válido/);
+  assert.throws(()=>readTerrain({...model,windMode:'inventado'}),/formato válido/);
+  assert.equal(changeTerrain(loaded,21,'hole'),true);
+  assert.equal(changeTerrain(loaded,21,'hole'),false);
+  assert.equal(terrainFaces(loaded).length,70);
+  assert.doesNotMatch(terrainObj(loaded),/^f 25 32 26$/m);
+  assert.equal(changeTerrain(loaded,21,'fill'),true);
+  assert.match(terrainObj(loaded),/^f 25 32 26$/m);
+  assert.deepEqual(windVector('directional',2,1,2,500),windVector('directional',6,1,2,500));
+  const near=windVector('radial',4,3,2,500), far=windVector('radial',6,3,2,500);
+  assert.ok(near[0]>far[0]&&far[0]>0);
+  assert.ok(windVector('radial',2,3,2,500)[0]<0);
+  assert.deepEqual(windVector('radial',3,3,2,500),[0,0]);
 });
 
 test('Navegador: editar, girar, plantar, viento, teclado, deshacer, descargas y volver a abrir',async()=>{
@@ -61,8 +89,42 @@ test('Navegador: editar, girar, plantar, viento, teclado, deshacer, descargas y 
     await page.keyboard.press('Space');
     assert.match(await canvas.getAttribute('aria-label'),/árboles 1/);
     await page.locator('#wind').selectOption('2');
+    await page.locator('#wind-mode').selectOption('radial');
     const windy=await image();
     await page.waitForFunction(old=>document.querySelector('#scene').toDataURL()!==old,windy);
+    await page.locator('#tool').selectOption('raise');
+    await page.locator('#diameter').selectOption('3');
+    let hits=await page.locator('#grid button.brushed:not([hidden])').count();
+    assert.equal(hits,9);
+    node=page.getByRole('button',{name:/Fila 4, columna 4/});
+    await node.press('Enter');
+    assert.match(await page.getByRole('status').innerText(),/9 casillas cambiadas/);
+    await page.locator('#undo').click();
+    assert.match(await node.getAttribute('aria-label'),/altura 3/);
+    assert.match(await page.getByRole('button',{name:/Fila 3, columna 4/}).getAttribute('aria-label'),/altura 2/);
+    await page.locator('#diameter').selectOption('5');
+    await page.locator('#shape').selectOption('oval');
+    const horizontal=await page.locator('#grid button.brushed:not([hidden])').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
+    await page.locator('#rotation').selectOption('90');
+    const vertical=await page.locator('#grid button.brushed:not([hidden])').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label')));
+    assert.notDeepEqual(horizontal,vertical);
+    await page.locator('#shape').selectOption('round');
+    assert.equal(await page.locator('#rotation').isDisabled(),true);
+    await page.locator('#spacing').selectOption('2');
+    assert.equal(await page.locator('#grid button.brushed:not([hidden])').count(),5);
+    await page.locator('#diameter').selectOption('1');
+    await page.locator('#tool').selectOption('hole');
+    assert.equal(await page.locator('#grid button:not([hidden])').count(),36);
+    node=page.getByRole('button',{name:/Fila 4, columna 4/});
+    const sample=()=>canvas.evaluate(el=>[...el.getContext('2d').getImageData(380,285,1,1).data]);
+    const beforeHole=await sample();
+    await node.press('Space');
+    assert.match(await node.getAttribute('aria-label'),/hueco abierto/);
+    assert.match(await canvas.getAttribute('aria-label'),/huecos 1/);
+    assert.notDeepEqual(await sample(),beforeHole,'un pixel interior pierde la superficie al abrir el hueco');
+    await page.locator('#undo').click();
+    assert.match(await node.getAttribute('aria-label'),/suelo firme/);
+    await node.press('Enter');
     await page.locator('#orbit').click();
     assert.match(await canvas.getAttribute('aria-label'),/lado 2/);
     const [json]=await Promise.all([page.waitForEvent('download'),page.locator('#save').click()]);
@@ -70,10 +132,13 @@ test('Navegador: editar, girar, plantar, viento, teclado, deshacer, descargas y 
     assert.equal(contents.heights[24],3);
     assert.equal(contents.trees[25],'gold');
     assert.equal(contents.wind,2);
+    assert.equal(contents.windMode,'radial');
+    assert.equal(contents.holes[21],true);
     const [obj]=await Promise.all([page.waitForEvent('download'),page.locator('#obj').click()]);
     const objText=fs.readFileSync(await obj.path(),'utf8');
     assert.match(objText,/^v 3 1.2 3$/m);
-    assert.equal(objText.split('\n').filter(l=>l.startsWith('f ')).length,72);
+    assert.equal(objText.split('\n').filter(l=>l.startsWith('f ')).length,70);
+    assert.doesNotMatch(objText,/^f 25 32 26$/m);
     await page.locator('#reset').click();
     assert.match(await canvas.getAttribute('aria-label'),/árboles 0/);
     await page.locator('#undo').click();
@@ -84,6 +149,11 @@ test('Navegador: editar, girar, plantar, viento, teclado, deshacer, descargas y 
     await page.getByRole('status').getByText(/Terreno reabierto/).waitFor();
     assert.match(await canvas.getAttribute('aria-label'),/árboles 1/);
     assert.equal(await page.locator('#wind').inputValue(),'2');
+    assert.equal(await page.locator('#wind-mode').inputValue(),'radial');
+    assert.match(await canvas.getAttribute('aria-label'),/huecos 1/);
+    await page.locator('#tool').selectOption('fill');
+    await page.getByRole('button',{name:/Fila 4, columna 4/}).press('Enter');
+    assert.match(await canvas.getAttribute('aria-label'),/huecos 0/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.locator('#load').setInputFiles({name:'invalido.json',mimeType:'application/json',buffer:Buffer.from('{"wind":"mal"}')});
     await page.getByRole('status').getByText(/No se pudo abrir/).waitFor();

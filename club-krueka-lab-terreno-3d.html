@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Laboratorio de terreno 3D · Krueka</title>
-<link rel="stylesheet" href="club/club-lab-terreno-3d.css?v=1">
-<script src="js/club-lab-terreno-3d.js?v=1" defer></script>
+<link rel="stylesheet" href="club/club-lab-terreno-3d.css?v=2">
+<script src="js/club-lab-terreno-3d.js?v=2" defer></script>
 </head>
 <body>
 <main>
@@ -16,7 +16,13 @@
 <section class="panel controls" aria-labelledby="tools">
 <h2 id="tools">1. Elegí qué cambiar</h2>
 <label for="tool">Herramienta</label>
-<select id="tool"><option value="raise">Subir terreno</option><option value="lower">Bajar terreno</option><option value="smooth">Suavizar con los vecinos</option><option value="flatten">Aplanar al nivel inicial</option><option value="tree">Plantar o quitar un árbol</option></select>
+<select id="tool"><option value="raise">Subir terreno</option><option value="lower">Bajar terreno</option><option value="smooth">Suavizar con los vecinos</option><option value="flatten">Aplanar al nivel inicial</option><option value="tree">Plantar o quitar un árbol</option><option value="hole">Pintar huecos</option><option value="fill">Tapar huecos</option></select>
+<details class="brush" open><summary>Pincel de terreno</summary><div class="brush-controls">
+<label for="diameter">Diámetro<select id="diameter"><option value="1">1 casilla</option><option value="3">3 casillas</option><option value="5">5 casillas</option></select></label>
+<label for="shape">Forma<select id="shape"><option value="round">Redonda</option><option value="oval">Ovalada</option></select></label>
+<label for="rotation">Rotación del óvalo<select id="rotation" disabled><option value="0">0°</option><option value="45">45°</option><option value="90">90°</option><option value="135">135°</option></select></label>
+<label for="spacing">Separación entre marcas<select id="spacing"><option value="1">Continua</option><option value="2">Cada 2 casillas</option></select></label></div>
+<p id="brush-help" class="hint">La guía punteada marca qué casillas toca el pincel.</p></details>
 <label for="leaf">Material de copa de los árboles nuevos</label>
 <select id="leaf"><option value="green">Hoja verde</option><option value="gold">Hoja dorada</option><option value="pine">Hoja de pino</option></select>
 <h2 id="map-title">2. Tocá una casilla del mapa</h2>
@@ -30,14 +36,14 @@
 <h2 id="view-title">3. Revisá la vista 3D</h2>
 <canvas id="scene" width="800" height="540" role="img" aria-label="Vista isométrica interactiva del terreno"></canvas>
 <div class="row"><button type="button" id="orbit">Girar vista</button><label for="wind">Viento en las copas</label>
-<select id="wind"><option value="0">Sin viento</option><option value="1">Suave</option><option value="2">Fuerte</option></select></div>
-<p class="hint">El viento anima las copas en esta vista. No cambia la altura del suelo o la geometría exportada.</p>
+<select id="wind"><option value="0">Sin viento</option><option value="1">Suave</option><option value="2">Fuerte</option></select><label for="wind-mode">Tipo de viento</label><select id="wind-mode"><option value="directional">Direccional (misma dirección)</option><option value="radial">Esférico (desde el centro)</option></select></div>
+<p class="hint">En el modo esférico, el viento se abre desde el centro y es más débil lejos de la fuente. Solo anima las copas en esta vista. No cambia la altura del suelo o la geometría exportada.</p>
 </section></div>
 <section class="panel save">
 <h2>Guardá tu terreno</h2>
 <div class="row"><button type="button" id="save">Descargar terreno JSON</button><button type="button" id="obj">Exportar malla del suelo OBJ</button>
 <label for="load">Reabrir terreno JSON</label><input type="file" id="load" accept=".json,application/json"></div>
-<p>El JSON conserva el terreno, la vegetación y el ajuste de viento de este laboratorio. El OBJ contiene la geometría del suelo, sin árboles ni color. Esta versión no importa el terreno automáticamente a Mundo 3D.</p>
+<p>El JSON conserva el terreno, los huecos, la vegetación y el ajuste de viento de este laboratorio. El OBJ contiene la geometría del suelo con sus huecos, sin árboles ni color. Esta versión no importa el terreno automáticamente a Mundo 3D.</p>
 </section>
 </main>
 </body></html>
