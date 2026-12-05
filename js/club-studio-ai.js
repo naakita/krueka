@@ -523,11 +523,17 @@ const StudioIA={__loaded:true,
       document.getElementById('ks-frame')?.focus();
       return;
     }
+    if(e.data.type==='krueka-protagonist-select'){
+      const revision=document.getElementById('ks-frame')?.dataset.worldRevision,cfg=StudioKits.read(this.files);
+      if(!revision||e.data.revision!==revision||this.busy||!this.cloudReady||cfg?.kind!=='explore3d'||cfg.cityPlan===true)return;
+      window.Krueka3DToolbox?.focusHero(this);return;
+    }
     if(e.data.type==='krueka-scene-select'){
       const cfg=StudioKits.read(this.files);const scene=cfg?.kind==='space3d'?window.StudioMissions:cfg?.kind==='explore3d'?window.Studio3D:null;
       if(this.busy||!this.cloudReady||!scene)return;
       if(!scene.normalise(cfg).objects.some(o=>o.id===e.data.id))return;
-      this.selectedSceneObject=e.data.id;this.renderCreator();this.showTab('create');const props=document.getElementById('k3d-properties');if(props){props.open=true;if(cfg.kind==='explore3d')window.Krueka3DToolbox?.editSelection(this,e.data.id);else props.scrollIntoView({block:'nearest'});}else{const manual=document.getElementById('k3d-manual');if(manual)manual.open=true;document.getElementById('ks-scene-objects')?.scrollIntoView({block:'nearest'});}return;
+      if(cfg.kind==='explore3d'&&window.Krueka3DToolbox){window.Krueka3DToolbox.editSelection(this,e.data.id);return;}
+      this.selectedSceneObject=e.data.id;this.renderCreator();this.showTab('create');const props=document.getElementById('k3d-properties');if(props)props.scrollIntoView({block:'nearest'});else{const manual=document.getElementById('k3d-manual');if(manual)manual.open=true;document.getElementById('ks-scene-objects')?.scrollIntoView({block:'nearest'});}return;
     }
     if(e.data.type==='krueka-studio-error'){this.errors.push(String(e.data.text).slice(0,1000));this.errors=this.errors.slice(-10);this.renderErrors();return;}
     if(e.data.type!=='krueka-studio-nav')return;
