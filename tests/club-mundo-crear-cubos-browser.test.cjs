@@ -25,8 +25,8 @@ const server=http.createServer((req,res)=>{
   await page.goto(base+'/club-krueka.html');await page.waitForFunction(()=>window.KruekaStudioAccess?.ready);await page.evaluate(()=>KruekaStudioAccess.login('TEST01'));
   await page.evaluate(useCanvas=>{
    const probe=src=>(useCanvas?src.replace('<head>',"<head><script>const originalCanvas=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:originalCanvas.call(this,type,...args);};</"+"script>"):src)
-    .replace('document.body.dataset.piece=model.type;', 'document.body.dataset.testModel=model.voxelModel?.cells||"";document.body.dataset.piece=model.type;')
-    .replace('const old=voxelCache.get(o);','canvas.dataset.testVoxel=o.voxelModel.cells;const old=voxelCache.get(o);')
+    .replace('document.body.dataset.piece=model.type;', 'document.body.dataset.testModel=model.voxelModel?.cells||"";document.body.dataset.testFaces=Object.entries(model.voxelModel?.faceFinishes||{}).map(([side,finish])=>side+"-"+finish).join(" ");document.body.dataset.piece=model.type;')
+    .replace('const old=voxelCache.get(o);','canvas.dataset.testVoxel=o.voxelModel.cells;canvas.dataset.testFaces=Object.entries(o.voxelModel.faceFinishes||{}).map(([side,finish])=>side+"-"+finish).join(" ");const old=voxelCache.get(o);')
     .replace('function blocked(x,z){','window.__testCollision=(x,z)=>blocked(x,z);function blocked(x,z){');
    const render=StudioIA.buildPreview,piece=Studio3D.piecePreview;
    StudioIA.buildPreview=function(...args){return probe(render.apply(this,args));};
@@ -53,7 +53,7 @@ const server=http.createServer((req,res)=>{
   await page.keyboard.press('ArrowRight');
   assert.equal(await draft.locator('[data-voxel-cell]:focus').getAttribute('data-voxel-cell'),'28');
   await page.keyboard.press('Enter');
-  await draft.getByLabel('Capa de cubos').selectOption('1');
+  await draft.getByLabel('Capa de cubos').selectOption({value:'1'});
   await draft.getByLabel('Color del cubo').selectOption('5');
   await cell(draft,27).dispatchEvent('click');
   const three='.'.repeat(27)+'01'+'.'.repeat(62)+'5'+'.'.repeat(164);
@@ -61,6 +61,11 @@ const server=http.createServer((req,res)=>{
   await page.frameLocator('#k3d-piece-model').locator('body[data-test-model="'+three+'"]').waitFor({state:'attached'});
   await page.locator('#k3d-piece-model').evaluate(el=>el.scrollIntoView({block:'center'}));
   await page.frameLocator('#k3d-piece-model').locator('#arena[data-test-voxel="'+three+'"]').waitFor();
+  await draft.getByText('Material por cara',{exact:true}).dispatchEvent('click');
+  await draft.getByLabel('Material arriba',{exact:true}).selectOption('wood');
+  await draft.getByLabel('Material del frente',{exact:true}).selectOption('metal');
+  await page.locator('#k3d-piece-model').evaluate(el=>el.scrollIntoView({block:'center'}));
+  await page.frameLocator('#k3d-piece-model').locator('#arena[data-test-faces~="top-wood"][data-test-faces~="front-metal"]').waitFor();
   assert.equal(await page.evaluate(()=>StudioIA.files['game-config.js']),before.config,'la construcción en borrador no cambia el mundo');
   await draft.getByRole('button',{name:/Elegir dónde colocar/}).dispatchEvent('click');
   await draft.locator('#k3d-place-x').fill('-6');await draft.locator('#k3d-place-z').fill('3');
@@ -73,6 +78,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(piece.x,-6);assert.equal(piece.z,3);assert.equal(piece.size,1);assert.equal(piece.height,1);
   assert.equal(piece.voxelModel.cells.replace(/\./g,''),'015');
   assert.equal(piece.voxelModel.solid,false);
+  assert.deepEqual(piece.voxelModel.faceFinishes,{top:'wood',front:'metal'});
   await page.frameLocator('#ks-frame').locator('#arena[data-test-voxel]').waitFor();
   await inspector.getByText('Editar cubos',{exact:true}).dispatchEvent('click');
   await inspector.getByLabel('Herramienta de cubos').selectOption('erase');
@@ -81,22 +87,40 @@ const server=http.createServer((req,res)=>{
   await inspector.getByLabel('Color del cubo').selectOption('3');
   await cell(inspector,27).dispatchEvent('click');
   await inspector.getByLabel('Material de la pieza').selectOption('metal');
+  await inspector.getByText('Material por cara',{exact:true}).dispatchEvent('click');
+  await inspector.getByLabel('Material arriba',{exact:true}).selectOption('stone');
+  await inspector.getByLabel('Material del frente',{exact:true}).selectOption('');
+  await inspector.getByLabel('Material de los otros lados',{exact:true}).selectOption('matte');
   assert.deepEqual((await snapshot()).scene.objects.find(o=>o.id===piece.id).voxelModel,piece.voxelModel);
   await inspector.getByRole('button',{name:'Aplicar cambios'}).dispatchEvent('click');
   await page.waitForFunction(id=>StudioKits.read(StudioIA.files).objects.find(o=>o.id===id)?.voxelModel.cells.replace(/\./g,'')==='35',piece.id);
   assert.equal((await snapshot()).scene.objects.find(o=>o.id===piece.id).voxelModel.finish,'metal');
+  assert.deepEqual((await snapshot()).scene.objects.find(o=>o.id===piece.id).voxelModel.faceFinishes,{top:'stone',side:'matte'});
   await page.locator('#k3d-undo').dispatchEvent('click');
   await page.waitForFunction(id=>StudioKits.read(StudioIA.files).objects.find(o=>o.id===id)?.voxelModel.cells.replace(/\./g,'')==='015',piece.id);
-  assert.equal((await snapshot()).scene.objects.find(o=>o.id===piece.id).voxelModel.finish,undefined);
+  assert.deepEqual((await snapshot()).scene.objects.find(o=>o.id===piece.id).voxelModel,piece.voxelModel);
   await page.locator('#k3d-redo').dispatchEvent('click');
   await page.waitForFunction(id=>StudioKits.read(StudioIA.files).objects.find(o=>o.id===id)?.voxelModel.cells.replace(/\./g,'')==='35',piece.id);
   await add.dispatchEvent('click');
   await draft.getByLabel('Forma de cubos').selectOption('square');
-  await draft.getByLabel('Capa de cubos').selectOption('1');
+  await draft.getByLabel('Capa de cubos').selectOption({value:'1'});
   await cell(draft,27).dispatchEvent('click');
   assert.match(await draft.locator('[data-voxel-count]').textContent(),/10 cubos/);
   assert.equal(await draft.getByLabel('Tamaño base').inputValue(),'1.5');
   assert.equal(await draft.getByLabel('Altura base').inputValue(),'1');
+  await draft.getByLabel('Capa de cubos').selectOption({value:'2'});
+  await draft.getByLabel('Forma de cubos').selectOption('cell');
+  await draft.getByLabel('Color del cubo').selectOption('3');
+  await cell(draft,27).dispatchEvent('click');
+  await draft.getByLabel('Capa de cubos').selectOption({value:'1'});
+  await draft.getByRole('button',{name:'Copiar capa arriba'}).dispatchEvent('click');
+  assert.equal(await draft.getByLabel('Capa de cubos').inputValue(),'2');
+  assert.match(await cell(draft,27).getAttribute('aria-label'),/Coral/);
+  assert.match(await draft.locator('[data-voxel-count]').textContent(),/Copiaste 8 cubos/);
+  assert.equal(await draft.getByLabel('Altura base').inputValue(),'1.5');
+  await draft.getByLabel('Simetría izquierda/derecha (X)').check({force:true});
+  await cell(draft,0).dispatchEvent('click');
+  assert.match(await cell(draft,7).getAttribute('aria-label'),/Coral/);
   await draft.getByLabel('Forma de cubos').selectOption('disk');
   await cell(draft,0).dispatchEvent('click');
   assert.match(await draft.locator('[data-voxel-count]').textContent(),/se recortó al borde/);
@@ -113,15 +137,16 @@ const server=http.createServer((req,res)=>{
   const after=await snapshot();
   assert.equal(after.id,before.id);assert.equal(after.scene.objects.find(o=>o.id===piece.id).voxelModel.cells.replace(/\./g,''),'35');
   assert.equal(after.scene.objects.find(o=>o.id===piece.id).voxelModel.finish,'metal');
+  assert.deepEqual(after.scene.objects.find(o=>o.id===piece.id).voxelModel.faceFinishes,{top:'stone',side:'matte'});
   // The last cube remains selectable, not silently replaced by a generic crate.
   await page.locator('#k3d-scene-list [data-k3d-id="'+piece.id+'"]').dispatchEvent('click');
   await inspector.getByText('Editar cubos',{exact:true}).dispatchEvent('click');
   await inspector.getByLabel('Herramienta de cubos').selectOption('erase');
   await cell(inspector,27).dispatchEvent('click');
-  await inspector.getByLabel('Capa de cubos').selectOption('1');
+  await inspector.getByLabel('Capa de cubos').selectOption({value:'1'});
   await cell(inspector,27).dispatchEvent('click');
   assert.match(await inspector.locator('[data-voxel-count]').textContent(),/Dejá al menos un cubo/);
   assert.deepEqual(errors,[]);
-  console.log('PASS · '+(canvasFallback?'Canvas':'WebGL')+' · Cubos nuevos en el mismo mundo: formas, materiales, historial, guardado y reapertura.');
+  console.log('PASS · '+(canvasFallback?'Canvas':'WebGL')+' · Cubos nuevos en el mismo mundo: formas, simetría, copia de capas, materiales por cara, historial, guardado y reapertura.');
  }finally{if(browser)await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -276,13 +276,9 @@ const presets={
  }}
 };
 const resources=[
- {name:'Blockbench',url:'https://blockbench.net/',detail:'Modelado 3D low-poly y animaciones · gratis, GPL · web/PC · programa externo'},
- {name:'Blender',url:'https://www.blender.org/',detail:'Modelado profesional, rigging y animación · gratis, GPL · requiere instalación'},
- {name:'Kenney',url:'https://kenney.nl/assets',detail:'Biblioteca de modelos y objetos para juegos · CC0 en las páginas de recursos'},
- {name:'Quaternius',url:'https://quaternius.com/',detail:'Modelos y personajes 3D optimizados · CC0'},
- {name:'Poly Haven',url:'https://polyhaven.com/',detail:'Modelos, materiales y HDRI profesionales · CC0 · recursos pesados'},
- {name:'Three.js',url:'https://threejs.org/',detail:'Motor gráfico web gratuito y abierto, MIT · aún no incorporado al motor propio'},
- {name:'Babylon.js',url:'https://www.babylonjs.com/',detail:'Motor 3D avanzado gratuito, Apache-2.0 · aún no incorporado al motor propio'}
+ {name:'Laboratorio de mallas',url:'/club-krueka-lab-modelado.html',detail:'Creá una forma a partir de una cara y practicá la extrusión.'},
+ {name:'Laboratorio de vínculos',url:'/club-krueka-lab-vinculos-3d.html',detail:'Probá cómo se mueve un objeto cuando sigue a otro.'},
+ {name:'Laboratorio de terreno',url:'/club-krueka-lab-terreno-3d.html',detail:'Levantá colinas y trazá caminos en una escena de práctica.'}
 ];
 function makeObject(spec,i){
  return {id:'kit-'+i+'-'+spec.type,type:spec.type,label:spec.label||spec.type,x:spec.x,z:spec.z,size:spec.size||1,height:spec.height||1.5,color:spec.color||'#67e8f9',...(spec.cityStyle?{cityStyle:spec.cityStyle}:{}),...(spec.houseProfile?{houseProfile:spec.houseProfile}:{}),...(spec.transform?{transform:spec.transform}:{})};
@@ -712,16 +708,16 @@ function resizeCubeInputs({size,height},before,after){
   field.value=String(Number(Math.max(Number(field.min),Math.min(Number(field.max),next)).toFixed(3)));
  }
 }
-function stampCubeCells(brush,index){
- if(window.StudioDisenoModelos?.stampCells)return StudioDisenoModelos.stampCells(brush,index%8,index>>3);
+function stampCubeCells(brush,index,mirror=false){
+ if(window.StudioDisenoModelos?.stampCells)return StudioDisenoModelos.stampCells(brush,index%8,index>>3,mirror);
  // The Mundo 3D editor does not require the optional design workshop bundle.
  const radius=brush==='disk'?2:brush==='cell'?0:1,cells=[];let clipped=false;
  for(let z=-radius;z<=radius;z++)for(let x=-radius;x<=radius;x++){
   if((brush==='bar'&&z!==0)||(brush==='disk'&&x*x+z*z>5))continue;
   const col=index%8+x,row=(index>>3)+z;
-  if(col>=0&&col<8&&row>=0&&row<8)cells.push(col+row*8);else clipped=true;
+  if(col>=0&&col<8&&row>=0&&row<8){cells.push(col+row*8);if(mirror)cells.push(7-col+row*8);}else clipped=true;
  }
- return {cells,clipped};
+ return {cells:[...new Set(cells)],clipped};
 }
 function voxelControls(source,city=false,{opened=false,resize}={}){
  const panel=document.createElement('fieldset');panel.className='k3d-transform-group';
@@ -731,17 +727,32 @@ function voxelControls(source,city=false,{opened=false,resize}={}){
  const cells=source.voxelModel.cells.split('');let total=cells.filter(c=>c!=='.').length;
  panel.dataset.voxelCells=source.voxelModel.cells;
  const detail=document.createElement('details');detail.open=opened;
- detail.innerHTML='<summary>Editar cubos</summary><p>Elegí una forma, un color y tocá una casilla para colocarlos. Cambiá de capa para apilar formas y dar volumen.</p><div class="k3d-command"><label>Capa (altura Y)<select aria-label="Capa de cubos"><option value="0">1 · Base</option><option value="1">2</option><option value="2">3</option><option value="3">4 · Arriba</option></select></label><label>Color del cubo<select aria-label="Color del cubo"></select></label><label>Herramienta<select aria-label="Herramienta de cubos"><option value="paint">Poner o pintar</option><option value="erase">Borrar forma</option></select></label><label>Forma<select aria-label="Forma de cubos"><option value="cell">Bloque · 1 cubo</option><option value="bar">Barra · 3 cubos</option><option value="square">Cuadrado · 3 × 3</option><option value="disk">Disco · base redonda</option></select></label><label>Material de la pieza<select data-voxel-finish><option value="matte">Mate</option><option value="wood">Madera</option><option value="stone">Piedra</option><option value="metal">Metal</option></select></label></div><div data-voxel-grid aria-label="Plano de cubos 8 por 8" role="group"></div><p role="status" data-voxel-count></p><small>Cuadrícula de bloques: al colocarla forma una sola pieza. Si diseñás un personaje, será una figura fija, no un protagonista animado.</small>';
+ detail.innerHTML='<summary>Editar cubos</summary><p>Elegí una forma, un color y tocá una casilla para colocarlos. Cambiá de capa para apilar formas y dar volumen.</p><div class="k3d-command"><label>Capa (altura Y)<select aria-label="Capa de cubos"><option value="0">1 · Base</option><option value="1">2</option><option value="2">3</option><option value="3">4 · Arriba</option></select></label><label>Color del cubo<select aria-label="Color del cubo"></select></label><label>Herramienta<select aria-label="Herramienta de cubos"><option value="paint">Poner o pintar</option><option value="erase">Borrar forma</option></select></label><label>Forma<select aria-label="Forma de cubos"><option value="cell">Bloque · 1 cubo</option><option value="bar">Barra · 3 cubos</option><option value="square">Cuadrado · 3 × 3</option><option value="disk">Disco · base redonda</option></select></label><label>Material de la pieza<select data-voxel-finish><option value="matte">Mate</option><option value="wood">Madera</option><option value="stone">Piedra</option><option value="metal">Metal</option></select></label></div><div><label><input type="checkbox" data-voxel-mirror> Simetría izquierda/derecha (X)</label><button type="button" class="ks-btn" data-voxel-copy-up>Copiar capa arriba</button></div><div data-voxel-grid aria-label="Plano de cubos 8 por 8" role="group"></div><p role="status" data-voxel-count></p><small>Cuadrícula de bloques: al colocarla forma una sola pieza. Si diseñás un personaje, será una figura fija, no un protagonista animado.</small>';
  const [layer,color,tool,brush,finish]=detail.querySelectorAll('select'),grid=detail.querySelector('[data-voxel-grid]'),count=detail.querySelector('[data-voxel-count]');
+ const mirror=detail.querySelector('[data-voxel-mirror]'),copyUp=detail.querySelector('[data-voxel-copy-up]');
+ const faceDetails=document.createElement('details');
+ faceDetails.innerHTML='<summary>Material por cara</summary><p>Elegí un acabado distinto para la parte de arriba, el frente (eje Z positivo) u otros lados. La base usa el material de la pieza.</p>';
+ for(const [id,name] of [['top','arriba'],['front','del frente'],['side','de los otros lados']]){
+  const label=document.createElement('label'),select=document.createElement('select');
+  select.dataset.voxelFaceFinish=id;
+  select.setAttribute('aria-label','Material '+name);
+  select.add(new Option('Usar material de la pieza',''));
+  for(const option of finish.options)select.add(new Option(option.textContent,option.value));
+  select.value=source.voxelModel.faceFinishes?.[id]||'';
+  label.append(document.createTextNode('Material '+name),select);faceDetails.append(label);
+ }
+ detail.append(faceDetails);
  grid.style.cssText='display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;max-width:20rem;margin:.55rem 0';
  colors.forEach((_,i)=>color.add(new Option(names[i],i)));
  finish.value=source.voxelModel.finish||'matte';
  const previewChange=()=>panel.dispatchEvent(new Event('krueka-voxels-changed'));
  finish.onchange=previewChange;
+ for(const select of faceDetails.querySelectorAll('select'))select.onchange=previewChange;
  const boxes=[];let cursor=27;
  const focusCell=(index,focus=false)=>{boxes[cursor].tabIndex=-1;cursor=index;boxes[cursor].tabIndex=0;if(focus)boxes[cursor].focus();};
  const repaint=(message='')=>{
   const offset=Number(layer.value)*64;
+  copyUp.disabled=offset>=192;
   for(let i=0;i<64;i++){
    const b=boxes[i],digit=cells[offset+i],filled=digit!=='.';
    b.style.background=filled?colors[Number(digit)]:'transparent';b.style.color=filled?'#0a1822':'inherit';
@@ -749,6 +760,13 @@ function voxelControls(source,city=false,{opened=false,resize}={}){
    b.setAttribute('aria-label','Fila '+(Math.floor(i/8)+1)+', columna '+(i%8+1)+': '+(filled?names[Number(digit)]:'vacía'));
   }
   count.textContent=message||total+' '+(total===1?'cubo':'cubos')+' · Capa '+(Number(layer.value)+1)+' de 4.';
+ };
+ const updateBlocks=(edits,message='')=>{
+  const before=cubeLayout(cells);
+  for(const [index,next] of edits){total+=(cells[index]==='.'?1:0)-(next==='.'?1:0);cells[index]=next;}
+  panel.dataset.voxelCells=cells.join('');
+  resize?.(before,cubeLayout(cells));
+  repaint(typeof message==='function'?message():message);previewChange();
  };
  for(let i=0;i<64;i++){
   const b=document.createElement('button');b.type='button';b.className='ks-btn';
@@ -762,17 +780,21 @@ function voxelControls(source,city=false,{opened=false,resize}={}){
   b.onclick=()=>{
    focusCell(i);
    const offset=Number(layer.value)*64,erase=tool.value==='erase',next=erase?'.':color.value;
-   const stamp=stampCubeCells(brush.value,i);
+   const stamp=stampCubeCells(brush.value,i,mirror.checked);
    const changed=stamp.cells.map(j=>j+offset).filter(j=>cells[j]!==next);
    if(!changed.length)return;
    if(erase&&total===changed.length){repaint('Dejá al menos un cubo en la pieza. Para quitar toda la pieza, usá Quitar.');return;}
-   const before=cubeLayout(cells);
-   for(const index of changed){total+=(cells[index]==='.'?1:0)-(erase?1:0);cells[index]=next;}
-   panel.dataset.voxelCells=cells.join('');
-   resize?.(before,cubeLayout(cells));
-   repaint(stamp.clipped?'La forma se recortó al borde de la cuadrícula. Quedan '+total+' cubos.':'');previewChange();
+   updateBlocks(changed.map(index=>[index,next]),stamp.clipped?()=>('La forma se recortó al borde de la cuadrícula. Quedan '+total+' cubos.'):'');
   };
  }
+ copyUp.onclick=()=>{
+  const current=Number(layer.value),from=current*64,to=from+64,edits=[];
+  if(current>=3)return;
+  for(let i=0;i<64;i++)if(cells[from+i]!=='.'&&cells[to+i]==='.')edits.push([to+i,cells[from+i]]);
+  if(!edits.length){repaint('No hay cubos nuevos para copiar. La capa de arriba queda como está.');return;}
+  layer.value=String(current+1);
+  updateBlocks(edits,'Copiaste '+edits.length+' '+(edits.length===1?'cubo':'cubos')+' a la capa '+(current+2)+' sin reemplazar los que ya estaban.');
+ };
  layer.onchange=()=>repaint();
  repaint();panel.append(detail);
  if(!city){
@@ -784,7 +806,8 @@ function voxelControls(source,city=false,{opened=false,resize}={}){
 }
 function readVoxelControls(source,panel){
  if(!source.voxelModel)return undefined;
- return Studio3D.cleanVoxelModel({cells:panel.dataset.voxelCells,solid:panel.querySelector('[data-voxel-solid]')?.checked??source.voxelModel.solid,finish:panel.querySelector('[data-voxel-finish]')?.value})||source.voxelModel;
+ const faceFinishes=Object.fromEntries([...panel.querySelectorAll('[data-voxel-face-finish]')].filter(select=>select.value).map(select=>[select.dataset.voxelFaceFinish,select.value]));
+ return Studio3D.cleanVoxelModel({cells:panel.dataset.voxelCells,solid:panel.querySelector('[data-voxel-solid]')?.checked??source.voxelModel.solid,finish:panel.querySelector('[data-voxel-finish]')?.value,faceFinishes})||source.voxelModel;
 }
 function captureDesign3DTarget(studio){
  if(studio!==window.StudioIA||!studio?.cloudReady||studio.busy||!studio.projectId||!studio.sid?.())return null;
@@ -1068,7 +1091,8 @@ function scenePanel(studio,section,cfg){
   }),btn('Restablecer giro y escala',()=>{
    const transform=Studio3D.cleanPieceTransform({y:o.transform?.y});
    move({transform},'✓ Giro y escala restablecidos. Se conservó la posición.');
-  }),btn('Duplicar',()=>add(o,true)));
+  }));
+  const duplicate=btn('Duplicar',()=>add(o,true));duplicate.id='k3d-duplicate';actions.append(duplicate);
   const remove=btn('Quitar',()=>{void removeSelected(studio,o.id);});
   remove.id='k3d-delete';remove.setAttribute('aria-keyshortcuts','Delete');
   remove.title='Quitar el objeto seleccionado · Delete o Supr. Podés deshacer.';
@@ -1463,18 +1487,35 @@ function append(studio,el,cfg){
  const label=document.createElement('summary');label.textContent='Editar piezas, posiciones y colores';
  manual.append(label,...Array.from(el.childNodes));el.append(manual);
  builder(studio,el,current);
- section.innerHTML='<summary>Herramientas avanzadas de escena</summary><p class="ks-section-label">LABORATORIO 3D</p>'+
- '<h3>Construí un mundo en minutos</h3><p>Elegí un escenario original para aprender cómo se distribuyen las casas, los caminos, los vehículos y los desafíos. Solo reemplaza la escena de este proyecto después de tu confirmación.</p>'+
+ section.innerHTML='<summary>Banco de trabajo y herramientas de escena</summary>'+
+ '<section id="k3d-native-bench" aria-labelledby="k3d-native-bench-title"><h3 id="k3d-native-bench-title">Banco de trabajo 3D de Krueka</h3>'+
+ '<p>Construí una pieza en primer plano: agregá cubos, elegí su color y material, girala en la vista 3D y colocala en este mundo.</p>'+
+ '<div class="ks-scene-actions"><button class="ks-btn primary" type="button" id="k3d-native-build">Construir pieza propia</button><button class="ks-btn" type="button" id="k3d-native-inspect">Abrir propiedades XYZ</button><button class="ks-btn" type="button" id="k3d-native-duplicate">Hacer una copia de la pieza</button></div>'+
+ '<p id="k3d-native-note" class="ks-tip" role="status"></p>'+
+ '<h4>Practicá dentro de Krueka</h4><p>Los laboratorios se abren en otra pestaña de Krueka. Son prácticas separadas y no cambian este mundo.</p>'+
+ '<div class="ks-scene-list">'+resources.map(r=>'<a class="ks-btn" href="'+r.url+'" target="_blank" rel="noopener" style="display:block;text-align:left;text-decoration:none"><b>'+esc(r.name)+'</b><small style="display:block;font-size:11px;opacity:.8">'+esc(r.detail)+'</small></a>').join('')+'</div></section>'+
+  '<h3>Construí un mundo en minutos</h3><p>Elegí un escenario original para aprender cómo se distribuyen las casas, los caminos, los vehículos y los desafíos. Solo reemplaza la escena de este proyecto después de tu confirmación.</p>'+
  '<div class="ks-scene-actions">'+Object.entries(presets).map(([id,p])=>'<button class="ks-btn" type="button" data-preset="'+id+'">'+esc(p.name)+'</button>').join('')+'</div>'+
  '<h3>Comprobá tu nivel</h3><p>'+check.objects+' objetos · '+zonesOf(current).length+' zonas · '+check.crystals+' cristales · '+(check.route===null?'Ruta completa sin verificar':check.route?'Hay ruta al portal':'No se detecta una ruta al portal')+'</p>'+
  (check.warnings.length?'<ul>'+check.warnings.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'<p>✓ Sin advertencias básicas. Jugá la misión igualmente: esta comprobación no reemplaza una prueba real.</p>')+
  '<div class="ks-scene-actions"><button class="ks-btn" type="button" id="k3d-export">Descargar escena (.json)</button><button class="ks-btn" type="button" id="k3d-obj">Exportar geometría 3D (.obj)</button><button class="ks-btn" type="button" id="k3d-import">Abrir escena (.json)</button><input id="k3d-file" type="file" accept=".json,application/json" hidden></div>'+
- '<h3>Biblioteca gratuita de creación 3D</h3><p>El archivo .obj permite abrir una geometría estática simple en Blender, sin colores ni animaciones. Estos sitios son opcionales, externos y conviene abrirlos con supervisión del docente. No se descargan recursos ni se envían datos de alumnos automáticamente.</p>'+
- '<div class="ks-scene-list">'+resources.map(r=>'<a class="ks-btn" href="'+r.url+'" target="_blank" rel="noopener noreferrer" style="display:block;text-align:left;text-decoration:none"><b>'+esc(r.name)+' ↗</b><small style="display:block;font-size:11px;opacity:.8">'+esc(r.detail)+'</small></a>').join('')+'</div>'+
- '<p class="ks-tip">Los modelos 3D externos (.glb/.gltf) todavía no se importan al juego. Esta versión incluye objetos procedurales originales y escenas JSON nativas de Krueka. Los vehículos son decorativos, no conducibles.</p>'+
+ '<p class="ks-tip">Las escenas y los diseños de Krueka usan archivos JSON. OBJ solo exporta geometría estática, sin colores ni animaciones. No se importan archivos OBJ, GLB ni glTF.</p>'+
  '<p id="k3d-message" role="status" aria-live="polite"></p>';
  el.appendChild(section);
  const msg=s=>{const node=section.querySelector('#k3d-message');if(node)node.textContent=s;};
+ const nativeNote=s=>{const node=section.querySelector('#k3d-native-note');if(node)node.textContent=s;};
+ section.querySelector('#k3d-native-build').onclick=()=>document.getElementById('k3d-build-cubes')?.click();
+ section.querySelector('#k3d-native-inspect').onclick=()=>{
+  focusPieceInspector(studio,studio.selectedSceneObject);
+  if(!studio.selectedSceneObject)nativeNote('Elegí una pieza de la lista o de la escena para editarla.');
+ };
+ section.querySelector('#k3d-native-duplicate').onclick=()=>{
+  if(studio.busy||!studio.cloudReady)return;
+  if(!studio.selectedSceneObject||panelState.hero){nativeNote('Elegí primero la pieza que querés copiar.');return;}
+  focusPieceInspector(studio,studio.selectedSceneObject);
+  const button=document.getElementById('k3d-duplicate');
+  if(button)button.click();else nativeNote('Elegí primero una pieza de esta zona.');
+ };
  section.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{
   const p=template(b.dataset.preset);if(!p)return;
   if(!confirm('Esta plantilla reemplazará los objetos de la zona seleccionada. Las otras zonas y proyectos no cambian. ¿Continuar?'))return;
