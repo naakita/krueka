@@ -661,7 +661,7 @@ function showOfficialArt(game){
   .replace('gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);','gl.drawArrays(gl.TRIANGLES,0,triangles.length*3);art?.draw();');
 }
 function stockPreviewGame(game){
- if(game===voxelGame||game===voxelCityGame||game===cityGame||game===proximityGame||game===transformGame||game===previousTransformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
+ if(game===architecturalWorldGame||game===architecturalCityGame||game===architecturalVoxelGame||game===architecturalVoxelCityGame||game===voxelGame||game===voxelCityGame||game===cityGame||game===proximityGame||game===transformGame||game===previousTransformGame||game===directionalGame||game===previousDirectionalGame)return directionalGame;
  if(game===inspectableGame||game===standardGame||game===previousInspectableGame||game===previousStandardGame)return inspectableGame;
  return null;
 }
@@ -1258,7 +1258,8 @@ function previewFiles(files,official=false){
   const detailed=cfg?.objects?.some(o=>o.type?.startsWith('village-')||['house','lamp','tree','pillar'].includes(o.type)||o.type==='character'&&officialCast.has(o.avatarStyle))||cfg?.landscape3d==='riverbank'||officialCast.has(cfg?.avatarStyle);
   const visual=withProtagonistPicking(withCarDesign(withWorldHandles(detailed?withPieceTransforms(showOfficialArt(surveyed)):withPieceTransforms(surveyed))));
   const runtime=cfg?.cityPlan||cfg?.objects?.some(o=>o.cityStyle)?withCityPlan(visual):withProximityRules(visual);
-  return {...files,'game.js':withMouseOrbit(cfg?.objects?.some(o=>o.voxelModel)?withVoxels(runtime):runtime)};
+  const orbit=withMouseOrbit(cfg?.objects?.some(o=>o.voxelModel)?withVoxels(runtime):runtime);
+  return {...files,'game.js':cfg?.objects?.some(o=>houseProfile(o.houseProfile))?withArchitecture(orbit):orbit};
  }
  return game===standardGame||game===previousStandardGame?{...files,'game.js':stock}:files;
 }
@@ -2180,30 +2181,156 @@ function withVoxels(game){
 }
 
 const voxelGame=withVoxels(proximityGame),voxelCityGame=withVoxels(cityGame);
+function houseProfile(value){return value==='cedar-gable'?value:undefined;}
+function normaliseArchitecture(raw,base){
+ const cfg=base(raw),counts=new Map();let index=0;
+ for(const source of Array.isArray(raw?.objects)?raw.objects:[]){
+  const zone=Number.isInteger(source?.zone)&&source.zone>=0&&source.zone<=cfg.zones.length?source.zone:0;
+  const count=counts.get(zone)||0;if(count>=48)continue;counts.set(zone,count+1);
+  const piece=cfg.objects[index++],profile=houseProfile(source?.houseProfile);
+  if(piece?.type==='house'&&!piece.cityStyle&&profile)piece.houseProfile=profile;
+ }
+ return cfg;
+}
+function cedarHouse(o,p){
+ // Measured silhouette and boolean-free facade openings. No imported render.
+ const {x,z}=p,s=o.size,h=o.height,previous=material;
+ const original=o.color==='#67e8f9'||o.color==='#94a3b8'? '#b78753':o.color;
+ const blend=(a,b,k)=>'#'+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-k)+parseInt(b.slice(i,i+2),16)*k).toString(16).padStart(2,'0')).join('');
+ const timber=blend(original,'#bf935f',.45),trim=blend(original,'#e7bf87',.7),stain=blend(original,'#704929',.70);
+ const metal='#242929',stone='#d8c8a8',wood=18,glazing=19,limestone=20,roof=21;
+ const b=(xx,yy,zz,w,t,d,c,m=0)=>{material=m;box(x+xx*s,yy*h,z+zz*s,w*s,t*h,d*s,c);};
+ const face=(a,f,c,m,glow=false)=>{material=m;mesh(a.map(([u,v,w])=>[x+u*s,v*h,z+w*s]),f,c,glow);};
+ const bar=(a,b,w,d,c,m)=>{
+  const [ax,ay,az]=a,[bx,by,bz]=b,dx=(bx-ax)*s,dy=(by-ay)*h,len=Math.hypot(dx,dy),nx=-dy*w/(2*len),ny=dx*w/(2*len);
+  const v=[-.5,.5].flatMap(k=>[[x+ax*s+nx,ay*h+ny,z+(az+k*d)*s],[x+ax*s-nx,ay*h-ny,z+(az+k*d)*s],[x+bx*s-nx,by*h-ny,z+(bz+k*d)*s],[x+bx*s+nx,by*h+ny,z+(bz+k*d)*s]]);
+  material=m;mesh(v,[[0,1,2,3],[7,6,5,4],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]],c);
+ };
+ // The terrace is deliberately a visual apron (walking uses the existing house footprint).
+ b(0,.005,.115,1.36,.024,1.38,'#b39d7b',limestone);
+ b(0,.028,.115,1.34,.012,1.36,stone,limestone);
+ b(-.33,.009,.787,.47,.012,.17,'#cfc1ab',limestone);
+ b(0,.040,0,.99,.047,.92,'#a8997d',limestone);
+ b(0,.08,0,.96,.029,.89,'#655c4b');
+ // Slatted opaque flanks leave the front glass opening physically free.
+ b(-.415,.109,0,.123,.67,.86,stain,wood);
+ b(.414,.109,-.029,.117,.67,.80,stain,wood);
+ b(0,.11,-.418,.83,.67,.067,timber,wood);
+ for(const side of [-1,1])for(let i=0;i<22;i++){
+  const zz=-.405+i*.037;
+  b(side*.48,.120,zz,.019,.642,.026,blend(timber,'#493524',.05+.21*((i*13)%9)/9),wood);
+ }
+ for(let i=0;i<17;i++)b(-.428,.111+i*.022,.444,.100,.018,.034,i%4===1?trim:timber,wood);
+ b(.359,.107,.374,.214,.318,.09,stain,wood);
+ for(let i=0;i<14;i++)b(.359,.116+i*.021,.432,.197,.014,.024,i%4===2?trim:timber,wood);
+ // Glazing, framing and lintel: two floors, mullions and individually sided panels.
+ b(-.094,.404,.02,.82,.047,.89,timber,wood);
+ b(-.086,.455,.448,.76,.021,.09,trim,wood);
+ for(const [left,right,bot,top,depth] of [[-.363,-.194,.115,.423,.37],[-.181,.000,.115,.423,.37],[.011,.209,.115,.423,.37],[-.352,-.134,.475,.774,.444],[-.122,.118,.475,.774,.444],[.129,.334,.475,.774,.444]]){
+  face([[left,bot,depth],[right,bot,depth],[right,top,depth],[left,top,depth]],[[0,1,2,3]],'#426067',glazing,true);
+  b((left+right)*.5,bot-.008,depth+.009,right-left+.018,.009,.026,metal);
+  b((left+right)*.5,top-.008,depth+.009,right-left+.018,.009,.026,metal);
+  for(const u of [left,right])b(u,bot,depth+.009,.013,top-bot,.028,metal);
+ }
+ b(-.024,.203,.390,.035,.009,.026,'#c7b08b');
+ face([[-.351,.774,.445],[.333,.774,.445],[-.014,.957,.445]],[[0,1,2]],'#39565f',glazing,true);
+ b(-.014,.774,.452,.015,.177,.027,metal);
+ // Real three-dimensional pitched roof panels with thickness and front fascia.
+ for(const sign of [-1,1]){
+  const a=[-.014,.995,-.523],c=[-.014+sign*.548,.757,-.523];
+  face([a,c,[c[0],c[1],.551],[a[0],a[1],.551],[a[0],a[1]-.046,.551],[c[0],c[1]-.046,.551],[c[0],c[1]-.046,-.523],[a[0],a[1]-.046,-.523]],sign<0?[[3,2,1,0],[7,6,5,4],[2,3,4,5],[1,2,5,6],[0,1,6,7]]:[[0,1,2,3],[4,5,6,7],[5,4,3,2],[6,5,2,1],[7,6,1,0]],'#343c3c',roof);
+  bar([-.014,.978,.56],[c[0],.744,.56],s*.045,.031,trim,wood);
+  bar([-.014,.943,.555],[c[0]*.92,.741,.555],s*.018,.026,metal);
+ }
+ b(.286,.733,-.223,.116,.225,.118,'#605650',limestone);
+ b(.286,.950,-.223,.133,.016,.137,'#353937',roof);
+ b(0,.431,.509,1.17,.048,.231,trim,wood);
+ b(0,.422,.608,1.17,.016,.040,'#574533',wood);
+ for(const u of [-.513,.493])b(u,.043,.593,.047,.393,.045,trim,wood);
+ // Framing shadows/contact and drainage bands are geometry, not fake cloud assets.
+ b(0,.050,.661,1.011,.006,.027,'#9c8f73',limestone);
+ b(.514,.045,.227,.025,.007,.646,'#a29479',limestone);
+ for(let i=0;i<5;i++)b(.566,.041,.538-i*.09,.092,.017,.070,'#b5a386',limestone);
+ material=previous;
+}
+function withArchitecture(game){
+ const normaliseSource=[houseProfile,normaliseArchitecture].map(f=>f.toString()).join('\n');
+ return normaliseSource+'\n'+game
+  .replace(/const cfg=(normaliseCity|normaliseFinishedScene|normaliseVoxels)\(window.KRUEKA_GAME,normalise\)/,'const cfg=normaliseArchitecture(window.KRUEKA_GAME,raw=>$1(raw,normalise))')
+  .replace(/model=(normaliseCity|normaliseFinishedScene|normaliseVoxels)\(\{objects:\[e.data.object\]\},normalise\)/,'model=normaliseArchitecture({objects:[e.data.object]},raw=>$1(raw,normalise))')
+  .replace('function objectMesh(o,p){const s=o.size;',cedarHouse.toString()+"\n  const architecturalMeshCache=new WeakMap();\n  function objectMesh(o,p){const s=o.size;\n    if(o.type==='house'&&o.houseProfile){let entry=architecturalMeshCache.get(o);if(entry&&entry.layer===drawLayer){for(const t of entry.faces)triangles.push(t);}else{const start=triangles.length;cedarHouse(o,p);architecturalMeshCache.set(o,{layer:drawLayer,faces:triangles.slice(start)});}return;}")
+  .replace("box(gx,-.062,gz,23.96,.058,27.96,'#7c9763');", "material=zoneObjects[viewZone].some(o=>o.houseProfile)?22:0;box(gx,-.062,gz,23.96,.058,27.96,'#7c9763');material=0;")
+  .replace('  float fog=clamp((vDepth-28.0)',`  if(m>17.5&&m<22.5){
+   if(m<18.5){
+    vec2 grainUV=uv*vec2(19.0,8.0);
+    float grain=.985+.041*sin(grainUV.x+sin(grainUV.y*.37)*1.7)+.028*sin(grainUV.x*3.18+sin(grainUV.y*2.17)*1.31);
+    col*=mix(1.0,grain,detail);
+   }else if(m<19.5){
+    vec3 V=normalize(uFinishEye-vWorld);
+    vec3 NN=axis>1.5?vec3(sign(V.x),0.,0.):vec3(0.,0.,sign(V.z));
+    #ifdef CAR_REFLECTIONS
+    vec3 rawN=cross(dFdx(vWorld),dFdy(vWorld));
+    if(dot(rawN,rawN)>.000001)NN=faceforward(normalize(rawN),-V,normalize(rawN));
+    #endif
+    vec3 ray=reflect(-V,NN);
+    float grazing=pow(1.0-max(.0,dot(NN,V)),3.0);
+    float horizon=ray.y+.53;
+    float sky=smoothstep(-.18,.61,horizon);
+    vec3 air=mix(vec3(.66,.77,.87),vec3(.24,.45,.73),sky);
+    float cloud=sin(ray.x*11.+horizon*2.-1.08)+.52*sin(ray.x*21.-horizon*23.)+.32*sin(ray.x*41.+horizon*12.);
+    float cloudMask=smoothstep(.06,1.11,cloud)*smoothstep(-.10,.17,horizon);
+    air=mix(air,vec3(.93,.92,.88),cloudMask*.63);
+    vec3 land=mix(vec3(.17,.24,.134),vec3(.37,.47,.24),smoothstep(-.88,-.3,ray.y));
+    vec3 reflected=mix(land,air,smoothstep(-.18,-.10,horizon+.026*sin(ray.x*8.)+.019*sin(ray.x*20.)));
+    float glint=pow(max(0.,dot(ray,normalize(vec3(-.59,.52,.61)))),38.0);
+    // Analytic sky reflection; not reflections of buildings in the world.
+    col=mix(col*.63,reflected,.47+.41*grazing)+vec3(.60,.48,.31)*glint*.27;
+   }else if(m<20.5){
+    vec2 slab=uv*vec2(2.8,3.2);slab.x+=.33*mod(floor(slab.y),2.0);
+    vec2 dst=abs(fract(slab)-.5);
+    float gap=smoothstep(.462,.499,max(dst.x,dst.y));
+    float strata=.96+.064*grit(floor(slab))+.023*sin(uv.y*61.0+1.41*sin(uv.x*29.0))+.028*grit(floor(uv*29.0));
+    col*=mix(1.0,strata-gap*.25,detail);
+   }else if(m<21.5){
+    float joints=smoothstep(.88,.98,abs(sin(uv.y*21.0)));
+    col*=mix(1.0,.82+.12*grit(floor(uv*18.0))+.18*joints,detail);
+   }else{
+    float longWave=.92+.09*sin(uv.x*.61+sin(uv.y*.67))+.095*sin(uv.y*1.8+sin(uv.x*1.27));
+    vec2 blades=vec2(uv.x+uv.y*.16,uv.y)*vec2(36.,18.);
+    float stalk=smoothstep(.24,.50,abs(fract(blades.x)-.5))*(.45+.55*grit(floor(blades)));
+    col*=vec3(.94,.98,.85)*longWave*mix(1.0,.73+.25*grit(floor(blades))+.30*stalk,detail);
+   }
+  }
+  float fog=clamp((vDepth-28.0)`);
+}
+const architecturalWorldGame=withArchitecture(proximityGame),architecturalCityGame=withArchitecture(cityGame);
+const architecturalVoxelGame=withArchitecture(voxelGame),architecturalVoxelCityGame=withArchitecture(voxelCityGame);
+function normalisePublishedScene(raw){return normaliseArchitecture(raw,normaliseVoxels); }
+
 function canUpgradePieceEngine(game){return !!stockPreviewGame(game);}
 
 const themes={station:'Estación neón',forest:'Bosque de cristales',island:'Isla flotante'},lights={cryo:'Azul frío',alert:'Alerta roja',sunset:'Atardecer',daylight:'Luz de la mañana'},types={crystal:'Cristal',crate:'Bloque',pillar:'Columna',tree:'Árbol',drone:'Dron',beacon:'Baliza',house:'Casa','village-cottage':'Casa de cal y tejas','village-timber':'Casa de entramado','village-market':'Mercado con toldo','village-mill':'Molino de viento','village-keep':'Castillo de la ribera','village-field':'Campo de trigo','village-square':'Plaza de piedra',car:'Auto decorativo',road:'Camino',wall:'Muro',rock:'Roca',lamp:'Farola',arch:'Arco',mountain:'Montaña',airplane:'Avión decorativo',shield:'Escudo de fantasía',staff:'Vara de luz',character:'Personaje de escena'};
-function create(legacy=false,city=false,voxel=false){
+function create(legacy=false,city=false,voxel=false,architecture=false){
   const objects=[[-7,8],[7,7],[-5,2],[6,1],[-7,-5],[7,-8],[0,-7]].map(([x,z],i)=>({id:'crystal-'+i,type:'crystal',label:'Cristal '+(i+1),x,z,size:1,height:1.5,color:'#67e8f9'}));
   objects.push(...[[-4,6],[4,3],[-3,-2],[5,-5]].map(([x,z],i)=>({id:'block-'+i,type:'crate',label:'Bloque '+(i+1),x,z,size:2,height:1.2,color:'#526889'})),...[[0,4],[-4,-6]].map(([x,z],i)=>({id:'drone-'+i,type:'drone',label:'Dron '+(i+1),x,z,size:1,height:1,color:'#fb7185'})),{id:'beacon-0',type:'beacon',label:'Baliza',x:8,z:-3,size:1,height:2.5,color:'#a5b4fc'});
   const cfg=mapNormalise({title:'Exploradores 3D',objects});
   return {'index.html':'<!doctype html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Exploradores 3D</title><link rel="stylesheet" href="style.css"></head><body><main><header><div><small>KRUEKA · MI MUNDO 3D</small><h1 id="game-title"></h1></div><button id="mode">▶ Jugar</button></header><div class="toolbar"><span id="hud" role="status"></span><span id="renderer"></span><button id="pause">Pausar</button><button id="restart">Reiniciar</button></div><div class="stage"><canvas id="arena" tabindex="0" aria-label="Mundo 3D: arrastrá para girar la vista"></canvas><div class="camera"><button id="rotate-left" aria-label="Girar cámara a la izquierda">↶</button><button id="rotate-right" aria-label="Girar cámara a la derecha">↷</button></div><div class="badge">CREÁ TU PROPIO RECORRIDO</div></div><div id="controls"><button data-key="ArrowLeft" aria-label="Izquierda">←</button><button data-key="ArrowUp" aria-label="Avanzar">↑</button><button data-key="ArrowDown" aria-label="Retroceder">↓</button><button data-key="ArrowRight" aria-label="Derecha">→</button><button data-key="jump">Saltar</button></div><p id="status" role="status"></p></main><script src="game-config.js"><\/script><script src="game.js"><\/script></body></html>',
     'style.css':'*{box-sizing:border-box}body{margin:0;background:#081329;color:#eef6ff;font-family:system-ui,sans-serif;--accent:#67e8f9}main{max-width:1100px;margin:auto;padding:14px}header{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:clamp(22px,3vw,32px);margin:5px 0}small{font-size:10px;letter-spacing:.18em;color:var(--accent)}button{border:1px solid #ffffff30;background:#172338;color:#e9f5ff;border-radius:10px;font:inherit;font-size:12px;padding:10px 13px;cursor:pointer;touch-action:none}#mode{background:var(--accent);color:#102238;font-weight:800;white-space:nowrap}.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;margin:10px 0}#hud{font-weight:750;flex:1;min-width:170px}#renderer{color:#9ab0cd;font-size:10px}.stage{position:relative;border:1px solid #5a7caa66;border-radius:16px;overflow:hidden;box-shadow:0 16px 60px #0004}canvas{display:block;width:100%;height:clamp(300px,56vh,600px);touch-action:none;outline:0}.camera{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}.badge{position:absolute;left:14px;top:14px;pointer-events:none;color:#abc7e1;font-size:9px;letter-spacing:.12em}#controls{display:flex;justify-content:center;gap:6px;margin:12px 0}#controls button{min-width:42px;min-height:42px}#status{font-size:12px;text-align:center;line-height:1.5;color:#a8bdd7;min-height:36px}@media(max-width:480px){main{padding:9px}#renderer{display:none}canvas{height:340px}#controls button{padding:9px 11px}.toolbar button{padding:8px}}',
-    'game-config.js':StudioKits.configFile(cfg),'game.js':legacy===true?inspectableGame:city===true?(voxel===true?voxelCityGame:cityGame):voxel===true?voxelGame:proximityGame,
+    'game-config.js':StudioKits.configFile(cfg),'game.js':legacy===true?inspectableGame:city===true?(voxel===true?(architecture?architecturalVoxelCityGame:voxelCityGame):(architecture?architecturalCityGame:cityGame)):(voxel===true?(architecture?architecturalVoxelGame:voxelGame):(architecture?architecturalWorldGame:proximityGame)),
     'LEEME.md':'# Exploradores 3D\n\nTema: Escenarios 3D y reglas de un videojuego.\nCapacidad: Construir y probar un recorrido, modificando objetos y ambientación.\nIndicadores: ubico objetos; comparo dos luces; pruebo colisiones y controles; explico una mejora.\n\n1. Elegí Bases y reglas: cambiá luces, escenario y personaje.\n2. Seleccioná un objeto en la escena o en la lista; cambiá la posición, rotación y escala en X, Y y Z.\n3. Probá con Jugar: juntá cristales y llegá al arco del fondo.\n4. Si es difícil, mové un obstáculo o aumentá el tiempo.\n5. Escribí acá qué cambiaste y qué mejoró. Enviá al profe.\n\nLos controles visuales no consultan IA. El Chat puede guardar ideas pendientes de conexión.\n'};
 }
 function piecePreview(official=false,voxel=false){
  const source="window.KRUEKA_GAME={lighting:'daylight'};const avatarProfiles="+avatarProfiles.toString()+";const normalise="+normalise.toString()+";"+villageMesh.toString()+";("+runtime.toString()+")(true);";
  const preview=withCityPlan(withCarDesign(withPieceTransforms(official===true?showOfficialArt(improveWorldFinish(source,true)):source)));
- return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+(voxel?withVoxels(preview):preview)+'<\/script></body></html>';
+ return '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'"><title>Vista de la pieza</title><style>*{box-sizing:border-box}body{margin:0;background:#081329;color:#f1f5ff;font:12px system-ui}canvas{display:block;width:100%;height:100dvh;touch-action:none}nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);display:flex;gap:8px}button{font:inherit;color:inherit;min-width:44px;min-height:38px;border:1px solid #728aa7;border-radius:8px;background:#13283c;cursor:pointer}#status{position:absolute;top:0;left:8px;right:8px}</style></head><body><span id="renderer" hidden></span><span id="game-title" hidden></span><p id="status" role="status"></p><canvas id="arena" tabindex="0" aria-label="Modelo 3D aislado: arrastrá para girarlo"></canvas><nav aria-label="Girar el modelo"><button id="rotate-left" aria-label="Girar a la izquierda">↶</button><button id="rotate-right" aria-label="Girar a la derecha">↷</button></nav><script>'+(voxel?withVoxels(preview):withArchitecture(preview))+'<\/script></body></html>';
 }
 
 function renderEditor(studio,el,raw){
-  const cfg=normaliseVoxels(raw),zone=Math.max(0,Math.min(cfg.zones.length,studio.expansionZone||0)),objects=cfg.objects.filter(o=>(o.zone||0)===zone),selected=objects.find(o=>o.id===studio.selectedSceneObject)||objects[0];studio.selectedSceneObject=selected?.id||null;
+  const cfg=normalisePublishedScene(raw),zone=Math.max(0,Math.min(cfg.zones.length,studio.expansionZone||0)),objects=cfg.objects.filter(o=>(o.zone||0)===zone),selected=objects.find(o=>o.id===studio.selectedSceneObject)||objects[0];studio.selectedSceneObject=selected?.id||null;
   const compatibleTypes=selected?.voxelModel?{crate:'Diseño 3D'}:studio.files?.['game.js']===create()['game.js']?types:Object.fromEntries(Object.entries(types).filter(([key])=>(key!=='character'&&!['mountain','airplane','shield','staff'].includes(key))||key===selected?.type));
   const options=(entries,value)=>Object.entries(entries).map(([id,label])=>'<option value="'+id+'" '+(id===value?'selected':'')+'>'+esc(label)+'</option>').join('');
   el.innerHTML='<div class="ks-section-label">CONSTRUÍ · ILUMINÁ · JUGÁ</div><h2>Tu mundo 3D</h2><p>Mové objetos, elegí las luces y probá tu recorrido. Estos controles funcionan sin IA.</p><div class="ks-light-grid">'+Object.entries(lights).map(([id,label])=>'<button class="ks-btn ks-light '+id+'" data-light="'+id+'" aria-pressed="'+(id===cfg.lighting)+'"><span></span>'+label+'</button>').join('')+'</div><section class="ks-settings"><h3>Ambientación y reglas</h3><label>Nombre en el juego<input data-scene="title" maxlength="60" value="'+esc(cfg.title)+'"></label><div class="ks-fields"><label>Mundo<select data-scene="theme">'+options(themes,cfg.zones[zone-1]?.theme||cfg.theme)+'</select></label><label>Color del explorador<input data-scene="avatarColor" type="color" value="'+cfg.avatarColor+'"></label><label>Velocidad<input data-scene="speed" type="number" min="2" max="9" step=".5" value="'+cfg.speed+'"></label><label>Vidas<input data-scene="lives" type="number" min="1" max="9" value="'+cfg.lives+'"></label><label>Tiempo (segundos)<input data-scene="seconds" type="number" min="30" max="300" value="'+cfg.seconds+'"></label><label>Cámara<select data-scene="camera">'+options({follow:'Seguir al personaje',orbit:'Vista general'},cfg.camera)+'</select></label><label>Calidad<select data-scene="quality">'+options({low:'Liviana',high:'Más nitidez'},cfg.quality)+'</select></label></div><button id="ks-scene-apply" class="ks-btn primary">Aplicar y probar</button></section><section class="ks-settings" id="ks-scene-objects"><h3>Objetos del mundo · '+objects.length+' / 48</h3><p>Tocá un objeto en la vista de edición o elegilo aquí. X mueve a los lados; Z, adelante y atrás.</p><div class="ks-scene-list">'+objects.map(o=>'<button class="ks-btn" data-object="'+o.id+'" aria-pressed="'+(o.id===selected?.id)+'">'+esc(o.label)+'<small>'+esc(types[o.type])+'</small></button>').join('')+'</div>'+ (selected?'<label>Nombre del objeto<input data-object-field="label" maxlength="32" value="'+esc(selected.label)+'"></label><div class="ks-fields"><label>Tipo<select data-object-field="type">'+options(compatibleTypes,selected.type)+'</select></label>'+[['x','Posición X',-10,10],['z','Posición Z',-12,12],['size','Tamaño',.4,4],['height','Altura',.5,5]].map(([id,label,min,max])=>'<label>'+label+'<input data-object-field="'+id+'" type="number" min="'+min+'" max="'+max+'" step=".5" value="'+selected[id]+'"></label>').join('')+'<label>Color<input data-object-field="color" type="color" value="'+selected.color+'"></label></div><div class="ks-scene-actions"><button id="ks-object-apply" class="ks-btn primary">Guardar objeto</button><button id="ks-object-copy" class="ks-btn">Duplicar</button><button id="ks-object-remove" class="ks-btn">Quitar</button></div>':'<p>Agregá objetos para construir tu recorrido.</p>')+'<div class="ks-scene-add"><select id="ks-object-type" aria-label="Tipo de objeto nuevo">'+options(Object.fromEntries(Object.entries(compatibleTypes).filter(([key])=>key!=='character')),'crystal')+'</select><button id="ks-object-add" class="ks-btn">＋ Agregar objeto</button></div></section><button id="ks-scene-bases" class="ks-btn">Cambiar base de juego</button><p class="ks-tip">Tus cambios se guardan en game-config.js y se pueden deshacer. Aplicar reinicia la vista del juego.</p>';
-  const apply=next=>{if(studio.busy||!studio.cloudReady)return;try{const files=studio.validFiles({...studio.files,'game-config.js':StudioKits.configFile(normaliseVoxels(next))});studio.checkpoint();studio.files=files;}catch(e){const note=document.getElementById('k3d-zone-message');if(note)note.textContent='No se pudo aplicar: '+e.message;return;}studio.changed();studio.refreshAll();studio.lock(false);};
+  const apply=next=>{if(studio.busy||!studio.cloudReady)return;try{const files=studio.validFiles({...studio.files,'game-config.js':StudioKits.configFile(normalisePublishedScene(next))});studio.checkpoint();studio.files=files;}catch(e){const note=document.getElementById('k3d-zone-message');if(note)note.textContent='No se pudo aplicar: '+e.message;return;}studio.changed();studio.refreshAll();studio.lock(false);};
   el.querySelectorAll('[data-light]').forEach(b=>b.onclick=()=>apply({...cfg,lighting:b.dataset.light}));
   el.querySelector('#ks-scene-apply').onclick=()=>{const next={...cfg};el.querySelectorAll('[data-scene]').forEach(x=>next[x.dataset.scene]=x.type==='number'?Number(x.value):x.value);if(zone){next.zones=cfg.zones.map((item,i)=>i===zone-1?{...item,theme:next.theme}:item);next.theme=cfg.theme;}apply(next);};
   el.querySelectorAll('[data-object]').forEach(b=>b.onclick=()=>{studio.selectedSceneObject=b.dataset.object;window.Studio3D.renderEditor(studio,el,cfg);if(el.querySelector('#k3d-manual'))el.querySelector('#k3d-manual').open=true;document.getElementById('ks-frame')?.contentWindow?.postMessage({type:'krueka-scene-highlight',id:b.dataset.object},'*');});
@@ -2217,7 +2344,7 @@ function renderEditor(studio,el,raw){
   for(const id of ['ks-object-add','ks-object-copy']){const b=el.querySelector('#'+id);if(b){b.dataset.limitReached=String(objects.length>=48);b.disabled=studio.busy||!studio.cloudReady||objects.length>=48;}}
   el.querySelector('#ks-scene-bases').onclick=()=>studio.showKits();
 }
-window.Studio3D={normalise:normaliseVoxels,voxelPalette,cleanVoxelModel,voxelGeometry,cityStyle,cityGraph,cityTraffic,advanceCityCars,cityCarPose,cleanCarDesign,canUpgradePieceEngine,pieceTransformGroups,cleanPieceTransform,pieceMatrix,piecePoint,pieceBounds:voxelBounds,layout:worldLayout,cleanRules:cleanLinkedRules,approachReached,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
+window.Studio3D={normalise:normalisePublishedScene,voxelPalette,cleanVoxelModel,voxelGeometry,cityStyle,houseProfile,cityGraph,cityTraffic,advanceCityCars,cityCarPose,cleanCarDesign,canUpgradePieceEngine,pieceTransformGroups,cleanPieceTransform,pieceMatrix,piecePoint,pieceBounds:voxelBounds,layout:worldLayout,cleanRules:cleanLinkedRules,approachReached,create,renderEditor,piecePreview,avatarProfiles,previewFiles,villageMesh};
 StudioKits.catalog.unshift({id:'explore3d',icon:'🧊',title:'Exploradores 3D',tag:'Mundos, luces y objetos',description:'Construí una escena 3D, explorá y abrí el portal.',challenge:'Compará dos luces, mové un obstáculo y explicá cómo cambia el recorrido.'});
 const originalCreate=StudioKits.create.bind(StudioKits),originalArt=StudioKits.art.bind(StudioKits);
 const originalConfig=StudioKits.configFile.bind(StudioKits);
