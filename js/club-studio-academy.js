@@ -75,9 +75,9 @@ const designBasics=[
  ['La silueta es el borde que ves alrededor de un objeto. En 3D, la pieza ocupa espacio hacia arriba, hacia los lados y hacia atrás.','Una base y dos paredes parecen un corral. Agregales un techo y la misma base empieza a parecer una casa.'],
  ['Una capa es un piso de bloques. La simetría copia lo que hacés a un lado, como en un espejo.','Poné una ventana cerca del borde izquierdo con Simetría X: aparece otra a la derecha. Apagala para dejar una sola puerta.'],
  ['El color pertenece a la pieza. La iluminación cambia qué tan claras u oscuras se ven sus caras.','En un bloque amarillo, el techo y el costado se ven distintos aunque hayas usado el mismo color.'],
- ['En Diseño 3D creás la pieza. En el videojuego colocás una copia donde quieras, sin cambiar la pieza original.','Mové el puesto al lado del camino en el mundo: la forma de tu puesto en Diseño 3D no cambia.'],
+ ['En Diseño 3D creás la pieza. En el videojuego colocás una copia donde quieras, sin cambiar la pieza original.','Llevá al mundo una copia de la casa que pintaste. Si movés la copia, la casa original queda igual.'],
  ['Una pieza sólida detiene al personaje: eso se llama colisión. Una regla dice qué debe pasar, por ejemplo mostrar un mensaje al acercarte.','Un cartel puede dejarte pasar y, al mismo tiempo, mostrar el mensaje «La salida está cerca» al acercarte.'],
- ['Una prueba te ayuda a descubrir qué entiende otra persona sin que vos la guíes.','Si tu compañero pasa de largo sin ver el cartel, movelo al borde del camino y repetí el recorrido.']
+ ['Una prueba te ayuda a descubrir qué entiende otra persona sin que vos la guíes.','Si la casa sólida corta el único camino, corré la copia hacia un costado y volvé a probar.']
 ];
 const gameLessons=[
  ['Regla del portal','Una regla dice qué pasa cuando se cumple una condición.','Si entrás al portal con 3 monedas, ganás. Con 2, el portal no se abre.','Armá la regla en el laboratorio y probá con 2 y con 3 monedas.','Solo ganás con las 3 monedas y al entrar al portal.'],
@@ -85,7 +85,7 @@ const gameLessons=[
  ['Diseño visual del juego','Forma, color y ubicación ayudan a entender qué se puede tocar y qué hay que evitar.','Una estrella amarilla se distingue de un peligro triangular aunque ambas se vean en una pantalla chica.','En Escena elegí un ambiente y cambiá el color del portal con Aplicar a la pieza. Probá sin mover la meta.','Un compañero reconoce personaje, monedas y meta sin ayuda.'],
  ['Monedas y puntos','El juego guarda la cantidad de puntos. Como ese número cambia al recoger monedas, se llama variable.','Si cada moneda suma 2, al juntar dos ves 4 puntos y al juntar tres ves 6.','En Reglas poné 2 puntos por moneda y 6 como meta. Aplicá y probá 4, 6 y Reiniciar.','4 no alcanza, con 6 ganás y al reiniciar los puntos vuelven a 0.'],
  ['Peligros y dificultad','Un reto es justo cuando se puede reconocer y evitar.','Un peligro al costado deja elegir un rodeo; en el único camino obliga a perder.','Mové el peligro en Escena y verificá en Reglas que reste una vida. Probá chocarlo y luego evitarlo.','El peligro resta una vida y se puede ganar sin tocarlo.'],
- ['Un segundo nivel','Un nivel es una parte del juego. En otro nivel podés usar las mismas reglas y dibujar un camino distinto.','Mantené el portal, pero poné dos monedas y un camino alternativo en una segunda escena.','Guardá el nivel 1. En Escena, abrí Otras escenas iniciales → Escena básica. Creá el nivel 2 como proyecto distinto. No se enlazan solos.','Podés jugar ambos desde Mis proyectos y explicar qué hace más desafiante al segundo.'],
+ ['Un segundo nivel','Un nivel es una parte del juego. En otro nivel podés usar las mismas reglas y dibujar un camino distinto.','Conservá el portal y las tres monedas. En el segundo mapa agregá otro camino sin cambiar cómo se gana.','Guardá el nivel 1. En Escena, abrí Otras escenas iniciales → Escena básica. Creá el nivel 2 como proyecto distinto. No se enlazan solos.','Podés jugar ambos desde Mis proyectos y explicar qué hace más desafiante al segundo.'],
  ['Prueba con otro jugador','Probar un juego es observar lo que pasa, no solo ver si abre.','Si tu compañero no entiende la meta, escribí una instrucción corta y pedile que pruebe otra vez.','Dejá que un compañero juegue en tu pantalla sin decirle el camino. Ajustá solo una cosa, probá y guardá.','Mostrás qué cambiaste y qué pasó en la segunda prueba.']
 ];
 const introRoutes=()=>[
@@ -104,7 +104,7 @@ function levels(route){
 }
 const tally=route=>route.lessons.filter((_,i)=>exercise(route.id,i).done).length;
 const levelFor=(route,i)=>levels(route).find(l=>i>=l.start&&i<l.end);
-const state={routeOverview:false,progressKey:null,exercises:new Map(),route:null,routeIndex:0,main:true,index:0,overview:null,busy:false,panel:null,view:null};
+const state={routeOverview:false,progressKey:null,verifiedPaint:null,exercises:new Map(),route:null,routeIndex:0,main:true,index:0,overview:null,busy:false,panel:null,view:null};
 function progress(studio){
  try{const p=JSON.parse(String(studio.files[FILENAME]||'null'));if(p&&p.version===1&&courses.some(c=>c.id===p.courseId)&&p.done&&typeof p.done==='object'&&!Array.isArray(p.done))return p;}catch(_e){}
  return null;
@@ -157,7 +157,7 @@ function styles(){
  '#krueka-studio .ka-notice{border:1px solid #46668a;padding:12px;border-radius:10px;color:#c5d8eb;font-size:12px;background:#102137}',
  '#krueka-studio .ka-model{max-width:430px;margin:0 auto 8px}#krueka-studio .ka-model svg{display:block;width:100%;max-height:250px}#krueka-studio .ka-model [data-ka-roof]{cursor:crosshair}',
  '#krueka-studio .ka-palette{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:8px;border:1px solid #486684;border-radius:8px}#krueka-studio .ka-palette [aria-pressed=true]{outline:3px solid #f0cb63}#krueka-studio .ka-palette span{width:18px;height:18px;border:1px solid white;border-radius:5px}',
- '#krueka-studio .ka-board{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none}#krueka-studio .ka-board li{border:1px solid #496a88;border-radius:8px;padding:8px 10px;background:#112238}#krueka-studio .ka-board li[data-ka-sign="1"]{background:#215eaa;border:2px solid #e4f4ff}#krueka-studio .ka-board li[data-ka-sign="0"]{color:#a9bad2;background:#354761}#krueka-studio .ka select{background:#0d1b2c;border:1px solid #536b86;border-radius:8px;padding:8px;color:#fff;max-width:100%;font:inherit}',
+ '#krueka-studio .ka-reuse{border-left:3px solid #56c7a6;padding:8px 10px;margin:10px 0;background:#10283b;color:#e5f3ff;border-radius:6px}#krueka-studio .ka-reuse ul{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 0 0;padding:0 0 0 16px}#krueka-studio .ka-board{display:flex;flex-wrap:wrap;gap:6px;padding:0;list-style:none}#krueka-studio .ka-board li{border:1px solid #496a88;border-radius:8px;padding:8px 10px;background:#112238}#krueka-studio .ka-board li[data-ka-sign="1"]{background:#215eaa;border:2px solid #e4f4ff}#krueka-studio .ka-board li[data-ka-sign="0"]{color:#a9bad2;background:#354761}#krueka-studio .ka select{background:#0d1b2c;border:1px solid #536b86;border-radius:8px;padding:8px;color:#fff;max-width:100%;font:inherit}',
  '#krueka-studio .ka-route-shell{max-width:850px;margin:0 auto;min-width:0}#krueka-studio .ka-route-hero{margin:12px 0 22px;padding:clamp(16px,3vw,26px);background:linear-gradient(145deg,#172c47,#132237);border:1px solid #456485;border-radius:14px}#krueka-studio .ka-route-hero .ka-mini{margin-bottom:0}',
  '#krueka-studio .ka-levels{display:grid;gap:8px;margin:10px 0}#krueka-studio .ka-level,#krueka-studio .ka-lesson-plan{background:#152942;border:1px solid #486784;border-radius:9px;padding:0 12px}#krueka-studio .ka-level summary,#krueka-studio .ka-lesson-plan>summary{cursor:pointer;padding:12px 0;color:#e5f2ff}#krueka-studio .ka-level summary>span{display:inline-flex;gap:8px 14px;align-items:baseline;flex-wrap:wrap}#krueka-studio .ka-level small{font-size:.8em;color:#a8c8e4}#krueka-studio .ka-level-body{display:grid;gap:6px;padding:0 0 10px}#krueka-studio .ka-level-body button{display:flex;text-align:left;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;min-width:0}#krueka-studio .ka-level-body button[aria-current="step"]{border-color:#6fd9f9}#krueka-studio .ka-lesson-plan{margin:0 0 14px}#krueka-studio .ka-lesson-top{margin:10px 0 0}',
  '#krueka-studio .ka-mini{font-size:12px;color:#9aafc6}',
@@ -177,7 +177,7 @@ function home(studio){
  const submit=state.view.querySelector('#ka-submit');if(submit)submit.onclick=()=>studio.submit();
 }
 function intro(studio){
- state.view.innerHTML='<div class="ka-top"><div><span class="ka-eyebrow">CLUB DE INFORMÁTICA</span><h2 tabindex="-1">Cursos</h2><p>Elegí un curso. Leé, probá el ejemplo y completá cada módulo. Al final vas al taller a crear algo propio.</p></div></div>'+
+ state.view.innerHTML='<div class="ka-top"><div><span class="ka-eyebrow">CLUB DE INFORMÁTICA</span><h2 tabindex="-1">Cursos</h2><p>Elegí un curso. Cada práctica sigue con la misma casa o el mismo juego y suma algo nuevo. Al final aplicás lo aprendido en el taller.</p></div></div>'+
  '<div class="ka-grid">'+introRoutes().map(c=>'<article class="ka-card"><span class="ka-icon" aria-hidden="true">'+c.icon+'</span><small class="ka-chip">'+c.lessons.length+' LECCIONES · 4 NIVELES</small><h3>'+esc(c.title)+'</h3><p>'+esc(c.description)+'</p><div class="ka-actions"><button class="ka-btn primary" type="button" data-ka-route="'+c.id+'">Abrir curso de '+esc(c.title)+' →</button></div></article>').join('')+'</div>'+
  '<div class="ka-actions"><button class="ka-btn" type="button" id="ka-extended">Ver otros cursos de videojuegos</button></div>';
  state.view.querySelectorAll('[data-ka-route]').forEach(b=>b.onclick=()=>{state.route=b.dataset.kaRoute;state.routeOverview=true;render(studio);focusCourse();});
@@ -208,9 +208,9 @@ const designActions=[
  ['Herramienta: Agregar capa','Activá Agregar techo y girá la vista. ¿Ahora se reconoce la casa desde otro lado?','Agregar techo','Girá la vista para comprobar la nueva silueta.'],
  ['Herramienta: Simetría X','Activá Simetría X. Luego agregá una ventana y mirá si aparecen dos.','Agregar ventana','Prendé Simetría X antes de colocar la ventana.'],
  ['Herramienta: Paleta de colores','Elegí Azul o Violeta en la paleta. Hacé clic en el techo (o en Pintar techo) y compará las sombras con Cambiar dirección de luz.','Pintar techo','Ahora cambiá la dirección de luz sin volver a pintar.'],
- ['Herramienta: Mover en X','Colocá una copia un paso a la derecha. El original de Diseño 3D no cambia.','Mover copia en X','La copia se movió. El diseño original conserva su forma.'],
+ ['Herramienta: Mover en X','Colocá una copia un paso a la derecha. El original de Diseño 3D no cambia.','Mover copia en X','La copia se movió con la misma pintura y las ventanas. El diseño original queda igual.'],
  ['Herramienta: Usar como obstáculo sólido','Probá cruzar. Activá Obstáculo sólido y probá de nuevo para comparar.','Probar paso','Compará una prueba con obstáculo sólido y otra sin él.'],
- ['Herramienta: Probar e iterar','Hacé una prueba. Si el puesto bloquea el camino, movelo a un costado y probá otra vez.','Probar recorrido','Corregí la posición y repetí el recorrido.']
+ ['Herramienta: Probar e iterar','Hacé una prueba. Si la casa bloquea el camino, movela a un costado y probá otra vez.','Probar recorrido','Corregí la posición y repetí el recorrido.']
 ];
 const gamesPractice=[
  ['Reglas: condición','Monedas para ganar',[2,3,4],3,'Probá 2 y 3 monedas. Con la meta elegida, solo 3 debe alcanzar.'],
@@ -222,34 +222,92 @@ const gamesPractice=[
  ['Prueba e instrucciones','Mensaje para el jugador',['¡Suerte!','Juntá 3 monedas y entrá al portal.'],'Juntá 3 monedas y entrá al portal.','Una persona que nunca jugó tiene que entender la meta.']
 ];
 function restoreExercises(studio){
- state.exercises.clear();
+ state.exercises.clear();state.verifiedPaint=null;
  const id=studio.sid?.();
  state.progressKey=id?'krueka-cursos-guia-v1:'+id:null;
  if(!state.progressKey)return;
  try{
   const marks=JSON.parse(localStorage.getItem(state.progressKey)||'[]');
   if(Array.isArray(marks)) for(const r of introRoutes())r.lessons.forEach((_,i)=>{if(marks.includes(r.id+':'+i))exercise(r.id,i).done=true;});
+  if(exercise('diseno',2).done){
+   const paint=localStorage.getItem(state.progressKey+':pintura');
+   if(allowedPaint(paint))state.verifiedPaint=paint;
+  }
+  const designResult=[{action:true},{action:true,toggle:true,windowPair:true},{paint:roofPaint(),color:roofPaint()},{action:true},{toggle:true},{toggle:true}];
+  designResult.forEach((result,i)=>{const example=state.exercises.get('diseno:'+i);if(example?.done)Object.assign(example,result);});
+  gamesPractice.forEach((_,i)=>{const example=state.exercises.get('juegos:'+i);if(example?.done)example.choice=1;});
  }catch(_e){}
 }
 function persistExercises(){
  if(!state.progressKey)return;
- try{localStorage.setItem(state.progressKey,JSON.stringify([...state.exercises].filter(([,v])=>v.done).map(([key])=>key)));}catch(_e){}
+ try{
+  localStorage.setItem(state.progressKey,JSON.stringify([...state.exercises].filter(([,v])=>v.done).map(([key])=>key)));
+  if(state.verifiedPaint)localStorage.setItem(state.progressKey+':pintura',state.verifiedPaint);
+ }catch(_e){}
 }
 function exercise(route,i){
  const key=route+':'+i;
  if(!state.exercises.has(key))state.exercises.set(key,{done:false,status:'',angle:0,color:null,paint:null,flip:false,toggle:false,action:false,trials:new Set(),choice:0});
  return state.exercises.get(key);
 }
+const allowedPaint=color=>['#2783de','#9b70d2'].includes(color);
+const roofPaint=()=>state.verifiedPaint||'#2783de';
 function designModel(i,e){
  const D=window.StudioDisenoModelos,data=D.template('casa');
- if(i===0&&!e.action)data.bloques=data.bloques.filter(b=>b.z<2);
- if(i===1){
-  const glass=D.palette()[0].hex,wall=D.palette()[2].hex;
-  data.bloques.forEach(b=>{if(b.y===6&&b.z===1&&(b.x===2||b.x===5))b.color=(e.action&&(b.x===2||e.windowPair))?glass:wall;});
+ const [glass,,wall]=D.palette();
+ data.bloques=data.bloques.filter(b=>i>0||e.action||b.z<2);
+ for(const b of data.bloques){
+  if(b.y===6&&b.z===1&&(b.x===2||b.x===5)){
+   const visible=i>1||(i===1&&e.action&&(b.x===2||e.windowPair));
+   b.color=(visible?glass:wall).hex;
+  }
+  const paint=i>2?roofPaint():e.paint;
+  if(b.z>=2&&paint)b.color=paint;
+  if((i>3||(i===3&&e.action))&&!(i===5&&e.toggle))b.x++;
  }
- if(i===2&&e.paint)data.bloques.forEach(b=>{if(b.z>=2)b.color=e.paint;});
- if((i===3&&e.action)||(i===5&&e.toggle))data.bloques.forEach(b=>b.x=Math.min(7,b.x+1));
  return D.svg(data,e.angle,{paintRoof:i===2,flipLight:e.flip});
+}
+function retainedExample(items){
+ return items.length?'<div class="ka-reuse"><strong>Usás lo anterior</strong><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>':'';
+}
+function designHistory(i){
+ if(!i)return '';
+ const items=['El techo que agregaste'];
+ if(i>1)items.push('Las dos ventanas en espejo');
+ if(i>2)items.push(state.verifiedPaint?'La pintura de tu techo: '+(roofPaint()==='#9b70d2'?'violeta':'azul'):'Techo pintado de azul para retomar la práctica');
+ if(i>3)items.push('La copia colocada en el mundo');
+ if(i>4)items.push('La casa conserva la colisión');
+ return retainedExample(items);
+}
+function designPath(i,e){
+ if(i<4)return '';
+ const route=i===4?(e.toggle?'Casa sólida en el camino':'Casa sin colisión'):(e.toggle?'Camino libre · casa sólida al costado':'Casa sólida en el único camino');
+ return '<ol class="ka-board" aria-label="Camino de la casa">'+['Inicio',route,'Meta'].map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>';
+}
+function gameExample(i,e){
+ const goal=i===0?gamesPractice[0][2][e.choice]:3;
+ const pts=i===3?gamesPractice[3][2][e.choice]:i>3?2:1;
+ const reach=i!==1||e.choice===1;
+ const visible=i>2||(i===2&&e.choice===1);
+ const safe=i!==4||e.choice===1;
+ const fork=i>5||(i===5&&e.choice===1);
+ const open=coins=>coins*pts>=(i>=3?6:goal);
+ const path=['Inicio',goal+' monedas',reach?'Camino libre':'Muro en el paso'];
+ if(i>=3)path.push(pts+' '+(pts===1?'punto':'puntos')+' por moneda');
+ if(i>=4)path.push(safe?'Peligro al costado':'Peligro en el paso');
+ if(i>=5)path.push(fork?'Bifurcación':'Sin camino nuevo');
+ path.push('Portal');
+ return {open,pts,reach,visible,safe,fork,path};
+}
+function gameHistory(i){
+ const items=[];
+ if(i>0)items.push('El portal se abre con 3 monedas');
+ if(i>1)items.push('Un camino libre hasta el portal');
+ if(i>2)items.push('Portal con color y borde claros');
+ if(i>3)items.push('2 puntos por moneda; 6 para ganar');
+ if(i>4)items.push('Peligro al costado del camino');
+ if(i>5)items.push('Segundo nivel con bifurcación');
+ return retainedExample(items);
 }
 function firstOpen(route){
  if(!route)return 0;
@@ -299,7 +357,7 @@ function routePlan(studio,route){
  '<div class="ka-track" role="progressbar" aria-label="Avance del curso" aria-valuemin="0" aria-valuemax="'+route.lessons.length+'" aria-valuenow="'+n+'"><i style="width:'+Math.round(100*n/route.lessons.length)+'%"></i></div>'+
  '<p><b>'+n+' de '+route.lessons.length+' lecciones completadas</b></p><button class="ka-btn primary" id="ka-start-route" type="button">'+start+' →</button>'+
  '<p class="ka-mini">'+(complete?'Ya podés aplicar lo aprendido en el taller.':'Nivel '+g.number+', lección '+(index-g.start+1)+': '+esc(route.lessons[index].title))+'</p></div>'+
- '<h3>Plan del curso</h3>'+levelOutline(route,index)+'<p class="ka-mini">Completá una práctica para habilitar la siguiente lección. Tu avance se guarda en este navegador.</p></div>';
+ '<h3>Plan del curso</h3>'+levelOutline(route,index)+'<p class="ka-mini">Cada práctica parte de la anterior. Completala para habilitar la que sigue. Tu avance se guarda en este navegador.</p></div>';
  state.view.querySelector('#ka-route-back').onclick=()=>{state.route=null;render(studio);focusCourse();};
  state.view.querySelector('#ka-start-route').onclick=()=>openLesson(studio,route,index);
  bindOutline(studio,route);
@@ -310,7 +368,12 @@ function renderExercise(studio,route,i){
  const [label,prompt,action,hint]=design?designActions[i]:gamesPractice[i];
  const flags=e.done?'✓ Práctica comprobada.':'';
  const storeStatus=(done,msg,focus)=>{
-  if(done&&!e.done){e.done=true;persistExercises();}e.status=msg;
+  if(done){
+   const newPaint=design&&i===2&&allowedPaint(e.paint)&&e.paint!==state.verifiedPaint;
+   if(newPaint)state.verifiedPaint=e.paint;
+   if(!e.done||newPaint){e.done=true;persistExercises();}
+  }
+  e.status=msg;
   renderExercise(studio,route,i);state.view.querySelector(focus)?.focus({preventScroll:true});
   refreshRouteLocks(route);
   const final=state.view.querySelector('#ka-do-practice');if(final)final.disabled=!route.lessons.every((_,j)=>exercise(route.id,j).done);
@@ -318,19 +381,19 @@ function renderExercise(studio,route,i){
  };
  let body='';
  if(design){
-  body='<div id="ka-design-preview" class="ka-model">'+designModel(i,e)+'</div><div class="ka-actions">'+
+  body=designHistory(i)+'<div id="ka-design-preview" class="ka-model">'+designModel(i,e)+'</div>'+designPath(i,e)+'<div class="ka-actions">'+
   (i===2?'<fieldset class="ka-palette"><legend>Paleta de colores · pintura del techo</legend>'+window.StudioDisenoModelos.palette().filter(p=>['Azul','Violeta'].includes(p.name)).map(p=>'<button type="button" class="ka-btn" aria-pressed="'+(p.hex===e.color)+'" data-ka-color="'+p.hex+'"><span aria-hidden="true" style="background:'+p.hex+'"></span>'+p.name+'</button>').join('')+'</fieldset>':'')+
-  (i===1||i>=4?'<button type="button" id="ka-ex-toggle" class="ka-btn" aria-pressed="'+e.toggle+'">'+['','Simetría X','','','Obstáculo sólido','Mover puesto al costado'][i]+'</button>':'')+
+  (i===1||i>=4?'<button type="button" id="ka-ex-toggle" class="ka-btn" aria-pressed="'+e.toggle+'">'+['','Simetría X','','','Obstáculo sólido','Mover casa al costado'][i]+'</button>':'')+
   '<button type="button" id="ka-ex-test" class="ka-btn primary">'+action+'</button><button type="button" id="ka-ex-turn" class="ka-btn">Girar vista</button>'+
   (i===2?'<button type="button" id="ka-ex-light" class="ka-btn">Cambiar dirección de luz</button>':'')+'</div>';
  }else{
-  const options=action, selected=options[e.choice], mapState=i===1?['Inicio','Moneda',selected==='Detrás del muro'?'Muro':'Camino libre','Portal']:i===4?['Inicio',selected==='En el paso único'?'Peligro en el paso':'Paso libre','Moneda','Meta']:['Inicio',i===6?'Instrucción a la vista':'Ruta',i===5&&e.choice===1?'Dos caminos':'Camino',i===0||i===3?'Portal':'Meta'];
-  body='<ol class="ka-board" aria-label="Recorrido de ejemplo">'+mapState.map((x,j)=>'<li'+(i===2&&j===3?' data-ka-sign="'+e.choice+'"':'')+'>'+esc(x)+'</li>').join('')+'</ol>'+
+  const options=action,g=gameExample(i,e);
+  body=gameHistory(i)+'<ol class="ka-board" aria-label="Recorrido de ejemplo">'+g.path.map((x,j)=>'<li'+(j===g.path.length-1&&i>=2?' data-ka-sign="'+Number(g.visible)+'"':'')+'>'+esc(x)+'</li>').join('')+'</ol>'+
   '<div class="ka-actions"><label for="ka-ex-choice">'+esc(prompt)+'</label><select id="ka-ex-choice">'+options.map((x,n)=>'<option value="'+n+'"'+(n===e.choice?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'+
   (i===0||i===3?'<button id="ka-ex-two" type="button" class="ka-btn">Probar 2 monedas</button><button id="ka-ex-three" type="button" class="ka-btn primary">Probar 3 monedas</button>':'<button id="ka-ex-test" type="button" class="ka-btn primary">Probar este cambio</button>')+'</div>';
  }
  pg.innerHTML='<h4>'+esc(label)+'</h4><p>'+esc(design?prompt:gamesPractice[i][4])+'</p>'+body+
- '<p role="status" id="ka-ex-result">'+esc([e.status,flags].filter(Boolean).join(' '))+'</p><button id="ka-ex-reset" type="button" class="ka-btn">Restablecer ejemplo</button> <small>Este ejemplo no edita ni guarda tu proyecto.</small>';
+ '<p role="status" id="ka-ex-result">'+esc([e.status,flags].filter(Boolean).join(' '))+'</p><button id="ka-ex-reset" type="button" class="ka-btn">Restablecer esta práctica</button> <small>Se conserva lo aprendido en las clases anteriores. Este ejemplo no edita tu proyecto.</small>';
  const on=(sel,event,fn)=>{const control=pg.querySelector(sel);if(control)control.addEventListener(event,fn);};
  on('#ka-ex-reset','click',()=>{const done=e.done;state.exercises.delete(route.id+':'+i);exercise(route.id,i).done=done;renderExercise(studio,route,i);state.view.querySelector('#ka-ex-reset').focus();});
  if(design){
@@ -343,20 +406,24 @@ function renderExercise(studio,route,i){
    if(i===1){e.action=true;e.windowPair=e.toggle;storeStatus(e.toggle,e.toggle?'Aparecieron dos ventanas en espejo.':hint,'#ka-ex-test');}
    if(i===2){if(!e.color){storeStatus(false,'Primero elegí una pintura en la Paleta.','[data-ka-color]');return;}e.paint=e.color;storeStatus(false,'Cambiaste la pintura del techo. '+hint,'#ka-ex-light');}
    if(i===3){e.action=true;storeStatus(true,hint,'#ka-ex-test');}
-   if(i===4||i===5){e.trials.add(e.toggle);const ok=e.trials.has(true)&&e.trials.has(false);const result=i===4?(e.toggle?'El personaje choca.':'El personaje atraviesa.'):(e.toggle?'El jugador llega a la meta.':'El puesto bloquea el camino.');storeStatus(ok,result+(ok?' Verificaste los dos casos.':' '+hint),'#ka-ex-test');}
+   if(i===4||i===5){e.trials.add(e.toggle);const ok=e.trials.has(true)&&e.trials.has(false);const result=i===4?(e.toggle?'El personaje choca.':'El personaje atraviesa.'):(e.toggle?'El jugador llega a la meta.':'La casa sólida bloquea el camino.');storeStatus(ok,result+(ok?' Verificaste los dos casos.':' '+hint),'#ka-ex-test');}
   };
   on('#ka-ex-test','click',tryIt);
   on('#ka-design-preview','click',event=>{if(i===2&&event.target.closest('[data-ka-roof]'))tryIt();});
  }else{
-  on('#ka-ex-choice','change',event=>{e.choice=Number(event.target.value);e.trials.clear();e.status='Cambio aplicado al ejemplo. Ahora probalo.';if(i===0||i===3){pg.querySelector('#ka-ex-result').textContent=e.status;}else{storeStatus(false,e.status,'#ka-ex-choice');}});
+  on('#ka-ex-choice','change',event=>{e.choice=Number(event.target.value);e.trials.clear();e.status='Cambio aplicado al ejemplo. Ahora probalo.';storeStatus(false,e.status,'#ka-ex-choice');});
   const run=coins=>{
-   const val=action[e.choice],correct=val===hint;
+   const g=gameExample(i,e),goalOk=!g.open(2)&&g.open(3);
    if(i===0||i===3){
-    e.trials.add(coins);const total=i===3?coins*val:coins,win=i===3?total>=6:total>=val;
-    storeStatus(correct&&e.trials.size===2,coins+' monedas'+(i===3?' = '+total+' puntos':'')+'. '+(win?'La meta se abre.':'La meta sigue cerrada.')+(!correct?' Ajustá la regla para que solo ganen con 3 monedas.':''),coins===2?'#ka-ex-two':'#ka-ex-three');
+    e.trials.add(coins);
+    const total=coins*g.pts;
+    storeStatus(goalOk&&e.trials.size===2,coins+' monedas'+(i===3?' = '+total+' puntos':'')+'. '+(g.open(coins)?'La meta se abre.':'La meta sigue cerrada.')+(!goalOk?' Ajustá la regla para que solo ganen con 3 monedas.':''),coins===2?'#ka-ex-two':'#ka-ex-three');
    }else{
+    const derived={1:g.reach,2:g.visible,4:g.safe,5:g.fork,6:action[e.choice]===hint};
+    const correct=goalOk&&g.reach&&g.safe&&(i===1||g.visible)&&derived[i];
     const reports={1:['El muro bloquea el paso.','El portal queda al final del camino libre.'],2:['El portal se mezcla con el fondo.','Se distingue por color y borde.'],4:['Para pasar estás obligado a tocar el peligro.','Todavía hay un camino para evitarlo.'],5:['No hay ninguna decisión nueva.','El segundo recorrido tiene dos opciones.'],6:['El jugador no sabe qué reunir ni dónde ir.','El jugador conoce la cantidad y la meta.']};
-    storeStatus(correct,reports[i][correct?1:0],'#ka-ex-test');
+    const reused=correct?(i>3?' La regla sigue funcionando: 4 puntos no alcanzan; 6 abren el portal.':' Con 2 monedas sigue cerrado; con 3 sí abre.'):'';
+    storeStatus(correct,reports[i][correct?1:0]+reused,'#ka-ex-test');
    }
   };
   on('#ka-ex-test','click',()=>run());on('#ka-ex-two','click',()=>run(2));on('#ka-ex-three','click',()=>run(3));
@@ -372,7 +439,7 @@ function introLesson(studio,route){
  '<details class="ka-lesson-plan"><summary>Ver niveles y lecciones</summary>'+levelOutline(route,i)+'</details>'+
  '<section class="ka-panel"><h3>1. Entendé la idea</h3><p>'+esc(l.theory)+'</p><h3>2. Mirá un ejemplo</h3><p>'+esc(l.example)+'</p><h3>3. Probalo en este ejemplo</h3>'+
  '<div id="ka-exercise"></div>'+
- (last?'<div class="ka-notice"><b>Desafío en el taller</b><p>'+(route.id==='diseno'?'Si es tu primera vez, abrí el molde Casa. En Capa elegí 4. En Color de los bloques elegí una pintura y tocá una casilla del techo. Usá Girar vista para ver el cambio y repetí en otras casillas. Después creá tu propia pieza y llevala a tu juego.':'Abrí Videojuego visual 2D. En Escena mové una pieza, en Reglas decidí cómo se gana y en Probar jugá tu mapa. Pedile a otra persona que lo pruebe antes de guardarlo.')+'</p><button type="button" class="ka-btn primary" id="ka-do-practice" '+(count<route.lessons.length?'disabled':'')+'>'+cta+' →</button><p>Completá las prácticas de esta ruta para habilitar el desafío. El taller sigue disponible desde Talleres.</p></div>':'<button class="ka-btn" type="button" data-ka-intro-lesson="'+(i+1)+'">'+(levelFor(route,i+1).number>g.number?'Ir al nivel '+levelFor(route,i+1).number:'Siguiente lección')+' →</button>')+'<p id="ka-status" role="status"></p></section></div>';
+ (last?'<div class="ka-notice"><b>Desafío en el taller</b><p>'+(route.id==='diseno'?'Abrí tu casa desde Mis proyectos o empezá con el molde Casa. Conservá su forma y sus ventanas. En Capa elegí 4. En Color de los bloques elegí una pintura y pintá el techo. Usá Girar vista. Después llevá tu casa al juego y probá si deja pasar.':'Abrí el juego que ya empezaste o creá un Videojuego visual 2D. Dejá un camino libre y un portal visible. En Reglas usá 2 puntos por moneda y 6 para ganar. Pedile a alguien que lo pruebe sin tu ayuda antes de guardar.')+'</p><button type="button" class="ka-btn primary" id="ka-do-practice" '+(count<route.lessons.length?'disabled':'')+'>'+cta+' →</button><p>Completá las prácticas de esta ruta para habilitar el desafío. El taller sigue disponible desde Talleres.</p></div>':'<button class="ka-btn" type="button" data-ka-intro-lesson="'+(i+1)+'">'+(levelFor(route,i+1).number>g.number?'Ir al nivel '+levelFor(route,i+1).number:'Siguiente lección')+' →</button>')+'<p id="ka-status" role="status"></p></section></div>';
  renderExercise(studio,route,i);refreshRouteLocks(route);
  state.view.querySelector('#ka-plan-back').onclick=()=>{state.routeOverview=true;render(studio);focusCourse();};
  bindOutline(studio,route);

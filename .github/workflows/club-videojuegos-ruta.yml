@@ -31,6 +31,7 @@ on:
       - 'tests/studio-3d-voxel.test.cjs'
       - 'tests/studio-3d-casa-cedro.test.cjs'
       - 'tests/club-casa-cedro-browser.test.cjs'
+      - 'tests/club-edificios-costa-browser.test.cjs'
       - 'tests/studio-diseno-modelos.test.cjs'
       - 'tests/club-diseno-modelos-browser.test.cjs'
       - 'js/club-studio-diseno-modelos.js'
@@ -72,3 +73,4 @@ jobs:
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-cursos-browser.test.cjs
       - run: node --test tests/studio-3d-casa-cedro.test.cjs
       - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-casa-cedro-browser.test.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/club-browser/node_modules" STUDIO_CHROMIUM="$(command -v chromium || command -v google-chrome)" node tests/club-edificios-costa-browser.test.cjs

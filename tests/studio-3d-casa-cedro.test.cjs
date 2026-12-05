@@ -56,3 +56,23 @@ test('conserva cada firma anterior y combina casa + voxel sin mezclar normalizad
   assert.ok(E.canUpgradePieceEngine(code));
  }
 });
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'..','js','club-studio-3d-toolbox.js'),'utf8').replace(/\ninstall\(\);/,'\n'),ctx);
+const toolbox=ctx.Krueka3DToolbox;
+test('Costa: cada molde aporta su geometría y se puede mover o exportar',()=>{
+ const city=ctx.StudioKits.read(toolbox.starterWorld('costa'));
+ assert.equal(city.coastalPreview,true);
+ assert.equal(E.normalise({coastalPreview:true}).coastalPreview,undefined);
+ assert.equal(city.objects.filter(o=>o.houseProfile).length,6);
+ const complexity=new Set();
+ for(const b of toolbox.coastalBuildings){
+  const catalog=toolbox.library().find(p=>p.name===b.name);
+  const o=toolbox.parsePiece(JSON.stringify(catalog)).objects[0];
+  assert.equal(o.houseProfile,b.id);
+  const mesh=toolbox.exportObj({objects:[o]}),counts=mesh.split('\n').filter(l=>l.startsWith('f ')).length;
+  assert.ok(counts>80);complexity.add(counts);
+  assert.ok(!/NaN|Infinity/.test(mesh));
+  assert.notEqual(toolbox.exportObj({objects:[{...o,transform:{sy:2,ry:30}}]}),mesh);
+  assert.equal(E.normalise({objects:[{...o,cityStyle:'park'}]}).objects[0].houseProfile,undefined);
+ }
+ assert.equal(complexity.size,3);
+});
