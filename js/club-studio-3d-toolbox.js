@@ -1480,6 +1480,76 @@ function builder(studio,el,cfg){
   }catch(e){say(e.message);}
  };
 }
+const sceneWithIAExample={version:1,category:'ambiente',name:'Patio de cristales',settings:{},objects:[
+ {type:'tree',label:'Árbol del patio',x:-5,z:-4,size:1.6,height:3.2,color:'#46916a'},
+ {type:'arch',label:'Entrada del patio',x:2,z:-5,size:2.8,height:3,color:'#b49a71'},
+ {type:'crystal',label:'Cristal turquesa',x:-2,z:-3,size:.8,height:1,color:'#58dcec'},
+ {type:'rock',label:'Piedra del sendero',x:4,z:-2,size:1.2,height:.7,color:'#74848b'},
+ {type:'lamp',label:'Farola del jardín',x:5,z:3,size:1,height:2.8,color:'#e9ae63'}
+]};
+function parseSceneWithIA(text){
+ if(typeof text!=='string'||text.length>16000)throw Error('Pegá una respuesta JSON de hasta 16.000 caracteres.');
+ const raw=text.trim().replace(/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i,'$1');
+ const part=parsePiece(raw);
+ if(part.category!=='ambiente'||Object.keys(part.settings).length||part.objects.length<1||part.objects.length>12)
+  throw Error('Usá categoría ambiente, ajustes vacíos y de 1 a 12 piezas.');
+ if(part.objects.some(o=>!['crate','wall','tree','rock','crystal','house','arch','pillar','lamp','road'].includes(o.type)))
+  throw Error('El código pide un molde que no está incluido en este importador.');
+ const places=new Set();
+ for(const o of part.objects){const key=o.x+'|'+o.z;if(places.has(key))throw Error('Dos piezas usan el mismo lugar. Cambiá X o Z en el JSON.');places.add(key);}
+ return part;
+}
+function sceneWithIAPrompt(idea){
+ return 'Proponé una escena ficticia editable para Krueka. Idea: '+idea.trim()+'\nRespondé solo JSON, sin scripts, URLs ni archivos externos. Usá exactamente este formato y reemplazá las piezas por 1 a 12 piezas de tu propuesta:\n'+JSON.stringify(sceneWithIAExample,null,2)+'\nTipos posibles: crate, wall, tree, rock, crystal, house, arch, pillar, lamp, road. No cambies version, category ni settings. name hasta 48 caracteres, label hasta 32. X: -10 a 10. Z: -12 a 12. size: 0.4 a 4. height: 0.5 a 5. color: #RRGGBB. Cada pieza necesita su propio lugar.';
+}
+function bindSceneWithIA(studio,section){
+ const get=id=>section.querySelector('#k3d-ia-'+id),idea=get('idea'),prompt=get('prompt'),input=get('input'),preview=get('preview'),status=get('status'),add=get('add');
+ let prepared=null;
+ const reset=()=>{prepared=null;add.disabled=true;preview.replaceChildren();};
+ input.oninput=()=>{reset();status.textContent='';};
+ function candidate(part,cfg,zone){
+  const local=atZone(cfg,zone);
+  if(part.objects.some(o=>local.some(other=>other.x===o.x&&other.z===o.z)))throw Error('Una pieza ocuparía un lugar que ya está usado. Cambiá X o Z o elegí una zona libre.');
+  const next=mergePiece(cfg,part,false,zone),checked=validate(next);
+  if(!checked.ok&&validate(cfg).ok)throw Error('La propuesta bloquearía un objetivo del juego. Cambiá la posición de las piezas.');
+  return next;
+ }
+ get('prompt-btn').onclick=async()=>{
+  if(!idea.value.trim()){status.textContent='Escribí primero tu idea.';idea.focus();return;}
+  prompt.value=sceneWithIAPrompt(idea.value);prompt.hidden=false;
+  try{await navigator.clipboard.writeText(prompt.value);status.textContent='Pedido copiado. El docente lo puede pegar en Gemini.';}
+  catch(_e){prompt.focus();prompt.select();status.textContent='Copiá el pedido seleccionado con Ctrl + C.';}
+ };
+ get('example').onclick=()=>{input.value=JSON.stringify(sceneWithIAExample,null,2);input.dispatchEvent(new Event('input'));};
+ get('review').onclick=()=>{
+  reset();
+  try{
+   const target=captureDesign3DTarget(studio);
+   if(!target)throw Error('Abrí un Mundo 3D y esperá a que termine el guardado.');
+   const part=parseSceneWithIA(input.value),cfg=read(null,studio),zone=activeZone(studio,cfg);
+   candidate(part,cfg,zone);
+   const title=document.createElement('strong'),list=document.createElement('ul');
+   title.textContent=part.name+' · '+part.objects.length+' piezas en la zona '+(zone+1);
+   for(const o of part.objects){const li=document.createElement('li');li.textContent=o.label+' · X '+o.x+' · Z '+o.z;list.append(li);}
+   preview.append(title,list);
+   prepared={part,target,zone};add.disabled=false;status.textContent='Vista previa lista. Tu mundo todavía no cambió.';
+  }catch(e){status.textContent=e.message;}
+ };
+ add.onclick=async()=>{
+  if(!prepared||add.disabled)return;
+  const {part,target,zone}=prepared,current=captureDesign3DTarget(studio);
+  add.disabled=true;
+  try{
+   const cfg=read(null,studio);
+   if(!current||current.owner!==target.owner||current.projectId!==target.projectId||current.config!==target.config||activeZone(studio,cfg)!==zone)
+    throw Error('Cambió el mundo o la zona. Revisá la propuesta de nuevo.');
+   const next=candidate(part,cfg,zone);
+   studio.builderNotice='✓ '+part.objects.length+' piezas añadidas. Podés probar, guardar o deshacer en un paso.';
+   await commitScene(studio,next,next.objects.at(-1)?.id);
+   if(section.isConnected){reset();status.textContent='Piezas añadidas. Podés probar, guardar o deshacer.';}
+  }catch(e){studio.builderNotice='';reset();status.textContent=e.message;}
+ };
+}
 function append(studio,el,cfg){
  if(!el||!el.isConnected||el.querySelector('#k3d-toolbox'))return;
  const current=read(cfg,studio),check=validate(current),section=document.createElement('details');section.id='k3d-toolbox';section.className='ks-settings';
@@ -1492,6 +1562,15 @@ function append(studio,el,cfg){
  '<p>Construí una pieza en primer plano: agregá cubos, elegí su color y material, girala en la vista 3D y colocala en este mundo.</p>'+
  '<div class="ks-scene-actions"><button class="ks-btn primary" type="button" id="k3d-native-build">Construir pieza propia</button><button class="ks-btn" type="button" id="k3d-native-inspect">Abrir propiedades XYZ</button><button class="ks-btn" type="button" id="k3d-native-duplicate">Hacer una copia de la pieza</button></div>'+
  '<p id="k3d-native-note" class="ks-tip" role="status"></p>'+
+ '<details id="k3d-scene-with-ia"><summary>Escena con IA · pegar una propuesta</summary>'+
+ '<p>Imaginá una escena. El docente puede pedirle a Gemini una propuesta y pegar su respuesta acá. Krueka no envía datos ni necesita una clave. Las piezas se agregan a la zona, no la reemplazan.</p>'+
+ '<label>Mi idea de escena<textarea id="k3d-ia-idea" rows="2" maxlength="600" placeholder="Por ejemplo: un patio con luces y un arco de piedra"></textarea></label>'+
+ '<div class="ks-scene-actions"><button class="ks-btn" type="button" id="k3d-ia-prompt-btn">Copiar pedido para Gemini</button><button class="ks-btn" type="button" id="k3d-ia-example">Cargar ejemplo sin IA</button></div>'+
+ '<textarea id="k3d-ia-prompt" rows="5" aria-label="Pedido para Gemini" readonly hidden></textarea>'+
+ '<label>Respuesta JSON<textarea id="k3d-ia-input" rows="6" maxlength="16000" spellcheck="false"></textarea></label>'+
+ '<div class="ks-scene-actions"><button class="ks-btn" type="button" id="k3d-ia-review">Revisar piezas</button><button class="ks-btn primary" type="button" id="k3d-ia-add" disabled>Agregar a esta zona</button></div>'+
+ '<div id="k3d-ia-preview"></div><p id="k3d-ia-status" role="status"></p></details>'+
+
  '<h4>Practicá dentro de Krueka</h4><p>Los laboratorios se abren en otra pestaña de Krueka. Son prácticas separadas y no cambian este mundo.</p>'+
  '<div class="ks-scene-list">'+resources.map(r=>'<a class="ks-btn" href="'+r.url+'" target="_blank" rel="noopener" style="display:block;text-align:left;text-decoration:none"><b>'+esc(r.name)+'</b><small style="display:block;font-size:11px;opacity:.8">'+esc(r.detail)+'</small></a>').join('')+'</div></section>'+
   '<h3>Construí un mundo en minutos</h3><p>Elegí un escenario original para aprender cómo se distribuyen las casas, los caminos, los vehículos y los desafíos. Solo reemplaza la escena de este proyecto después de tu confirmación.</p>'+
@@ -1504,6 +1583,7 @@ function append(studio,el,cfg){
  el.appendChild(section);
  const msg=s=>{const node=section.querySelector('#k3d-message');if(node)node.textContent=s;};
  const nativeNote=s=>{const node=section.querySelector('#k3d-native-note');if(node)node.textContent=s;};
+ bindSceneWithIA(studio,section);
  section.querySelector('#k3d-native-build').onclick=()=>document.getElementById('k3d-build-cubes')?.click();
  section.querySelector('#k3d-native-inspect').onclick=()=>{
   focusPieceInspector(studio,studio.selectedSceneObject);

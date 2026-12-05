@@ -19,7 +19,7 @@ const setup=vm.runInNewContext(fixture.match(/const setup=(`[^]*?`);\nconst smok
   const zones=Array.from({length:100},(_,i)=>({name:'Puesto '+(i+2),theme:i%2?'station':'forest',col:0,row:-i-1}));
   const objects=Array.from({length:700},(_,i)=>({id:'pieza-'+i,zone:Math.floor(i/7),type:'tree',label:'Árbol '+i,x:7,z:Math.floor(i%7)*3-9,size:1,height:2,color:'#37b851'}));
   const scene={kind:'explore3d',title:'Gran mapa',speed:9,seconds:300,zones,objects};
-  await page.locator('#k3d-toolbox summary').click();
+  await page.locator('#k3d-toolbox > summary').click();
   await page.locator('#k3d-file').setInputFiles({name:'mapa-de-prueba.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'krueka-scene',version:1,scene}))});
   await page.getByRole('heading',{name:/Ampliá tu mundo · 101 zonas/}).waitFor();
   const search=page.locator('#k3d-zone-search');
