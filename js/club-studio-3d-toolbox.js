@@ -158,6 +158,26 @@ const presets={
   o.push(terrainCrystal('Cristal del patio izquierdo',-5.6,0,'#93e7d6'),terrainCrystal('Cristal del patio derecho',5.6,-2.5,'#ffd685'),terrainCrystal('Cristal de la fortaleza',0,-9.4,'#d6c2ff'));
   return o;
  }},
+ mirador:{name:'Ciudad Mirador',theme:'forest',lighting:'daylight',
+  starter:{description:'Construí una ciudad desde arriba: rediseñá sus manzanas y mirá cómo los autos recorren tus calles.',cityPlan:true},
+  generate(){
+   const o=[],seen=new Set();
+   function road(x,z){const id=x+':'+z;if(seen.has(id))return;seen.add(id);o.push(terrainPiece('road','Tramo de calle',x,z,1.55,.5,'#35434a'));}
+   for(const x of [-6,0,6])for(const z of [-9,-6,-3,0,3,6,9])road(x,z);
+   for(const z of [-9,0,9])for(const x of [-3,3])road(x,z);
+   for(const [type,label,x,z,size,height,color,scale] of [
+    ['tower','Torre Alameda',-3,-5.8,3.1,4.7,'#6f9bb1',1.65],['tower','Torre Horizonte',3,-5.8,3.05,4.5,'#4f758c',2.05],
+    ['tower','Edificio del Este',8.55,-5.7,2.65,4.35,'#809ca8',1.4],['tower','Torre Mirador',-8.65,-6.2,2.72,4.65,'#5d8198',1.8],
+    ['housing','Residencias del Oeste',-8.7,-2.25,2.55,2.3,'#c8baa1',1],['housing','Vivienda del Bulevar',8.65,-2,2.4,2.5,'#c2b295',1],
+    ['shops','Mercado Central',-3,3,3.3,2.15,'#aa8b6b',1],['shops','Paseo comercial',8.65,3,2.65,2.1,'#a98375',1],
+    ['park','Parque del Lago',3,4.5,3.8,1.55,'#83ad76',1],['housing','Viviendas del Sur',-3,6.55,3.2,3.05,'#afa58b',1],
+    ['housing','Residencia Jardín',-3,-2.45,1.96,2.75,'#aeb5a3',1],['shops','Galería del Centro',3,-2.35,1.95,1.85,'#bf9679',1],
+    ['housing','Barrio de los Tilos',-8.65,3,2.65,2.4,'#b8ac90',1],['park','Plaza del Sur',8.65,7.25,2.85,1.65,'#91b886',1]
+   ])o.push({...terrainPiece('house',label,x,z,size,height,color),cityStyle:type,...(scale!==1?{transform:{sy:scale}}:{})});
+   for(const [x,z] of [[-9.5,7],[-9.5,8.6],[9.5,10.7],[3,-11.3],[-9.6,-10],[9.7,-10]])
+    o.push(terrainPiece('tree','Árbol urbano',x,z,1.2,1.9,'#63945f'));
+   return o;
+ }},
  district:{name:'Barrio en construcción',theme:'station',lighting:'sunset',
   starter:{description:'Planeá una plaza y conectá las manzanas con calles anchas. Recogé dos fichas de obra.',guide:'Capataz de la plaza',style:'constructora',x:2.6,z:8.5,hint:'Juntá las dos fichas de obra: una está en la entrada de la plaza y otra al final de la avenida. Después probá agregar un camino sin cerrar el paso.',untimed:true},
   generate(){
@@ -250,7 +270,7 @@ const resources=[
  {name:'Babylon.js',url:'https://www.babylonjs.com/',detail:'Motor 3D avanzado gratuito, Apache-2.0 · aún no incorporado al motor propio'}
 ];
 function makeObject(spec,i){
- return {id:'kit-'+i+'-'+spec.type,type:spec.type,label:spec.label||spec.type,x:spec.x,z:spec.z,size:spec.size||1,height:spec.height||1.5,color:spec.color||'#67e8f9'};
+ return {id:'kit-'+i+'-'+spec.type,type:spec.type,label:spec.label||spec.type,x:spec.x,z:spec.z,size:spec.size||1,height:spec.height||1.5,color:spec.color||'#67e8f9',...(spec.cityStyle?{cityStyle:spec.cityStyle}:{}),...(spec.transform?{transform:spec.transform}:{})};
 }
 function template(id){const p=presets[id];if(!p)return null;return {theme:p.theme,lighting:p.lighting,objects:p.generate().slice(0,MAX).map(makeObject)};}
 const zoneOf=o=>o.zone||0;
@@ -305,10 +325,13 @@ function validate(raw){
  const portalRules=Studio3D.cleanRules?.(cfg.rules3d).filter(r=>r.then==='portal')||[];
  const required=portalRules.length?Math.max(0,...portalRules.filter(r=>r.when==='crystals').map(r=>r.count)):crystals.length;
  if(crystals.length-unreachable.length<required)warnings.push('Faltan cristales alcanzables para abrir el portal; revisá las barreras o la cantidad.');
+ const links=portalRules.filter(r=>r.when==='near').map(r=>objs.find(o=>o.id===r.object));
+ if(links.some(o=>!o))warnings.push('Una regla del portal apunta a una pieza que ya no existe. Elegí otra en Reglas visuales.');
+ if(links.some(o=>{if(!o)return false;const bounds=Studio3D.pieceBounds(o,positions.get(o.id));return !queue.some(([x,z])=>Studio3D.approachReached({x,y:0,z},bounds));}))warnings.push('Hay una pieza del portal que no parece alcanzable a pie. Probá el recorrido y revisá su altura o las barreras.');
  const guides=portalRules.filter(r=>r.when==='talk').map(r=>objs.find(o=>o.id===r.character&&o.type==='character'));
  if(guides.some(g=>!g||!queue.some(([x,z])=>{const p=positions.get(g.id);return Math.hypot(x-p.x,z-p.z)<2.5;})))warnings.push('Faltan personajes alcanzables para abrir el portal; revisá las reglas y el recorrido.');
  if(zonesOf(cfg).some((_,i)=>atZone(cfg,i).length>36))warnings.push('Las zonas cargadas pueden ir más lentas en PC antiguas: usá Calidad liviana.');
- return {ok:!warnings.some(w=>/bloquead|alcanzables|punto de salida/.test(w)),warnings,objects:objs.length,crystals:crystals.length,route:finish};
+ return {ok:!warnings.some(w=>/bloquead|alcanzables|punto de salida|pieza que ya no existe/.test(w)),warnings,objects:objs.length,crystals:crystals.length,route:finish};
 }
 function read(cfg,studio){return window.Studio3D.normalise(window.StudioKits.read(studio.files)||cfg);}
 function set(studio,next,selectedId,game){if(studio.busy||!studio.cloudReady)throw Error('Esperá a que termine el guardado o ingresá con tu código.');
@@ -317,7 +340,7 @@ function set(studio,next,selectedId,game){if(studio.busy||!studio.cloudReady)thr
  try{files=studio.validFiles({...studio.files,...(game?{'game.js':game}:{}),'game-config.js':StudioKits.configFile(safe)});}
  catch(e){if(/límite|grande/.test(e.message))throw Error('Tu mundo alcanzó el tamaño de guardado de Krueka. No se aplicó el cambio. Descargá una copia o continuá en otro proyecto.');throw e;}
  const visible=atZone(safe,activeZone(studio,safe));
- studio.checkpoint();studio.files=files;studio.selectedSceneObject=selectedId||visible.find(o=>o.id===studio.selectedSceneObject)?.id||visible[0]?.id||null;
+ studio.checkpoint();studio.files=files;studio.selectedSceneObject=selectedId===false?null:selectedId||visible.find(o=>o.id===studio.selectedSceneObject)?.id||visible[0]?.id||null;
  studio.changed();studio.refreshAll();studio.lock(false);return safe;
 }
 function download(data,name){
@@ -380,8 +403,8 @@ function exportObj(raw){
  }
  return out.join('\n')+'\n';
 }
-async function characterEngine(studio){
- const candidate=studio.files['game.js'],latest=Studio3D.create()['game.js'];
+async function characterEngine(studio,city=false){
+ const candidate=studio.files['game.js'],latest=Studio3D.create(false,city)['game.js'];
  if(candidate===latest||Studio3D.canUpgradePieceEngine(candidate))return latest;
  if(typeof candidate!=='string'||!globalThis.crypto?.subtle)throw Error('Este juego usa un motor distinto. Creá un Mundo 3D nuevo para usar esta herramienta sin cambiar tu código.');
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate));
@@ -391,7 +414,8 @@ async function characterEngine(studio){
 }
 async function commitScene(studio,next,selectedId,upgrade=false){
  const previous=studio.files,code=previous['game.js'],level=previous['game-config.js'],project=studio.projectId,owner=studio.sid?.();
- const game=upgrade||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio):null;
+ const city=next.cityPlan===true||next.objects.some(o=>o.cityStyle);
+ const game=upgrade||city||next.zones?.length||next.objects.some(o=>o.transform||o.type==='character'||o.type.startsWith('village-')||o.appearance)?await characterEngine(studio,city):null;
  if(studio.files!==previous||studio.files['game.js']!==code||studio.files['game-config.js']!==level||studio.projectId!==project||studio.sid?.()!==owner)throw Error('Cambió el proyecto. Repetí la acción en el mundo que estás editando.');
  return set(studio,next,selectedId,game);
 }
@@ -428,7 +452,14 @@ const item=(type,label,x,z,size,height,color)=>({type,label,x,z,size,height,colo
 const starterCatalog=Object.freeze(Object.entries(presets).filter(([,p])=>p.starter).map(([id,p])=>Object.freeze({id,title:p.name,description:p.starter.description})));
 function starterWorld(id){
  if(!Object.hasOwn(presets,id)||!presets[id].starter)return null;
- const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(),model=avatars[starter.style],guideStyle=starter.guideStyle||starter.style;
+ const {name,starter}=presets[id],terrain=template(id),files=Studio3D.create(false,starter.cityPlan===true);
+ if(starter.cityPlan){
+  const cfg=Studio3D.normalise({...terrain,title:name,cityPlan:true,camera:'orbit',quality:'high',untimed:true,jumpEnabled:false});
+  files['game-config.js']=StudioKits.configFile(cfg);files['tipo-club.txt']='juegos';files[MINE]='[]';
+  files['LEEME.md']='# Ciudad Mirador\n\n1. Elegí una pieza. Para una manzana, cambiá Uso urbano, color o altura.\n2. Para construir una calle, agregá un Camino y ubicá X/Z en múltiplos de 3 a tres pasos de otra calle.\n3. Tocá Jugar. Cada auto usa solo calles unidas. Cambiá un cruce y mirá qué pasa.\n4. Guardá tu proyecto.\n';
+  return files;
+ }
+ const model=avatars[starter.style],guideStyle=starter.guideStyle||starter.style;
  const guide={id:'guia-del-reto',...item('character',starter.guide,starter.x,starter.z,.94,1.95,avatars[guideStyle].color),avatarStyle:guideStyle};
  const crystals=terrain.objects.filter(o=>o.type==='crystal').length;
  const level=Studio3D.normalise({...terrain,title:name,avatarStyle:starter.style,avatarColor:model.color,untimed:starter.untimed===true,landscape3d:starter.landscape3d,seconds:120,objects:[...terrain.objects,guide],
@@ -442,7 +473,7 @@ function starterWorld(id){
 const piece=(category,name,settings={},objects=[])=>({version:1,category,name,settings,objects});
 function library(){
  const aliases={city:'Barrio con avenida',forest:'Bosque con sendero',track:'Circuito de práctica'};
- const components=Object.entries(presets).map(([id,preset])=>{
+ const components=Object.entries(presets).filter(([,p])=>!p.starter?.cityPlan).map(([id,preset])=>{
   const {theme,lighting,objects}=template(id);
   // Library pieces decorate the current zone without adding new objectives.
   return piece('ambiente',aliases[id]||preset.name,{theme,lighting},objects.filter(o=>!['crystal','drone'].includes(o.type)).map(({id,...o})=>o));
@@ -595,6 +626,14 @@ function readCarDesign(panel){
  if(panel.hidden)return undefined;
  return Studio3D.cleanCarDesign(Object.fromEntries([...panel.querySelectorAll('[data-car]')].map(input=>[input.dataset.car,input.type==='checkbox'?input.checked:input.value])));
 }
+function cityStylePanel(source,city){
+ const panel=document.createElement('fieldset');panel.className='k3d-transform-group';
+ panel.hidden=!(city&&source.type==='house');
+ panel.innerHTML='<legend>Diseño de la manzana</legend><label>Uso urbano<select data-city-style><option value="">Casa del catálogo</option><option value="housing">Vivienda</option><option value="shops">Comercio</option><option value="tower">Torre de oficinas</option><option value="park">Parque con fuente</option></select></label>';
+ panel.querySelector('select').value=Studio3D.cityStyle(source.cityStyle)??'';
+ return panel;
+}
+function readCityStyle(panel){return panel.hidden?undefined:Studio3D.cityStyle(panel.querySelector('select').value);}
 function pieceEditor(studio,source,{existing=false}={}){
  const app=document.getElementById('krueka-studio'),dock=app?.querySelector('#ks-create');
  if(!dock||studio.busy||!studio.cloudReady||app.querySelector('#k3d-piece-editor'))return;
@@ -626,21 +665,21 @@ function pieceEditor(studio,source,{existing=false}={}){
   try{suggested=freeCharacterSpot(local);}catch(e){suggested={x:3,z:4};}
  }
  for(const [id,[name]] of Object.entries(sceneTypes))fields.type.add(new Option(name,id));
- const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,appearance:source.appearance,...suggested};
+ const draft={id:source.id,type:kind,label:source.label||sceneTypes[kind][0],avatarStyle:source.avatarStyle||'robot',color:source.color||(kind==='character'?'#a5b4fc':'#67e8f9'),size:source.size??1,height:source.height??(kind==='character'?2:1.5),transform:source.transform,appearance:source.appearance,cityStyle:source.cityStyle,...suggested};
  avatarOptions(fields.avatarStyle);
  for(const [key,field] of Object.entries(fields))field.value=draft[key];
  const x=q('place-x'),z=q('place-z');x.value=draft.x;z.value=draft.z;
  const transforms=q('piece-xyz');transforms.innerHTML=pieceTransformInputs(draft,{includeXZ:false});
- const carDesign=carDesignPanel(draft);transforms.before(carDesign);
- const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input'),...carDesign.querySelectorAll('[data-car]')];
+ const carDesign=carDesignPanel(draft),urbanDesign=cityStylePanel(draft,cfg.cityPlan);transforms.before(carDesign,urbanDesign);
+ const draftInputs=[...Object.values(fields),...transforms.querySelectorAll('input'),...carDesign.querySelectorAll('[data-car]'),urbanDesign.querySelector('select')];
  const shape=()=>Studio3D.normalise({objects:[{
   ...draft,...readPieceTransform(transforms,draft),type:fields.type.value,label:fields.label.value.trim()||draft.label,
   size:Number.isFinite(fields.size.valueAsNumber)?fields.size.valueAsNumber:draft.size,
   height:Number.isFinite(fields.height.valueAsNumber)?fields.height.valueAsNumber:draft.height,
-  avatarStyle:fields.avatarStyle.value,color:fields.color.value,appearance:readCarDesign(carDesign)
+  avatarStyle:fields.avatarStyle.value,color:fields.color.value,appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign)
  }]}).objects[0];
  const model=()=>{
-  carDesign.hidden=fields.type.value!=='car';
+  carDesign.hidden=fields.type.value!=='car';urbanDesign.hidden=!cfg.cityPlan||fields.type.value!=='house';
   const o=shape();
   q('piece-title').textContent=o.label;
   q('piece-style-row').hidden=o.type!=='character';
@@ -706,6 +745,7 @@ function pieceEditor(studio,source,{existing=false}={}){
   if(introduced){status.textContent=introduced+' Elegí otro lugar para colocar la pieza.';return;}
   committing=true;for(const button of dialog.querySelectorAll('button'))button.disabled=true;
   try{
+   panelState.hero=false;panelState.props=true;
    studio.builderNotice='✓ '+o.label+' '+(existing?'actualizado.':'colocado en el mundo.');
    await commitScene(studio,next,o.id,newTypes.includes(o.type));
    close();if(play)studio.playCurrent();
@@ -740,6 +780,7 @@ function scenePanel(studio,section,cfg){
  article.innerHTML='<header><div><h3>Objetos de escena</h3><small>'+local.length+' / '+MAX+' objetos · '+esc(zonesOf(cfg)[zone].name)+'</small></div><div class="k3d-add-buttons"><button type="button" class="ks-btn primary" id="k3d-new-character">＋ Personaje</button><button type="button" class="ks-btn" id="k3d-quick-add" aria-expanded="false">＋ Objeto</button></div></header>'+
   '<div class="k3d-command" role="group" aria-label="Herramientas de escena">'+
   '<button type="button" class="ks-btn" data-view="map">Plano 2D</button><button type="button" class="ks-btn" data-view="3d">Vista 3D</button>'+
+  (cfg.cityPlan?'':'<button type="button" class="ks-btn" id="k3d-hero-properties" aria-pressed="false">Editar protagonista</button>')+
   '<button type="button" class="ks-btn" id="k3d-undo" data-suite-undo>↶ Deshacer</button><button type="button" class="ks-btn" id="k3d-redo" data-suite-redo>↷ Rehacer</button></div>'+
   '<div id="k3d-quick-fields" class="k3d-quick" hidden><label>Objeto nuevo<select id="k3d-new-kind"></select></label><button type="button" class="ks-btn primary" id="k3d-quick-put">Editar pieza</button></div>'+
   '<details id="k3d-properties"><summary>Propiedades del objeto · XYZ</summary><div id="k3d-inspector"></div></details><p id="k3d-scene-feedback" class="ks-class-note" role="status"></p>'+
@@ -752,6 +793,7 @@ function scenePanel(studio,section,cfg){
  const q=name=>article.querySelector('#k3d-'+name),map=q('map'),status=q('scene-feedback');
  const btn=(text,onClick)=>{const b=document.createElement('button');b.type='button';b.className='ks-btn';b.textContent=text;b.onclick=onClick;return b;};
  let selected=local.find(o=>o.id===studio.selectedSceneObject);
+ const showingHero=()=>ui.hero===true&&cfg.cityPlan!==true;
  if(ui.notice){status.textContent=ui.notice;ui.notice='';}
  q('quick-fields').hidden=!ui.addOpen;q('quick-add').setAttribute('aria-expanded',String(!!ui.addOpen));
  q('quick-add').onclick=()=>{ui.addOpen=q('quick-fields').hidden;q('quick-fields').hidden=!ui.addOpen;q('quick-add').setAttribute('aria-expanded',String(ui.addOpen));if(ui.addOpen)q('new-kind').focus();};
@@ -783,14 +825,19 @@ function scenePanel(studio,section,cfg){
    const spot=freeCharacterSpot(local);
    const object={label:sceneTypes[source.type][0],size:1,height:source.type==='character'?2:1.5,color:source.type==='character'?'#a5b4fc':'#67e8f9',...source,...spot,id:unique(),zone};
    if(copy)object.label=(source.label.slice(0,26)+' copia');
-   ui.props=true;ui.search='';ui.group='all';
+   ui.props=true;ui.hero=false;ui.search='';ui.group='all';
    update({...cfg,objects:[...cfg.objects,object]},object.id,'✓ '+object.label+' agregado al mundo.');
   }catch(e){status.textContent=e.message;}
  }
  q('new-character').onclick=()=>pieceEditor(studio,{type:'character'});
  q('quick-put').onclick=()=>pieceEditor(studio,{type:q('new-kind').value});
+ if(q('hero-properties'))q('hero-properties').onclick=()=>{
+  ui.hero=true;selected=null;studio.selectedSceneObject=null;q('properties').open=ui.props=true;
+  document.getElementById('ks-frame')?.contentWindow?.postMessage({type:'krueka-scene-highlight',id:null},'*');
+  paint();inspector();q('properties').scrollIntoView({block:'nearest'});
+ };
  function select(o,fromMap=false){
-  selected=o;studio.selectedSceneObject=o.id;
+  ui.hero=false;selected=o;studio.selectedSceneObject=o.id;
   q('properties').open=ui.props=true;
   document.getElementById('ks-frame')?.contentWindow?.postMessage({type:'krueka-scene-highlight',id:o.id},'*');
   paint();inspector();
@@ -815,8 +862,11 @@ function scenePanel(studio,section,cfg){
   if(!visible.length)list.textContent=local.length?'No hay objetos que coincidan con el filtro.':'Todavía no agregaste objetos a esta zona.';
  }
  function inspector(){
-  const form=q('inspector');form.replaceChildren();
-  if(!selected){form.textContent='Elegí un objeto de la lista o del plano.';return;}
+  const form=q('inspector'),hero=showingHero();form.replaceChildren();
+  q('properties').querySelector('summary').textContent=hero?'Propiedades del protagonista':selected?.type==='character'?'Propiedades del personaje · XYZ':'Propiedades del objeto · XYZ';
+  q('hero-properties')?.setAttribute('aria-pressed',String(hero));
+  if(hero){protagonist(form);return;}
+  if(!selected){form.textContent='Elegí una pieza o un personaje de la lista o de la escena.';return;}
   const o=selected,fields=document.createElement('div');fields.className='ks-fields';const inputs={};
   function field(name,title,type,min,max){
    const label=document.createElement('label');label.textContent=title;
@@ -827,15 +877,15 @@ function scenePanel(studio,section,cfg){
    el.value=o[name]??(type==='model'?'robot':'');inputs[name]=el;label.append(el);fields.append(label);return label;
   }
   field('label','Nombre','text');field('color','Color','color');field('type','Molde','kind');
-  const avatar=field('avatarStyle','Modelo del personaje','model'),carDesign=carDesignPanel(o);
-  avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';carDesign.hidden=inputs.type.value!=='car';};
+  const avatar=field('avatarStyle','Modelo del personaje','model'),carDesign=carDesignPanel(o),urbanDesign=cityStylePanel(o,cfg.cityPlan);
+  avatar.hidden=o.type!=='character';inputs.type.onchange=()=>{avatar.hidden=inputs.type.value!=='character';carDesign.hidden=inputs.type.value!=='car';urbanDesign.hidden=!cfg.cityPlan||inputs.type.value!=='house';};
   field('size','Tamaño base','number',.4,4);field('height','Altura base','number',.5,5);
   const transforms=document.createElement('div');transforms.className='k3d-transform-fields';transforms.innerHTML=pieceTransformInputs(o);
   const actions=document.createElement('div');actions.className='k3d-command';
   actions.append(btn('Aplicar cambios',()=>{
    if(![...Object.values(inputs),...transforms.querySelectorAll('input')].every(input=>input.reportValidity()))return;
    const patch=Object.fromEntries(Object.entries(inputs).map(([key,el])=>[key,el.type==='number'?el.valueAsNumber:el.value]));
-   move({...patch,...readPieceTransform(transforms,o),appearance:readCarDesign(carDesign),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
+   move({...patch,...readPieceTransform(transforms,o),appearance:readCarDesign(carDesign),cityStyle:readCityStyle(urbanDesign),label:patch.label.trim()||o.label},'✓ Objeto actualizado.');
   }),btn('Escala uniforme desde X',()=>{
    const x=transforms.querySelector('[data-k3d-transform=sx]');if(!x.reportValidity())return;
    const v=x.valueAsNumber;
@@ -853,8 +903,45 @@ function scenePanel(studio,section,cfg){
   if(['crystal','character','drone'].includes(o.type)){
    const note=document.createElement('small');note.textContent='La altura, rotación y escala cambian cómo se ve. En el juego, la interacción sigue tomando X y Z.';form.append(note);
   }
-  form.append(carDesign,transforms,actions);
+  form.append(carDesign,urbanDesign,transforms,actions);
+  if(cfg.cityPlan&&o.type==='road'){
+   const roads=atZone(cfg,zone).filter(p=>p.type==='road'),graph=Studio3D.cityGraph(roads),current=graph.byId.get(o.id);
+   if(current){
+    const nextStreet=document.createElement('fieldset');nextStreet.className='k3d-transform-group';
+    const legend=document.createElement('legend');legend.textContent='Extender calle';nextStreet.append(legend);
+    const row=document.createElement('div');row.className='k3d-command';
+    for(const [label,dx,dz] of [['Oeste',-3,0],['Este',3,0],['Norte',0,-3],['Sur',0,3]]){
+     const x=current.x+dx,z=current.z+dz,b=btn(label,()=>{
+      const added={...o,id:unique(),x,z,transform:undefined,zone,label:'Tramo de calle'};
+      update({...cfg,objects:[...cfg.objects,added]},added.id,'✓ Calle conectada. Probá el tráfico.');
+     });
+     b.disabled=local.length>=MAX||x< -9||x>9||z< -12||z>12||local.some(other=>Math.hypot(x-other.x,z-other.z)<(other.type==='road'?.2:other.size*.50+.74));
+     row.append(b);
+    }
+    nextStreet.append(row);form.append(nextStreet);
+   }
+  }
   form.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('input')){e.preventDefault();actions.firstElementChild.click();}};
+ }
+ function protagonist(form){
+  const hint=document.createElement('p');hint.textContent='Es el personaje que controlás al jugar. Los demás se editan como personajes de escena.';
+  const fields=document.createElement('div');fields.className='ks-fields';
+  fields.innerHTML='<label>Modelo del protagonista<select data-hero="style"></select></label>'+
+   '<label>Color del protagonista<input type="color" data-hero="color"></label>'+
+   '<label>Velocidad del protagonista<input type="number" data-hero="speed" min="2" max="9" step="any" required></label>'+
+   '<label>Cámara al jugar<select data-hero="camera"><option value="follow">Seguir al protagonista</option><option value="orbit">Vista general</option></select></label>'+
+   '<label><input type="checkbox" data-hero="jump"> Permitir saltar</label>';
+  const field=key=>fields.querySelector('[data-hero="'+key+'"]'),style=field('style'),color=field('color'),speed=field('speed'),camera=field('camera'),jump=field('jump');
+  avatarOptions(style);style.value=cfg.avatarStyle;color.value=cfg.avatarColor;speed.value=cfg.speed;camera.value=cfg.camera;jump.checked=cfg.jumpEnabled;
+  const note=document.createElement('small');
+  const visual=()=>{note.hidden=!avatars[style.value]?.art;note.textContent='El modelo detallado mantiene sus colores originales en WebGL. El color elegido se usa en modo compatible.';};
+  style.onchange=visual;visual();
+  const apply=btn('Aplicar al protagonista',()=>{
+   if(!speed.reportValidity())return;
+   void update({...cfg,avatarStyle:style.value,avatarColor:color.value,speed:speed.valueAsNumber,camera:camera.value,jumpEnabled:jump.checked},false,'✓ Protagonista actualizado.');
+  });
+  form.onkeydown=null;
+  form.append(hint,fields,note,apply);
  }
  function move(patch,msg){
   if(!selected)return;
@@ -990,7 +1077,7 @@ function zonesPanel(studio,el,host,cfg){
 
 function rulesPanel(studio,section,cfg){
  const wrapper=document.createElement('details');wrapper.className='ks-settings';wrapper.id='k3d-rules';
- const rules=Studio3D.cleanRules(cfg.rules3d),cast=cfg.objects.filter(o=>o.type==='character'),count=cfg.objects.filter(o=>o.type==='crystal').length;
+ const rules=Studio3D.cleanRules(cfg.rules3d),pieces=cfg.objects,cast=pieces.filter(o=>o.type==='character'),count=pieces.filter(o=>o.type==='crystal').length;
  wrapper.open=rules.length>0;
  wrapper.innerHTML='<summary>Reglas visuales: Cuando → Hacer</summary>'+
  '<p>Armá la lógica de tu juego sin código. Si agregás varias condiciones para abrir el portal, el jugador tiene que cumplirlas todas. Sin una regla de portal, se abre al juntar todos los cristales.</p>'+
@@ -1000,20 +1087,23 @@ function rulesPanel(studio,section,cfg){
  let cursor=rules.length;
  function paint(){
   add.disabled=inactive||rules.length>=8;apply.disabled=inactive;list.replaceChildren();
-  if(!rules.length){const hint=document.createElement('p');hint.textContent='Ejemplo: cuando juntás 3 cristales, abrir el portal.';list.append(hint);return;}
+  if(!rules.length){const hint=document.createElement('p');hint.textContent='Ejemplo: cuando te acercás a la baliza, mostrar «Seguí el sendero».';list.append(hint);return;}
   rules.forEach((r,i)=>{
    const row=document.createElement('section');row.className='ks-settings';row.dataset.rule=r.id;
-   row.innerHTML='<h4>Regla '+(i+1)+'</h4><div class="ks-fields"><label>Cuando<select aria-label="Cuando" data-r="when"><option value="crystals">Junto cristales</option><option value="talk">Hablo con un personaje</option></select></label>'+
+   row.innerHTML='<h4>Regla '+(i+1)+'</h4><div class="ks-fields"><label>Cuando<select aria-label="Cuando" data-r="when"><option value="crystals">Junto cristales</option><option value="talk">Hablo con un personaje</option><option value="near">Me acerco a una pieza</option></select></label>'+
     '<label data-group="crystals">Cantidad de cristales<input type="number" aria-label="Cantidad de cristales" data-r="count" min="1" max="9999" step="1"></label>'+
     '<label data-group="talk">Personaje<select aria-label="Personaje" data-r="character"><option value="">Elegí un personaje</option></select></label>'+
+    '<label data-group="near">Pieza<select aria-label="Pieza" data-r="object"><option value="">Elegí una pieza</option></select></label>'+
     '<label>Hacer<select aria-label="Hacer" data-r="then"><option value="portal">Abrir el portal</option><option value="message">Mostrar un mensaje</option></select></label>'+
     '<label data-group="message">Mensaje<input type="text" aria-label="Mensaje" data-r="text" maxlength="140" placeholder="Ejemplo: La salida está al norte"></label></div>'+
     '<button type="button" class="ks-btn" data-r-remove>Quitar regla</button>';
-   const field=k=>row.querySelector('[data-r="'+k+'"]'),chars=field('character');
+   const field=k=>row.querySelector('[data-r="'+k+'"]'),chars=field('character'),target=field('object');
    for(const o of cast)chars.add(new Option(o.label+' · Zona '+((o.zone||0)+1),o.id));
    if(r.character&&!cast.some(o=>o.id===r.character))chars.add(new Option('Personaje que ya no está en el mapa',r.character));
-   function toggle(){for(const id of ['crystals','talk','message']){const visible=r.when===id||r.then===id,group=row.querySelector('[data-group="'+id+'"]');group.hidden=!visible;group.style.display=visible?'':'none';}}
-   for(const k of ['when','then','count','character','text']){
+   for(const o of pieces)target.add(new Option(o.label+' · Zona '+((o.zone||0)+1),o.id));
+   if(r.object&&!pieces.some(o=>o.id===r.object))target.add(new Option('Pieza que ya no está en el mapa',r.object));
+   function toggle(){for(const id of ['crystals','talk','near','message']){const visible=r.when===id||r.then===id,group=row.querySelector('[data-group="'+id+'"]');group.hidden=!visible;group.style.display=visible?'':'none';}}
+   for(const k of ['when','then','count','character','object','text']){
     field(k).value=r[k]??(k==='count'?1:'');
     field(k).oninput=()=>{r[k]=k==='count'?field(k).valueAsNumber:field(k).value;toggle();note.textContent='Cambios de reglas sin aplicar.';};
    }
@@ -1021,10 +1111,14 @@ function rulesPanel(studio,section,cfg){
    toggle();list.append(row);
   });
  }
- add.onclick=()=>{let id;do{id='visual-'+(++cursor);}while(rules.some(r=>r.id===id));rules.push({id,when:'crystals',count:1,then:'portal',character:'',text:''});paint();note.textContent='Cambios de reglas sin aplicar.';list.lastElementChild?.querySelector('select')?.focus();};
+ add.onclick=()=>{let id;do{id='visual-'+(++cursor);}while(rules.some(r=>r.id===id));rules.push({id,when:'crystals',count:1,then:'portal',character:'',object:'',text:''});paint();note.textContent='Cambios de reglas sin aplicar.';list.lastElementChild?.querySelector('select')?.focus();};
  apply.onclick=async()=>{
-  const i=rules.findIndex(r=>r.when==='crystals'?!(Number.isInteger(r.count)&&r.count>=1&&r.count<=count):!cast.some(c=>c.id===r.character));
-  if(i>=0){note.textContent='Revisá la regla '+(i+1)+': elegí un personaje disponible o una cantidad que exista en tu mapa.';return;}
+  const missing=r=>r.when==='near'?!pieces.some(o=>o.id===r.object):r.when==='talk'?!cast.some(c=>c.id===r.character):!(Number.isInteger(r.count)&&r.count>=1&&r.count<=count);
+  const i=rules.findIndex(missing);
+  if(i>=0){
+   const help={near:'elegí una pieza que siga en el mapa.',talk:'elegí un personaje disponible.',crystals:'elegí una cantidad de cristales que exista en tu mapa.'};
+   note.textContent='Revisá la regla '+(i+1)+': '+help[rules[i].when];return;
+  }
   const blank=rules.findIndex(r=>r.then==='message'&&!r.text?.trim());
   if(blank>=0){note.textContent='Escribí el mensaje de la regla '+(blank+1)+'.';return;}
   apply.disabled=true;
@@ -1032,8 +1126,8 @@ function rulesPanel(studio,section,cfg){
   catch(e){note.textContent=e.message;}
   finally{apply.disabled=inactive;}
  };
- const dangling=rules.some(r=>r.when==='talk'&&!cast.some(c=>c.id===r.character)||r.when==='crystals'&&r.count>count);
- if(dangling)note.textContent='Una regla apunta a un personaje que falta o pide más cristales de los disponibles.';
+ const dangling=rules.some(r=>r.when==='near'&&!pieces.some(o=>o.id===r.object)||r.when==='talk'&&!cast.some(c=>c.id===r.character)||r.when==='crystals'&&r.count>count);
+ if(dangling)note.textContent='Una regla apunta a una pieza o personaje que falta, o pide más cristales de los disponibles.';
  paint();section.append(wrapper);
 }
 function chooseStarter(studio){
@@ -1069,6 +1163,7 @@ function builder(studio,el,cfg){
  timerNote.textContent=cfg.untimed===true?'El objetivo y las vidas siguen activos.':lowerBound>cfg.seconds?'La salida queda demasiado lejos para el tiempo actual, incluso yendo en línea recta. Activá esta opción o ajustá el recorrido.':'Opcional para recorridos largos. No cambia las vidas ni el objetivo.';
  const result=document.createElement('p');result.setAttribute('role','status');timer.append(label,timerNote,result);
  section.querySelector('#k3d-zone-slot').after(timer);
+ if(cfg.cityPlan)timer.hidden=true;
  toggle.onchange=async()=>{
   toggle.disabled=true;
   try{await commitScene(studio,{...read(cfg,studio),untimed:toggle.checked},null,true);}
@@ -1101,8 +1196,10 @@ function builder(studio,el,cfg){
    (keys.length?'Ajusta: '+keys.map(k=>labels[k]).join(', ')+'. ':'')+
    (p.category==='vehiculo'||p.category==='prop'?'Decorativo: no se conduce ni activa acciones.':'Los objetos que ya tenés se conservan.');
  }
- const check=validate(cfg);
- query('diagnostico').replaceChildren(...[cfg.objects.length+' objetos en '+zonesOf(cfg).length+' zona'+(cfg.zones.length?'s':'')+' · '+check.crystals+' cristales',...(check.warnings.length?check.warnings:['Sin alertas básicas. Probá con las flechas y llegá al portal.'])].map(text=>{
+ const check=cfg.cityPlan?null:validate(cfg),roads=cfg.cityPlan?atZone(cfg,activeZone(studio,cfg)).filter(o=>o.type==='road'):null;
+ const graph=roads?Studio3D.cityGraph(roads):null;
+ const advice=graph?[graph.edges+' conexiones en este distrito. Para unir dos calles, usá X/Z en múltiplos de 3 y dejá tres unidades entre ellas. Mantené Y en 0 y no inclines la calle.',...(graph.nodes.length<roads.length?['Hay '+(roads.length-graph.nodes.length)+' tramos superpuestos, elevados o fuera de la cuadrícula. No tienen tráfico.']:[])]:[cfg.objects.length+' objetos en '+zonesOf(cfg).length+' zona'+(cfg.zones.length?'s':'')+' · '+check.crystals+' cristales',...(check.warnings.length?check.warnings:['Sin alertas básicas. Probá con las flechas y llegá al portal.'])];
+ query('diagnostico').replaceChildren(...advice.map(text=>{
   const p=document.createElement('p');p.textContent=text;return p;
  }));
  if(studio.builderNotice){say(studio.builderNotice);studio.builderNotice='';}
@@ -1206,7 +1303,9 @@ function install(){
   const owner=(studio.sid?.()||'')+'|'+studio.projectId;
   if(studio.expansionOwner!==owner){studio.expansionOwner=owner;studio.expansionZone=0;}
   studio.expansionZone=activeZone(studio,Studio3D.normalise(cfg));
-  const out=original(studio,el,cfg);append(studio,el,cfg);return out;
+  const out=original(studio,el,cfg);
+  if(panelOwner===owner&&panelState.hero&&cfg?.cityPlan!==true)studio.selectedSceneObject=null;
+  append(studio,el,cfg);return out;
  };
  const studio=window.StudioIA;
  if(studio?.switchProject){
@@ -1215,9 +1314,26 @@ function install(){
  }
  window.Studio3D.__toolboxReady=true;return true;
 }
+function revealSceneInspector(studio){
+ const panel=document.getElementById('krueka-studio');
+ if(!studio||studio.busy||!studio.cloudReady||panel?.querySelector('#k3d-piece-editor'))return false;
+ studio.showTab('create');
+ panel?.querySelector('#kc-world-wide[aria-pressed="true"]')?.click();
+ return true;
+}
+function focusHeroInspector(studio){
+ if(revealSceneInspector(studio))document.getElementById('k3d-hero-properties')?.click();
+}
 function focusPieceInspector(studio,id){
- if(studio&&id&&studio.selectedSceneObject!==id){
-  const choice=Array.from(document.querySelectorAll('#k3d-scene-list [data-k3d-id]')).find(button=>button.dataset.k3dId===id);if(choice){choice.click();return;}
+ if(!revealSceneInspector(studio))return;
+ if(id){
+  const cfg=read({},studio),o=cfg.objects.find(piece=>piece.id===id);if(!o)return;
+  const zone=zoneOf(o);
+  if(studio.selectedSceneObject!==id||studio.expansionZone!==zone||panelState.hero){
+   studio.selectedSceneObject=id;studio.expansionZone=zone;panelState.hero=false;panelState.props=true;
+   studio.renderCreator();studio.showTab('create');
+   const frame=document.getElementById('ks-frame');frame?.contentWindow?.postMessage({type:'krueka-scene-highlight',id},'*');
+  }
  }
  const props=document.getElementById('k3d-properties');
  if(props){props.open=true;props.scrollIntoView({block:'nearest'});}
@@ -1232,6 +1348,6 @@ async function applyAxis(studio,id,key,value){
  const patch=key==='x'||key==='z'?{[key]:value}:{transform:Studio3D.cleanPieceTransform({...o.transform,[key]:value})};
  await commitScene(studio,{...cfg,objects:cfg.objects.map(piece=>piece.id===id?{...piece,...patch}:piece)},id);
 }
-window.Krueka3DToolbox={editSelection:focusPieceInspector,applyAxis,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
+window.Krueka3DToolbox={editSelection:focusPieceInspector,focusHero:focusHeroInspector,applyAxis,MAX,chooseStarter,presets,resources,template,appendZone,validate,exportObj,importScene,install,library,parsePiece,mergePiece,initialWorld,newWorld,starterCatalog,starterWorld};
 install();
 })();
