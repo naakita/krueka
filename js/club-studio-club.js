@@ -101,7 +101,7 @@ function mount(s){
  const resources=document.createElement('details');resources.className='ck-resources';
  resources.innerHTML='<summary>Más</summary><div></div>';
  tabs.append(resources);
- const extras=['learn','academy','club-gallery'];
+ const extras=['learn','club-gallery'];
  for(const tab of extras){
   const item=tabs.querySelector('[data-tab="'+tab+'"]');
   if(item)resources.lastElementChild.append(item);
